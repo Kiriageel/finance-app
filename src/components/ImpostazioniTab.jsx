@@ -1,0 +1,722 @@
+import React, { useState, useMemo } from 'react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { supabase } from '../supabaseClient';
+import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
+import { assertOk, parseDecimal } from '../utils/db';
+
+export default function ImpostazioniTab({
+  conti, categorie, categorieInv, transazioni, invFisici, invFinanziari, obiettivi, speseRicorrenti,
+  onRefresh, notify, userEmail
+}) {
+  const [sezione, setSezione] = useState('menu');
+  const [importing, setImporting] = useState(false);
+
+  function esportaBackupJSON() {
+    const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
+    const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
+    const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
+    const mappaObId = Object.fromEntries(obiettivi.map(o => [o.id, o.nome]));
+
+    const backup = {
+      categorie: categorie.map(c => ({ nome: c.nome, isEntrata: c.is_entrata, icona: c.icona, coloreHex: c.colore_hex })),
+      conti: conti.map(c => ({ nome: c.nome, saldoIniziale: c.saldo_iniziale })),
+      transazioni: transazioni.map(t => ({
+        importo: t.importo,
+        data: t.data,
+        nota: t.nota || '',
+        tags: t.tags || [],
+        contoNome: mappaContiId[t.conto_id] || null,
+        categoriaNome: mappaCatId[t.categoria_id] || null
+      })),
+      categorieInvestimento: categorieInv.map(c => ({ nome: c.nome })),
+      investimentiFisici: invFisici.map(f => ({
+        nome: f.nome,
+        categoria: f.categoria,
+        prezzoAcquisto: f.prezzo_acquisto,
+        dataAcquisto: f.data_acquisto,
+        valoreStimato: f.valore_stimato,
+        isVenduto: f.is_venduto,
+        storicoValori: (f.storico_valori_fisici || []).map(s => ({ data: s.data, valore: s.valore }))
+      })),
+      investimentiFinanziari: invFinanziari.map(e => ({
+        simbolo: e.simbolo,
+        nome: e.nome,
+        movimenti: (e.movimenti_etf || []).map(m => ({
+          data: m.data,
+          importoInvestito: m.importo_investito,
+          prezzoEseguito: m.prezzo_eseguito,
+          quantitaComprata: m.quantita_comprata
+        }))
+      })),
+      obiettivi: obiettivi.map(o => ({
+        nome: o.nome,
+        importoTarget: o.importo_target,
+        importoAttuale: o.importo_attuale
+      })),
+      speseRicorrenti: speseRicorrenti.map(s => ({
+        nome: s.nome,
+        importo: s.importo,
+        frequenza: s.frequenza,
+        dataProssimaScadenza: s.data_prossima_scadenza,
+        contoNome: mappaContiId[s.conto_id] || null,
+        categoriaNome: mappaCatId[s.categoria_id] || null,
+        contoDestinazioneNome: mappaContiId[s.conto_destinazione_id] || null,
+        etfSimbolo: mappaEtfId[s.etf_collegato_id] || null,
+        obiettivoNome: mappaObId[s.obiettivo_collegato_id] || null
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Backup JSON esportato!');
+  }
+
+  async function importaBackupJSON(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    let backup;
+    try {
+      const text = await file.text();
+      backup = JSON.parse(text);
+      if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+        throw new Error('Struttura JSON non riconosciuta');
+      }
+    } catch (err) {
+      notify(err.message || 'File JSON non valido', 'error');
+      e.target.value = '';
+      return;
+    }
+
+    if (!confirm('Importare il file JSON? I dati attuali verranno sostituiti con quelli del backup.')) {
+      e.target.value = '';
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const emptyUuid = '00000000-0000-0000-0000-000000000000';
+      assertOk(await supabase.from('transazioni').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('spese_ricorrenti').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('investimenti_fisici').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('investimenti_finanziari').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('categorie_investimento').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('obiettivi').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('conti').delete().neq('id', emptyUuid));
+      assertOk(await supabase.from('categorie').delete().neq('id', emptyUuid));
+
+      // 1. Conti
+      const mappaConti = {};
+      for (const c of backup.conti || []) {
+        const data = assertOk(await supabase.from('conti').insert({
+          nome: c.nome,
+          saldo_iniziale: c.saldoIniziale ?? 0
+        }).select().single());
+        if (data) mappaConti[c.nome] = data.id;
+      }
+
+      // 2. Categorie
+      const mappaCat = {};
+      for (const cat of backup.categorie || []) {
+        const data = assertOk(await supabase.from('categorie').insert({
+          nome: cat.nome,
+          is_entrata: !!cat.isEntrata,
+          icona: cat.icona || 'tag',
+          colore_hex: cat.coloreHex || '#3B82F6'
+        }).select().single());
+        if (data) mappaCat[cat.nome] = data.id;
+      }
+
+      // 3. Transazioni
+      const txPayload = (backup.transazioni || []).map(t => ({
+        importo: t.importo,
+        data: parseAppleOrISODate(t.data),
+        nota: t.nota || '',
+        tags: t.tags || [],
+        conto_id: t.contoNome ? mappaConti[t.contoNome] || null : null,
+        categoria_id: t.categoriaNome ? mappaCat[t.categoriaNome] || null : null
+      }));
+      if (txPayload.length > 0) {
+        assertOk(await supabase.from('transazioni').insert(txPayload));
+      }
+
+      // 4. Investimenti Fisici + Categorie Collezione
+      const catFisicheSet = new Set((backup.categorieInvestimento || []).map(c => c.nome).filter(Boolean));
+      for (const f of backup.investimentiFisici || []) {
+        if (f.categoria) catFisicheSet.add(f.categoria);
+        const dataAcq = parseAppleOrISODate(f.dataAcquisto);
+        const fIns = assertOk(await supabase.from('investimenti_fisici').insert({
+          nome: f.nome,
+          categoria: f.categoria || 'Collezionismo',
+          prezzo_acquisto: f.prezzoAcquisto ?? 0,
+          data_acquisto: dataAcq,
+          valore_stimato: f.valoreStimato ?? 0,
+          is_venduto: f.isVenduto || false
+        }).select().single());
+
+        if (fIns) {
+          const storicoRows = Array.isArray(f.storicoValori) && f.storicoValori.length > 0
+            ? f.storicoValori.map(s => ({
+                investimento_id: fIns.id,
+                data: parseAppleOrISODate(s.data),
+                valore: s.valore ?? 0
+              }))
+            : [{ investimento_id: fIns.id, data: dataAcq, valore: f.valoreStimato ?? 0 }];
+          assertOk(await supabase.from('storico_valori_fisici').insert(storicoRows));
+        }
+      }
+      for (const nomeCatInv of catFisicheSet) {
+        assertOk(await supabase.from('categorie_investimento').insert({ nome: nomeCatInv }));
+      }
+
+      // 5. ETF + Lotti
+      const mappaEtf = {};
+      for (const etf of backup.investimentiFinanziari || []) {
+        const eIns = assertOk(await supabase.from('investimenti_finanziari').insert({
+          simbolo: etf.simbolo, nome: etf.nome
+        }).select().single());
+        if (eIns) {
+          mappaEtf[etf.simbolo] = eIns.id;
+          if (etf.movimenti?.length) {
+            const movPayload = etf.movimenti.map(m => ({
+              etf_id: eIns.id,
+              data: parseAppleOrISODate(m.data),
+              importo_investito: m.importoInvestito,
+              prezzo_eseguito: m.prezzoEseguito,
+              quantita_comprata: m.quantitaComprata
+            }));
+            assertOk(await supabase.from('movimenti_etf').insert(movPayload));
+          }
+        }
+      }
+
+      // 6. Obiettivi
+      const mappaOb = {};
+      for (const ob of backup.obiettivi || []) {
+        const oIns = assertOk(await supabase.from('obiettivi').insert({
+          nome: ob.nome, importo_target: ob.importoTarget ?? 0, importo_attuale: ob.importoAttuale ?? 0
+        }).select().single());
+        if (oIns) mappaOb[ob.nome] = oIns.id;
+      }
+
+      // 7. Spese ricorrenti (se presenti nel backup)
+      if (Array.isArray(backup.speseRicorrenti) && backup.speseRicorrenti.length > 0) {
+        const spesePayload = backup.speseRicorrenti
+          .filter(s => s.contoNome && mappaConti[s.contoNome])
+          .map(s => ({
+            nome: s.nome,
+            importo: s.importo,
+            frequenza: s.frequenza || 'Mensile',
+            data_prossima_scadenza: parseAppleOrISODate(s.dataProssimaScadenza),
+            conto_id: mappaConti[s.contoNome],
+            categoria_id: s.categoriaNome ? mappaCat[s.categoriaNome] || null : null,
+            conto_destinazione_id: s.contoDestinazioneNome ? mappaConti[s.contoDestinazioneNome] || null : null,
+            etf_collegato_id: s.etfSimbolo ? mappaEtf[s.etfSimbolo] || null : null,
+            obiettivo_collegato_id: s.obiettivoNome ? mappaOb[s.obiettivoNome] || null : null
+          }));
+        if (spesePayload.length > 0) {
+          assertOk(await supabase.from('spese_ricorrenti').insert(spesePayload));
+        }
+      }
+
+      notify('Backup ripristinato con successo sul Cloud!');
+      onRefresh();
+    } catch (err) {
+      console.error(err);
+      notify(err.message || 'Errore durante importazione backup', 'error');
+    } finally {
+      setImporting(false);
+      e.target.value = '';
+    }
+  }
+
+  if (sezione === 'categorie') {
+    return <GestioneCategorieView categorie={categorie} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
+  }
+  if (sezione === 'catInv') {
+    return <GestioneCatInvView categorieInv={categorieInv} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
+  }
+  if (sezione === 'automazioni') {
+    return (
+      <GestioneAutomazioniView
+        spese={speseRicorrenti}
+        conti={conti}
+        categorie={categorie}
+        etfList={invFinanziari}
+        obiettivi={obiettivi}
+        onBack={() => setSezione('menu')}
+        onRefresh={onRefresh}
+        notify={notify}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-2xl font-bold">Impostazioni & Backup</h2>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+        <button onClick={() => setSezione('categorie')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
+          <span className="font-medium">🏷️ Categorie Entrate / Uscite ({categorie.length})</span>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </button>
+        <button onClick={() => setSezione('catInv')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
+          <span className="font-medium">⭐ Categorie Collezionismo ({categorieInv.length})</span>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </button>
+        <button onClick={() => setSezione('automazioni')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
+          <span className="font-medium">🔄 Spese Fisse, Abbonamenti & PAC ({speseRicorrenti.length})</span>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </button>
+      </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+        <div>
+          <h3 className="font-bold">Backup & Migrazione dall'App iOS</h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            onClick={esportaBackupJSON}
+            className="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 transition"
+          >
+            <Download className="w-4 h-4 text-blue-400" /> Esporta Backup JSON
+          </button>
+
+          <label className="py-3 px-4 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+            <Upload className="w-4 h-4" />
+            {importing ? 'Importazione in corso...' : 'Importa FinanceBackup.json'}
+            <input type="file" accept=".json,application/json" onChange={importaBackupJSON} disabled={importing} className="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
+        <div>
+          <p className="text-xs text-zinc-400">Connesso su Supabase Cloud</p>
+          <p className="font-semibold text-sm">{userEmail}</p>
+        </div>
+        <button
+          onClick={() => supabase.auth.signOut()}
+          className="px-4 py-2 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold hover:bg-red-500/25"
+        >
+          Disconnetti
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GestioneCategorieView({ categorie, onBack, onRefresh, notify }) {
+  const [nome, setNome] = useState('');
+  const [isEntrata, setIsEntrata] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editNome, setEditNome] = useState('');
+  const [editEntrata, setEditEntrata] = useState(false);
+
+  async function aggiungi(e) {
+    e.preventDefault();
+    if (!nome.trim()) return;
+    try {
+      assertOk(await supabase.from('categorie').insert({
+        nome: nome.trim(),
+        is_entrata: isEntrata,
+        icona: isEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
+        colore_hex: isEntrata ? '#34C759' : '#FF3B30'
+      }));
+      setNome('');
+      notify('Categoria creata');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function salvaModifica(id) {
+    if (!editNome.trim()) return;
+    try {
+      assertOk(await supabase.from('categorie').update({
+        nome: editNome.trim(),
+        is_entrata: editEntrata,
+        icona: editEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
+        colore_hex: editEntrata ? '#34C759' : '#FF3B30'
+      }).eq('id', id));
+      setEditingId(null);
+      notify('Categoria aggiornata');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
+      <h3 className="text-xl font-bold">Categorie Spese & Entrate</h3>
+
+      <form onSubmit={aggiungi} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+        <input required placeholder="Nome (es. Spesa, Stipendio, Ristoranti)" value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <select value={isEntrata ? '1' : '0'} onChange={e => setIsEntrata(e.target.value === '1')} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
+          <option value="0">🔴 Uscita</option>
+          <option value="1">🟢 Entrata</option>
+        </select>
+        <button type="submit" className="bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Salva</button>
+      </form>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+        {categorie.map(cat => (
+          <div key={cat.id} className="p-4 flex items-center justify-between gap-2">
+            {editingId === cat.id ? (
+              <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                <input value={editNome} onChange={e => setEditNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm" />
+                <select value={editEntrata ? '1' : '0'} onChange={e => setEditEntrata(e.target.value === '1')} className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm">
+                  <option value="0">🔴 Uscita</option>
+                  <option value="1">🟢 Entrata</option>
+                </select>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => salvaModifica(cat.id)} className="p-2 rounded-lg bg-emerald-600 text-white"><Check className="w-4 h-4" /></button>
+                  <button onClick={() => setEditingId(null)} className="p-2 rounded-lg bg-zinc-800 text-zinc-300"><X className="w-4 h-4" /></button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <span className="font-semibold">{cat.nome}</span>
+                <div className="flex items-center gap-3">
+                  <span className={`text-xs px-2.5 py-1 rounded-lg font-bold ${cat.is_entrata ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+                    {cat.is_entrata ? 'Entrata' : 'Uscita'}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setEditingId(cat.id);
+                      setEditNome(cat.nome);
+                      setEditEntrata(!!cat.is_entrata);
+                    }}
+                    className="text-zinc-500 hover:text-blue-400"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        assertOk(await supabase.from('categorie').delete().eq('id', cat.id));
+                        onRefresh();
+                      } catch (err) {
+                        notify(err.message, 'error');
+                      }
+                    }}
+                    className="text-zinc-500 hover:text-red-400"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GestioneCatInvView({ categorieInv, onBack, onRefresh, notify }) {
+  const [nome, setNome] = useState('');
+
+  async function aggiungi(e) {
+    e.preventDefault();
+    if (!nome.trim()) return;
+    try {
+      assertOk(await supabase.from('categorie_investimento').insert({ nome: nome.trim() }));
+      setNome('');
+      notify('Categoria asset salvata');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
+      <h3 className="text-xl font-bold">Categorie Collezionismo</h3>
+
+      <form onSubmit={aggiungi} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex gap-3">
+        <input required placeholder="Es. Carte Pokémon, Orologi, Lego..." value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <button type="submit" className="bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Salva</button>
+      </form>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+        {categorieInv.map(cat => (
+          <div key={cat.id} className="p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              {getCollectibleIcon(cat.nome)}
+              <span className="font-semibold">{cat.nome}</span>
+            </div>
+            <button
+              onClick={async () => {
+                try {
+                  assertOk(await supabase.from('categorie_investimento').delete().eq('id', cat.id));
+                  onRefresh();
+                } catch (err) {
+                  notify(err.message, 'error');
+                }
+              }}
+              className="text-zinc-500 hover:text-red-400"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, onBack, onRefresh, notify }) {
+  const [tipo, setTipo] = useState(0); // 0=Bolletta, 1=Giroconto, 2=PAC ETF, 3=Obiettivo
+  const [nome, setNome] = useState('');
+  const [importo, setImporto] = useState('');
+  const [frequenza, setFrequenza] = useState('Mensile');
+  const [scadenza, setScadenza] = useState(() => new Date().toISOString().split('T')[0]);
+  const [contoId, setContoId] = useState(conti[0]?.id || '');
+  const [contoDestId, setContoDestId] = useState(conti[1]?.id || '');
+  const [categoriaId, setCategoriaId] = useState(categorie[0]?.id || '');
+  const [etfId, setEtfId] = useState(etfList[0]?.id || '');
+  const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
+
+  const [editingId, setEditingId] = useState(null);
+  const [editNome, setEditNome] = useState('');
+  const [editImporto, setEditImporto] = useState('');
+  const [editFrequenza, setEditFrequenza] = useState('Mensile');
+  const [editScadenza, setEditScadenza] = useState('');
+
+  const mappaConti = Object.fromEntries(conti.map(c => [c.id, c.nome]));
+
+  const impMensile = (s) => {
+    const v = Number(s.importo || 0);
+    if (s.frequenza === 'Trimestrale') return v / 3;
+    if (s.frequenza === 'Semestrale') return v / 6;
+    if (s.frequenza === 'Annuale') return v / 12;
+    return v;
+  };
+
+  const impegniReali = spese.filter(s => !s.conto_destinazione_id);
+  const totaleMensile = impegniReali.reduce((acc, s) => acc + impMensile(s), 0);
+
+  const chartData = useMemo(() => {
+    const perConto = {};
+    for (const s of impegniReali) {
+      const cNome = mappaConti[s.conto_id] || 'Altro';
+      perConto[cNome] = (perConto[cNome] || 0) + impMensile(s);
+    }
+    return Object.entries(perConto).map(([conto, totale]) => ({ conto, totale: Number(totale.toFixed(2)) }));
+  }, [impegniReali, mappaConti]);
+
+  async function salvaAutomazione(e) {
+    e.preventDefault();
+    const val = parseDecimal(importo, 0);
+    if (!nome.trim() || val <= 0 || !contoId) return notify('Compila nome, importo e conto', 'error');
+
+    try {
+      assertOk(await supabase.from('spese_ricorrenti').insert({
+        nome: nome.trim(),
+        importo: val,
+        frequenza,
+        data_prossima_scadenza: new Date(scadenza).toISOString(),
+        conto_id: contoId,
+        categoria_id: tipo === 0 ? categoriaId || null : null,
+        conto_destinazione_id: tipo === 1 ? contoDestId || null : null,
+        etf_collegato_id: tipo === 2 ? etfId || null : null,
+        obiettivo_collegato_id: tipo === 3 ? obiettivoId || null : null
+      }));
+
+      setNome('');
+      setImporto('');
+      notify('Automazione salvata!');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function salvaModificaAuto(id) {
+    const val = parseDecimal(editImporto, 0);
+    if (!editNome.trim() || val <= 0) return notify('Nome e importo non validi', 'error');
+    try {
+      assertOk(await supabase.from('spese_ricorrenti').update({
+        nome: editNome.trim(),
+        importo: val,
+        frequenza: editFrequenza,
+        data_prossima_scadenza: new Date(editScadenza).toISOString()
+      }).eq('id', id));
+      setEditingId(null);
+      notify('Automazione aggiornata!');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
+      <h3 className="text-2xl font-bold">Le tue Automazioni</h3>
+
+      {impegniReali.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4">
+          <p className="text-xs text-zinc-400">Impegni Totali (Uscite + PAC + Risparmi)</p>
+          <p className="text-3xl font-extrabold">{formatCurrency(totaleMensile)} / mese</p>
+          <div className="h-36">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} layout="vertical">
+                <XAxis type="number" hide />
+                <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '10px' }} />
+                <Bar dataKey="totale" fill="#3B82F6" radius={[0, 8, 8, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={salvaAutomazione} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+        <p className="font-bold text-sm">Aggiungi Nuova Automazione</p>
+        <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl text-xs font-semibold">
+          {['Bolletta', 'Giroconto', 'PAC ETF', 'Obiettivo'].map((l, idx) => (
+            <button type="button" key={l} onClick={() => setTipo(idx)} className={`py-2 rounded-lg ${tipo === idx ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>{l}</button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input required placeholder="Nome (es. Netflix, PAC VWCE)" value={nome} onChange={e => setNome(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+          <input required inputMode="decimal" placeholder="Importo (€)" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <select value={frequenza} onChange={e => setFrequenza(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
+            {['Mensile', 'Trimestrale', 'Semestrale', 'Annuale'].map(f => <option key={f} value={f}>{f}</option>)}
+          </select>
+          <input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs text-zinc-400">Da Conto</label>
+            <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
+              {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </div>
+
+          {tipo === 0 && (
+            <div>
+              <label className="text-xs text-zinc-400">Categoria</label>
+              <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
+                {categorie.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </div>
+          )}
+          {tipo === 1 && (
+            <div>
+              <label className="text-xs text-zinc-400">Verso Conto</label>
+              <select value={contoDestId} onChange={e => setContoDestId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
+                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </div>
+          )}
+          {tipo === 2 && (
+            <div>
+              <label className="text-xs text-zinc-400">Compra ETF</label>
+              <select value={etfId} onChange={e => setEtfId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
+                {etfList.map(e => <option key={e.id} value={e.id}>{e.simbolo}</option>)}
+              </select>
+            </div>
+          )}
+          {tipo === 3 && (
+            <div>
+              <label className="text-xs text-zinc-400">Versa in Obiettivo</label>
+              <select value={obiettivoId} onChange={e => setObiettivoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
+                {obiettivi.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+
+        <button type="submit" className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm">
+          + Salva Automazione
+        </button>
+      </form>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+        {spese.map(s => (
+          <div key={s.id} className="p-4">
+            {editingId === s.id ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={editNome} onChange={e => setEditNome(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs" />
+                  <input inputMode="decimal" value={editImporto} onChange={e => setEditImporto(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs" />
+                </div>
+                <div className="flex gap-2 items-center">
+                  <select value={editFrequenza} onChange={e => setEditFrequenza(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-xl px-2 py-2 text-xs flex-1">
+                    {['Mensile', 'Trimestrale', 'Semestrale', 'Annuale'].map(f => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                  <input type="date" value={editScadenza} onChange={e => setEditScadenza(e.target.value)} className="bg-zinc-950 border border-zinc-700 rounded-xl px-2 py-2 text-xs flex-1" />
+                  <button onClick={() => salvaModificaAuto(s.id)} className="p-2 rounded-lg bg-emerald-600 text-white"><Check className="w-4 h-4" /></button>
+                  <button onClick={() => setEditingId(null)} className="p-2 rounded-lg bg-zinc-800 text-zinc-300"><X className="w-4 h-4" /></button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-sm">{s.nome}</p>
+                  <p className="text-xs text-blue-400">
+                    {s.conto_destinazione_id ? '🔄 Giroconto Automatico' : s.etf_collegato_id ? '📈 Investimento PAC' : s.obiettivo_collegato_id ? '🎯 Risparmio Obiettivo' : '💳 Spesa Fissa'}
+                    {' • '}Prossima: {formatDateIT(s.data_prossima_scadenza)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="font-bold text-sm">{formatCurrency(s.importo)}</p>
+                    <p className="text-[11px] text-zinc-400">{s.frequenza}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditingId(s.id);
+                      setEditNome(s.nome);
+                      setEditImporto(String(s.importo));
+                      setEditFrequenza(s.frequenza);
+                      setEditScadenza(new Date(s.data_prossima_scadenza).toISOString().split('T')[0]);
+                    }}
+                    className="text-zinc-500 hover:text-blue-400"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        assertOk(await supabase.from('spese_ricorrenti').delete().eq('id', s.id));
+                        onRefresh();
+                      } catch (err) {
+                        notify(err.message, 'error');
+                      }
+                    }}
+                    className="text-zinc-500 hover:text-red-400"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
