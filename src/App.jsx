@@ -19,15 +19,19 @@ import ImpostazioniTab from './components/ImpostazioniTab';
 export default function App() {
   const [session, setSession] = useState(null);
   const [isLocked, setIsLocked] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
+  const [isAppHidden, setIsAppHidden] = useState(false);
 
   useEffect(() => {
     function handleVisibility() {
       if (document.visibilityState === 'hidden') {
+        setIsAppHidden(true);
         const auto = localStorage.getItem('finance_app_autolock') !== 'false';
         const hasPin = Boolean(localStorage.getItem('finance_app_pin_hash'));
         if (hasPin && auto) {
           setIsLocked(true);
         }
+      } else {
+        setIsAppHidden(false);
       }
     }
     document.addEventListener('visibilitychange', handleVisibility);
@@ -304,7 +308,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row">
+    <div className={`min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row transition-all duration-150 ${isAppHidden ? 'blur-xl opacity-20' : ''}`}>
+
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm font-medium transition-all ${
           toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'

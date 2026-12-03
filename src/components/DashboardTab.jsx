@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X,
+  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
   ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
@@ -144,6 +144,32 @@ export default function DashboardTab({
     setFiltroTipo('tutti');
     setFiltroMese('tutti');
     setLimiteVisibili(15);
+  }
+
+  async function duplicaTx(tx) {
+    try {
+      const imp = Number(tx.importo || 0);
+      assertOk(await supabase.from('transazioni').insert({
+        conto_id: tx.conto_id,
+        categoria_id: tx.categoria_id,
+        importo: imp,
+        data: new Date().toISOString(),
+        nota: tx.nota ? `${tx.nota}` : ''
+      }));
+
+      // Aggiorna saldo conto se presente
+      const c = conti.find(x => x.id === tx.conto_id);
+      if (c) {
+        assertOk(await supabase.from('conti').update({
+          saldo_iniziale: Number(c.saldo_iniziale || 0) + imp
+        }).eq('id', c.id));
+      }
+
+      notify('Transazione duplicata a oggi!');
+      onRefresh();
+    } catch (err) {
+      notify(err.message || 'Errore durante la duplicazione', 'error');
+    }
   }
 
   async function eliminaTx(tx) {
@@ -530,6 +556,15 @@ export default function DashboardTab({
                     }`}>
                       {isPositivo && !nascondiDati ? '+' : ''}{formatCurrency(tx.importo, nascondiDati)}
                     </span>
+                    {!isGiroconto && (
+                      <button
+                        onClick={() => duplicaTx(tx)}
+                        className="p-1.5 text-zinc-500 hover:text-emerald-400 transition"
+                        title="Duplica a oggi"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                    )}
                     {!isGiroconto && (
                       <button
                         onClick={() => setEditTx(tx)}

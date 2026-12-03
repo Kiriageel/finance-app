@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp } from 'lucide-react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace } from 'lucide-react';
+import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
 import { hashPin } from './PinLockScreen';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
@@ -19,6 +20,31 @@ export default function ImpostazioniTab({
   const [pinConfirm, setPinConfirm] = useState('');
   const [hasPin, setHasPin] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
   const [autoLock, setAutoLock] = useState(() => localStorage.getItem('finance_app_autolock') !== 'false');
+  const [hasBiometrics, setHasBiometrics] = useState(() => isBiometricsEnabled());
+  const [biometricsAvailable, setBiometricsAvailable] = useState(false);
+
+  React.useEffect(() => {
+    isBiometricsAvailable().then(setBiometricsAvailable);
+  }, []);
+
+  async function handleToggleBiometrics(checked) {
+    if (checked) {
+      try {
+        const ok = await registerBiometrics(userEmail || 'utente@finance.local');
+        if (ok) {
+          setHasBiometrics(true);
+          notify('Face ID / Biometria attivato!');
+        }
+      } catch (err) {
+        console.error(err);
+        notify(err.message || 'Errore durante la registrazione di Face ID', 'error');
+      }
+    } else {
+      disableBiometrics();
+      setHasBiometrics(false);
+      notify('Face ID / Biometria disattivato.');
+    }
+  }
 
   async function handleSalvaPin(e) {
     e.preventDefault();
@@ -533,6 +559,28 @@ export default function ImpostazioniTab({
             <span>Blocca l'app quando passi ad un'altra schermata o app</span>
           </label>
         )}
+
+        {/* TOGGLE FACE ID / TOUCH ID */}
+        <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+              <ScanFace className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-zinc-200">Sblocco con Face ID / Touch ID</p>
+              <p className="text-[10px] text-zinc-500">Accedi subito con scansione biometrica nativa</p>
+            </div>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={hasBiometrics}
+              onChange={e => handleToggleBiometrics(e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
       </div>
 
       {/* DIAGNOSTICA & RICONCILIAZIONE SALDI */}
