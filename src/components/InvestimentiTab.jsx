@@ -23,21 +23,33 @@ export default function InvestimentiTab({
   const [showSimFIRE, setShowSimFIRE] = useState(false);
 
   const [showAddObiettivo, setShowAddObiettivo] = useState(false);
+  const [editObiettivo, setEditObiettivo] = useState(null);
+  const [vistaFisiciVenduti, setVistaFisiciVenduti] = useState(false);
 
-  const totaleSpesoFisici = invFisici.reduce((s, i) => s + Number(i.prezzo_acquisto || 0), 0);
-  const valoreAttualeFisici = invFisici.reduce((s, i) => s + Number(i.valore_stimato || 0), 0);
+  const fisiciAttivi = useMemo(() => invFisici.filter(i => !i.is_venduto), [invFisici]);
+  const fisiciVenduti = useMemo(() => invFisici.filter(i => i.is_venduto), [invFisici]);
+
+  const totaleSpesoFisici = useMemo(() => {
+    return fisiciAttivi.reduce((s, i) => s + Number(i.prezzo_acquisto || 0), 0);
+  }, [fisiciAttivi]);
+
+  const valoreAttualeFisici = useMemo(() => {
+    return fisiciAttivi.reduce((s, i) => s + Number(i.valore_stimato || 0), 0);
+  }, [fisiciAttivi]);
+
   const profittoFisici = valoreAttualeFisici - totaleSpesoFisici;
+  const rendimentoPercFisici = totaleSpesoFisici > 0 ? (profittoFisici / totaleSpesoFisici) * 100 : 0;
 
   const cagrFisici = useMemo(() => {
-    if (totaleSpesoFisici <= 0 || invFisici.length === 0) return 5.0;
-    const minTs = Math.min(...invFisici.map(i => new Date(i.data_acquisto).getTime()));
+    if (totaleSpesoFisici <= 0 || fisiciAttivi.length === 0) return 5.0;
+    const minTs = Math.min(...fisiciAttivi.map(i => new Date(i.data_acquisto).getTime()));
     const giorni = (Date.now() - minTs) / (1000 * 60 * 60 * 24);
     const anni = Math.max(0.08, giorni / 365.25);
     const rapporto = valoreAttualeFisici / totaleSpesoFisici;
     if (rapporto <= 0) return 1.0;
     const cagr = (Math.pow(rapporto, 1.0 / anni) - 1) * 100;
     return Math.min(Math.max(cagr, 1.0), 20.0);
-  }, [invFisici, totaleSpesoFisici, valoreAttualeFisici]);
+  }, [fisiciAttivi, totaleSpesoFisici, valoreAttualeFisici]);
 
   const totaleInvestitoETF = invFinanziari.reduce((tot, etf) => {
     return tot + (etf.movimenti_etf || []).reduce((s, m) => s + Number(m.importo_investito || 0), 0);
@@ -139,13 +151,43 @@ export default function InvestimentiTab({
             </div>
           </div>
 
-          {invFisici.length === 0 ? (
-            <p className="text-center py-12 text-zinc-500 text-sm">Nessun oggetto in collezione.</p>
+          {/* Selettore In Collezione vs Venduti */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setVistaFisiciVenduti(false)}
+                className={`px-3 py-1.5 rounded-lg transition ${!vistaFisiciVenduti ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                In Collezione ({fisiciAttivi.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setVistaFisiciVenduti(true)}
+                className={`px-3 py-1.5 rounded-lg transition ${vistaFisiciVenduti ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                Venduti ({fisiciVenduti.length})
+              </button>
+            </div>
+            {!vistaFisiciVenduti && (
+              <button
+                onClick={() => setShowAddFisico(true)}
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/20 transition"
+              >
+                <Plus className="w-4 h-4" /> Nuovo Oggetto
+              </button>
+            )}
+          </div>
+
+          {(!vistaFisiciVenduti ? fisiciAttivi : fisiciVenduti).length === 0 ? (
+            <p className="text-center py-12 text-zinc-500 text-sm bg-zinc-900/40 border border-zinc-800 rounded-2xl">
+              {!vistaFisiciVenduti ? 'Nessun oggetto in collezione.' : 'Nessun oggetto venduto finora.'}
+            </p>
           ) : (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
-              {invFisici.map(item => {
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg">
+              {(!vistaFisiciVenduti ? fisiciAttivi : fisiciVenduti).map(item => {
                 const crescita = item.prezzo_acquisto > 0
-                  ? ((item.valore_stimato - item.prezzo_acquisto) / item.prezzo_acquisto) * 100
+                  ? ((Number(item.valore_stimato || 0) - Number(item.prezzo_acquisto || 0)) / Number(item.prezzo_acquisto)) * 100
                   : 0;
                 return (
                   <div
@@ -158,7 +200,14 @@ export default function InvestimentiTab({
                         {getCollectibleIcon(item.categoria)}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm truncate">{item.nome}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-sm truncate">{item.nome}</p>
+                          {item.is_venduto && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+                              Venduto
+                            </span>
+                          )}
+                        </div>
                         <span className="inline-block mt-1 px-2 py-0.5 text-[11px] font-medium rounded bg-blue-500/15 text-blue-400">
                           {item.categoria}
                         </span>
@@ -166,10 +215,19 @@ export default function InvestimentiTab({
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <p className="font-bold text-sm">{formatCurrency(item.valore_stimato, nascondiDati)}</p>
-                        <p className={`text-xs font-semibold ${crescita >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {nascondiDati ? '****' : `${crescita >= 0 ? '+' : ''}${crescita.toFixed(1)}%`}
-                        </p>
+                        {!item.is_venduto ? (
+                          <>
+                            <p className="font-bold text-sm">{formatCurrency(item.valore_stimato, nascondiDati)}</p>
+                            <p className={`text-xs font-semibold ${crescita >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                              {nascondiDati ? '****' : `${crescita >= 0 ? '+' : ''}${crescita.toFixed(1)}%`}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-bold text-sm text-zinc-300">Acquistato: {formatCurrency(item.prezzo_acquisto, nascondiDati)}</p>
+                            <p className="text-xs text-emerald-400 font-semibold">Incasso registrato</p>
+                          </>
+                        )}
                       </div>
                       <button
                         onClick={async (e) => {
