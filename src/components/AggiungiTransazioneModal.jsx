@@ -206,34 +206,38 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
                     {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Tipo Inserimento</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsSplit(!isSplit)}
-                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-                      isSplit ? 'bg-blue-600/20 border-blue-500/40 text-blue-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <Split className="w-3.5 h-3.5" />
-                    {isSplit ? 'Split Multi-Categoria (Attivo)' : 'Dividi spesa (Split)'}
-                  </button>
-                </div>
+                {!isSplit && (
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
+                    <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
+                      <option value="">Seleziona...</option>
+                      {categorie.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.is_entrata ? '🟢' : '🔴'} {c.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
-              {!isSplit ? (
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
-                  <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-                    <option value="">Seleziona...</option>
-                    {categorie.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.is_entrata ? '🟢' : '🔴'} {c.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
+              {/* TOGGLE OPZIONALE PER SPLIT MULTI-CATEGORIA */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsSplit(!isSplit)}
+                  className={`text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition ${
+                    isSplit
+                      ? 'bg-blue-600/15 border-blue-500/40 text-blue-300'
+                      : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Split className="w-3.5 h-3.5" />
+                  {isSplit ? 'Rimuovi divisione (torna a singola categoria)' : 'Dividi spesa su più categorie (Split)'}
+                </button>
+              </div>
+
+              {isSplit && (
                 <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">

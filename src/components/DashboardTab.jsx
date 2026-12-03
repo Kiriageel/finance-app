@@ -42,17 +42,20 @@ export default function DashboardTab({
   // Paginazione
   const [limiteVisibili, setLimiteVisibili] = useState(15);
 
-  // Calcolo Liquidità Libera (Safe to Spend): esclude le spese ricorrenti/fisse rimanenti nel mese
+  // Calcolo Liquidità Libera (Safe to Spend): esclude le spese ricorrenti rimanenti nel mese corrente
   const speseRimanentiMese = useMemo(() => {
     const oggi = new Date();
-    const giornoOggi = oggi.getDate();
+    const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0, 23, 59, 59);
+
     return (speseRicorrenti || [])
       .filter(s => {
-        if (!s.attivo || Number(s.importo || 0) >= 0) return false;
-        const giorno = Number(s.giorno_mese) || 1;
-        return giorno > giornoOggi;
+        const imp = Number(s.importo || 0);
+        if (imp <= 0) return false;
+        if (!s.data_prossima_scadenza) return false;
+        const dt = new Date(s.data_prossima_scadenza);
+        return dt >= oggi && dt <= fineMese;
       })
-      .reduce((tot, s) => tot + Math.abs(Number(s.importo || 0)), 0);
+      .reduce((tot, s) => tot + Number(s.importo || 0), 0);
   }, [speseRicorrenti]);
 
   const liquiditaLibera = saldoConti - speseRimanentiMese;
@@ -60,15 +63,26 @@ export default function DashboardTab({
   // Alert scadenze spese ricorrenti nei prossimi 7 giorni
   const speseInScadenza = useMemo(() => {
     const oggi = new Date();
-    const giornoOggi = oggi.getDate();
+    const limite7gg = new Date(oggi);
+    limite7gg.setDate(oggi.getDate() + 7);
+
     return (speseRicorrenti || [])
       .filter(s => {
-        if (!s.attivo || Number(s.importo || 0) >= 0) return false;
-        const giorno = Number(s.giorno_mese) || 1;
-        const diff = giorno - giornoOggi;
-        return diff >= 0 && diff <= 7;
+        const imp = Number(s.importo || 0);
+        if (imp <= 0 || !s.data_prossima_scadenza) return false;
+        const dt = new Date(s.data_prossima_scadenza);
+        return dt >= oggi && dt <= limite7gg;
       })
-      .sort((a, b) => Number(a.giorno_mese) - Number(b.giorno_mese));
+      .map(s => {
+        const dt = new Date(s.data_prossima_scadenza);
+        const diffDays = Math.ceil((dt - oggi) / (1000 * 60 * 60 * 24));
+        return {
+          ...s,
+          diffDays,
+          labelDiff: diffDays === 0 ? 'Oggi' : diffDays === 1 ? 'Domani' : `Tra ${diffDays} giorni`
+        };
+      })
+      .sort((a, b) => a.diffDays - b.diffDays);
   }, [speseRicorrenti]);
 
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
@@ -409,21 +423,15 @@ export default function DashboardTab({
             </span>
           </div>
           <div className="space-y-1.5 pt-1 divide-y divide-amber-500/10">
-            {speseInScadenza.map(s => {
-              const oggi = new Date().getDate();
-              const giorno = Number(s.giorno_mese);
-              const diff = giorno - oggi;
-              const labelDiff = diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : `Tra ${diff} giorni (il ${giorno})`;
-              return (
-                <div key={s.id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
-                  <span className="text-zinc-200 font-medium">{s.nome}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-amber-400/80 font-medium">{labelDiff}</span>
-                    <span className="font-bold text-white">{formatCurrency(Math.abs(s.importo), nascondiDati)}</span>
-                  </div>
+            {speseInScadenza.map(s => (
+              <div key={s.id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
+                <span className="text-zinc-200 font-medium">{s.nome}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-amber-400/80 font-medium">{s.labelDiff}</span>
+                  <span className="font-bold text-white">{formatCurrency(s.importo, nascondiDati)}</span>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
       )}

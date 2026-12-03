@@ -28,40 +28,72 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       saldoPartenza = c ? Number(c.saldo_iniziale || 0) : 0;
     }
 
-    // Filtra spese ricorrenti attive
-    const speseAttive = (speseRicorrenti || []).filter(s => {
-      if (!s.attivo) return false;
+    // Filtra spese ricorrenti pertinenti al conto selezionato
+    const spesePertinenti = (speseRicorrenti || []).filter(s => {
       if (contoSelezionatoId !== 'tutti' && s.conto_id && s.conto_id !== contoSelezionatoId) return false;
       return true;
     });
 
+    const fineOrizzonte = new Date(oggi);
+    fineOrizzonte.setDate(oggi.getDate() + orizzonteGiorni);
+
+    // Genera tutti gli eventi ricorrenti futuri nell'intervallo temporale
+    const eventiFuturi = [];
+
+    spesePertinenti.forEach(s => {
+      const imp = Number(s.importo || 0);
+      if (imp === 0) return;
+
+      // In spese_ricorrenti la maggior parte sono uscite (mutui, bollette, pac)
+      // I giroconti da un conto ad un altro tolgono dal conto sorgente
+      const isUscita = true; // di default riduce la liquidità del conto associato
+
+      let curDate = s.data_prossima_scadenza ? new Date(s.data_prossima_scadenza) : new Date(oggi);
+      // Se la data memorizzata è nel passato, portala avanti fino a oggi
+      while (curDate < oggi) {
+        const m = curDate.getMonth();
+        const y = curDate.getFullYear();
+        if (s.frequenza === 'Trimestrale') curDate.setMonth(m + 3);
+        else if (s.frequenza === 'Semestrale') curDate.setMonth(m + 6);
+        else if (s.frequenza === 'Annuale') curDate.setFullYear(y + 1);
+        else curDate.setMonth(m + 1); // default Mensile
+      }
+
+      // Proietta nell'intervallo
+      while (curDate <= fineOrizzonte) {
+        eventiFuturi.push({
+          date: new Date(curDate),
+          nome: s.nome,
+          importo: imp,
+          isUscita
+        });
+
+        const m = curDate.getMonth();
+        const y = curDate.getFullYear();
+        if (s.frequenza === 'Trimestrale') curDate.setMonth(m + 3);
+        else if (s.frequenza === 'Semestrale') curDate.setMonth(m + 6);
+        else if (s.frequenza === 'Annuale') curDate.setFullYear(y + 1);
+        else curDate.setMonth(m + 1);
+      }
+    });
+
+    // Ordina cronologicamente
+    eventiFuturi.sort((a, b) => a.date - b.date);
+
     let saldoCorrente = saldoPartenza;
     let saldoMinimo = saldoPartenza;
     let giornoMinimo = 0;
-    let entratePreviste = 0;
     let uscitePreviste = 0;
 
-    for (let i = 1; i <= orizzonteGiorni; i++) {
-      const targetDate = new Date();
-      targetDate.setDate(oggi.getDate() + i);
-      const targetDayOfMonth = targetDate.getDate();
-
-      // Trova le ricorrenze che cadono in questo giorno
-      speseAttive.forEach(s => {
-        const gm = Number(s.giorno_mese) || 1;
-        if (gm === targetDayOfMonth) {
-          const imp = Number(s.importo || 0);
-          saldoCorrente += imp;
-          if (imp > 0) entratePreviste += imp;
-          else uscitePreviste += Math.abs(imp);
-        }
-      });
-
+    eventiFuturi.forEach(ev => {
+      saldoCorrente -= ev.importo;
+      uscitePreviste += ev.importo;
+      const diffDays = Math.ceil((ev.date - oggi) / (1000 * 60 * 60 * 24));
       if (saldoCorrente < saldoMinimo) {
         saldoMinimo = saldoCorrente;
-        giornoMinimo = i;
+        giornoMinimo = Math.max(1, diffDays);
       }
-    }
+    });
 
     const deltaNetto = saldoCorrente - saldoPartenza;
 
@@ -71,8 +103,8 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       saldoMinimo,
       giornoMinimo,
       deltaNetto,
-      entratePreviste,
       uscitePreviste,
+      conteggioEventi: eventiFuturi.length,
       rischioScoperto: saldoMinimo < 0
     };
   }, [conti, speseRicorrenti, orizzonteGiorni, contoSelezionatoId]);
@@ -120,54 +152,56 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 md:pb-10">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">I Miei Conti</h2>
       </div>
 
       {/* CARD PROIEZIONE SALDO FUTURO A 30/60 GIORNI */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-bold text-base text-white flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-blue-400" />
-              Previsione Saldo Futuro
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Stima dell'evoluzione della liquidità basata sulle spese fisse e stipendi pianificati
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Selettore Conto */}
-            <select
-              value={contoSelezionatoId}
-              onChange={e => setContoSelezionatoId(e.target.value)}
-              className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200"
-            >
-              <option value="tutti">Tutti i conti (Totale)</option>
-              {conti.map(c => (
-                <option key={c.id} value={c.id}>{c.nome}</option>
-              ))}
-            </select>
+        <div className="space-y-3">
+          <div className="flex justify-between items-start gap-2">
+            <div>
+              <h3 className="font-bold text-base text-white flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-blue-400" />
+                Previsione Saldo Futuro
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Stima dell'evoluzione della liquidità basata su {proiezioneLiquidita.conteggioEventi} addebiti pianificati
+              </p>
+            </div>
 
             {/* Toggle 30 vs 60 giorni */}
-            <div className="flex bg-zinc-950 border border-zinc-800 p-0.5 rounded-xl text-xs font-semibold">
+            <div className="flex bg-zinc-950 border border-zinc-800 p-0.5 rounded-xl text-xs font-semibold shrink-0">
               <button
                 type="button"
                 onClick={() => setOrizzonteGiorni(30)}
-                className={`px-3 py-1 rounded-lg transition ${orizzonteGiorni === 30 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
+                className={`px-2.5 py-1 rounded-lg transition ${orizzonteGiorni === 30 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
               >
                 30 gg
               </button>
               <button
                 type="button"
                 onClick={() => setOrizzonteGiorni(60)}
-                className={`px-3 py-1 rounded-lg transition ${orizzonteGiorni === 60 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
+                className={`px-2.5 py-1 rounded-lg transition ${orizzonteGiorni === 60 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
               >
                 60 gg
               </button>
             </div>
+          </div>
+
+          {/* Selettore Conto Responsivo */}
+          <div className="pt-1">
+            <select
+              value={contoSelezionatoId}
+              onChange={e => setContoSelezionatoId(e.target.value)}
+              className="w-full sm:w-auto bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200"
+            >
+              <option value="tutti">Tutti i conti (Liquidità Complessiva)</option>
+              {conti.map(c => (
+                <option key={c.id} value={c.id}>{c.nome} ({formatCurrency(c.saldo_iniziale)})</option>
+              ))}
+            </select>
           </div>
         </div>
 
