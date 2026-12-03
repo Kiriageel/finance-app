@@ -651,6 +651,7 @@ export default function ImpostazioniTab({
       {showImportCSV && (
         <ImportCSVModal
           conti={conti}
+          categorie={categorie}
           onClose={() => setShowImportCSV(false)}
           onImported={() => {
             setShowImportCSV(false);

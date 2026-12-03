@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target,
-  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus
+  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
@@ -212,7 +212,16 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Statistiche</h2>
+        <h2 className="text-2xl font-bold">Statistiche & Report</h2>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="no-print py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1.5 shadow transition"
+          title="Stampa o salva report in PDF"
+        >
+          <Printer className="w-3.5 h-3.5 text-blue-400" />
+          <span>Stampa / PDF</span>
+        </button>
       </div>
 
       {/* SELETTORE VISTA PRINCIPALE */}

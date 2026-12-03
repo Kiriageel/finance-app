@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -38,6 +38,20 @@ export default function DashboardTab({
   }, [speseRicorrenti]);
 
   const liquiditaLibera = saldoConti - speseRimanentiMese;
+
+  // Alert scadenze spese ricorrenti nei prossimi 7 giorni
+  const speseInScadenza = useMemo(() => {
+    const oggi = new Date();
+    const giornoOggi = oggi.getDate();
+    return (speseRicorrenti || [])
+      .filter(s => {
+        if (!s.attivo || Number(s.importo || 0) >= 0) return false;
+        const giorno = Number(s.giorno_mese) || 1;
+        const diff = giorno - giornoOggi;
+        return diff >= 0 && diff <= 7;
+      })
+      .sort((a, b) => Number(a.giorno_mese) - Number(b.giorno_mese));
+  }, [speseRicorrenti]);
 
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
@@ -356,6 +370,38 @@ export default function DashboardTab({
           </div>
         )}
       </div>
+
+      {/* ALERT SCADENZE PROSSIMI 7 GIORNI */}
+      {speseInScadenza.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-amber-400" />
+              Spese Fisse in Scadenza (Prossimi 7 giorni)
+            </span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
+              {speseInScadenza.length} {speseInScadenza.length === 1 ? 'spesa' : 'spese'}
+            </span>
+          </div>
+          <div className="space-y-1.5 pt-1 divide-y divide-amber-500/10">
+            {speseInScadenza.map(s => {
+              const oggi = new Date().getDate();
+              const giorno = Number(s.giorno_mese);
+              const diff = giorno - oggi;
+              const labelDiff = diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : `Tra ${diff} giorni (il ${giorno})`;
+              return (
+                <div key={s.id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
+                  <span className="text-zinc-200 font-medium">{s.nome}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-amber-400/80 font-medium">{labelDiff}</span>
+                    <span className="font-bold text-white">{formatCurrency(Math.abs(s.importo), nascondiDati)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* BARRA DI RICERCA & FILTRI */}
       <div className="space-y-3">

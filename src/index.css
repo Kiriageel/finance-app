@@ -21,3 +21,28 @@ html, body {
   background: #3f3f46;
   border-radius: 9999px;
 }
+
+@media print {
+  aside, nav, button, .no-print, input, [role="button"] {
+    display: none !important;
+  }
+  body, html {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .bg-zinc-900, .bg-zinc-950, .bg-zinc-800 {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #e4e4e7 !important;
+    box-shadow: none !important;
+  }
+  p, span, h1, h2, h3, h4, th, td {
+    color: #000000 !important;
+  }
+}

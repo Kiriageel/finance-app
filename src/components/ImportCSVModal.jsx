@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle } from 'lucide-react';
+import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle, Sparkles } from 'lucide-react';
+import { autoCategorizeTransaction } from '../utils/categorizer';
 import { supabase } from '../supabaseClient';
 import { assertOk } from '../utils/db';
 import { formatCurrency, formatDateIT } from '../utils/format';
 
-export default function ImportCSVModal({ conti = [], onClose, onImported, notify }) {
+export default function ImportCSVModal({ conti = [], categorie = [], onClose, onImported, notify }) {
   const [contoId, setContoId] = useState(conti[0]?.id || '');
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState('');
@@ -149,10 +150,13 @@ export default function ImportCSVModal({ conti = [], onClose, onImported, notify
         if (amount === 0 && !desc) continue;
 
         const isoDate = parseDateString(dateStr);
+        const autoCat = autoCategorizeTransaction(desc, categorie);
         rows.push({
           data: isoDate,
           nota: desc,
-          importo: amount
+          importo: amount,
+          categoria_id: autoCat?.id || null,
+          categoria_nome: autoCat?.nome || null
         });
       }
 
@@ -180,7 +184,8 @@ export default function ImportCSVModal({ conti = [], onClose, onImported, notify
         conto_id: contoId,
         data: r.data,
         importo: r.importo,
-        nota: r.nota
+        nota: r.nota,
+        categoria_id: r.categoria_id || null
       }));
 
       // Inserimento a lotti di 50
@@ -305,7 +310,14 @@ export default function ImportCSVModal({ conti = [], onClose, onImported, notify
                 {parsedRows.slice(0, 5).map((r, idx) => (
                   <div key={idx} className="p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium text-zinc-200 truncate">{r.nota}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-medium text-zinc-200 truncate">{r.nota}</p>
+                        {r.categoria_nome && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold shrink-0 flex items-center gap-0.5">
+                            <Sparkles className="w-2.5 h-2.5" /> {r.categoria_nome}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[10px] text-zinc-500">{formatDateIT(r.data)}</p>
                     </div>
                     <span className={`font-bold shrink-0 ${r.importo >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>

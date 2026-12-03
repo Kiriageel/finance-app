@@ -18,5 +18,43 @@
       "sizes": "512x512",
       "type": "image/png"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nuova Spesa",
+      "short_name": "Nuova Spesa",
+      "description": "Registra subito una nuova transazione",
+      "url": "/?action=nuova_spesa",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Portafoglio & ETF",
+      "short_name": "Portafoglio",
+      "description": "Guarda l'andamento degli investimenti",
+      "url": "/?tab=investimenti",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "I Miei Conti",
+      "short_name": "Conti",
+      "description": "Visualizza i saldi dei tuoi conti",
+      "url": "/?tab=conti",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

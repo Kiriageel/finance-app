@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from './supabaseClient';
 import {
   Home, Landmark, PieChart as PieIcon, Briefcase, Settings, Plus,
-  RefreshCw, LogOut, Check, AlertCircle
+  RefreshCw, LogOut, Check, AlertCircle, WifiOff
 } from 'lucide-react';
+import PullToRefreshIndicator from './components/PullToRefreshIndicator';
 import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import AuthScreen from './components/AuthScreen';
@@ -20,6 +21,31 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [isLocked, setIsLocked] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
   const [isAppHidden, setIsAppHidden] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  useEffect(() => {
+    function onOnline() { setIsOnline(true); }
+    function onOffline() { setIsOnline(false); }
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Gestione PWA Shortcuts da icona home (/?action=nuova_spesa o /?tab=investimenti)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const actionParam = params.get('action');
+    if (tabParam && ['dashboard', 'conti', 'statistiche', 'investimenti', 'impostazioni'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+    if (actionParam === 'nuova_spesa') {
+      setShowAddTx(true);
+    }
+  }, []);
 
   useEffect(() => {
     function handleVisibility() {
@@ -309,6 +335,19 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row transition-all duration-150 ${isAppHidden ? 'blur-xl opacity-20' : ''}`}>
+
+      {/* BANNER OFFLINE NON INVASIVO */}
+      {!isOnline && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 backdrop-blur shadow-lg animate-in fade-in duration-200">
+          <WifiOff className="w-3.5 h-3.5" /> Modalità Offline
+        </div>
+      )}
+
+      {/* PULL TO REFRESH MOBILE */}
+      <PullToRefreshIndicator
+        onRefresh={() => Promise.all([caricaTutto(false), aggiornaPrezziETF()])}
+        isRefreshing={loadingData}
+      />
 
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm font-medium transition-all ${
