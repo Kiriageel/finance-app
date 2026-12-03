@@ -1,16 +1,54 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw } from 'lucide-react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp } from 'lucide-react';
+import ImportCSVModal from './ImportCSVModal';
+import { hashPin } from './PinLockScreen';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { supabase } from '../supabaseClient';
 import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 
 export default function ImpostazioniTab({
-  conti, categorie, categorieInv, transazioni, invFisici, invFinanziari, obiettivi, speseRicorrenti,
-  onRefresh, notify, userEmail
+  conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
+  onRefresh, notify, userEmail, onLockNow
 }) {
   const [sezione, setSezione] = useState('menu');
   const [importing, setImporting] = useState(false);
+  const [showImportCSV, setShowImportCSV] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinValue, setPinValue] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [hasPin, setHasPin] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
+  const [autoLock, setAutoLock] = useState(() => localStorage.getItem('finance_app_autolock') !== 'false');
+
+  async function handleSalvaPin(e) {
+    e.preventDefault();
+    if (pinValue.length !== 4 || !/^\d{4}$/.test(pinValue)) {
+      return notify('Il PIN deve essere esattamente di 4 cifre numeriche', 'error');
+    }
+    if (pinValue !== pinConfirm) {
+      return notify('I due PIN inseriti non corrispondono', 'error');
+    }
+    const h = await hashPin(pinValue);
+    localStorage.setItem('finance_app_pin_hash', h);
+    setHasPin(true);
+    setShowPinModal(false);
+    setPinValue('');
+    setPinConfirm('');
+    notify('PIN di sicurezza attivato con successo!');
+  }
+
+  function handleRimuoviPin() {
+    if (window.confirm('Sei sicuro di voler rimuovere il PIN di protezione?')) {
+      localStorage.removeItem('finance_app_pin_hash');
+      setHasPin(false);
+      notify('PIN di sicurezza rimosso.');
+    }
+  }
+
+  function handleToggleAutoLock(checked) {
+    setAutoLock(checked);
+    localStorage.setItem('finance_app_autolock', checked ? 'true' : 'false');
+  }
 
   function esportaBackupJSON() {
     const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
@@ -412,6 +450,142 @@ export default function ImpostazioniTab({
         </div>
       </div>
 
+      {/* IMPORTAZIONE ESTRATTO CONTO BANCARIO (CSV) */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="font-bold flex items-center gap-2 text-base">
+              <FileUp className="w-5 h-5 text-blue-400" />
+              Importazione Estratto Conto (CSV)
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, Banco BPM, Fineco, Intesa, PostePay).
+            </p>
+          </div>
+          <button
+            onClick={() => setShowImportCSV(true)}
+            className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition"
+          >
+            <Upload className="w-4 h-4" /> Importa CSV Banca
+          </button>
+        </div>
+      </div>
+
+      {/* SICUREZZA & BLOCCO PIN */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="font-bold flex items-center gap-2 text-base">
+              <Lock className="w-5 h-5 text-amber-400" />
+              Sicurezza & Blocco PIN
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
+            </p>
+          </div>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
+            {hasPin ? 'Attivo' : 'Non impostato'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          {!hasPin ? (
+            <button
+              onClick={() => setShowPinModal(true)}
+              className="py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
+            >
+              <ShieldCheck className="w-4 h-4" /> Imposta PIN di Sicurezza
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => setShowPinModal(true)}
+                className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition"
+              >
+                Modifica PIN
+              </button>
+              <button
+                onClick={handleRimuoviPin}
+                className="py-2 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold transition"
+              >
+                Rimuovi PIN
+              </button>
+              {onLockNow && (
+                <button
+                  onClick={onLockNow}
+                  className="py-2 px-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 text-xs font-bold ml-auto transition"
+                >
+                  🔒 Blocca Subito
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {hasPin && (
+          <label className="flex items-center gap-2.5 pt-2 text-xs text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoLock}
+              onChange={e => handleToggleAutoLock(e.target.checked)}
+              className="w-4 h-4 rounded text-blue-600 bg-zinc-950 border-zinc-700"
+            />
+            <span>Blocca l'app quando passi ad un'altra schermata o app</span>
+          </label>
+        )}
+      </div>
+
+      {/* DIAGNOSTICA & RICONCILIAZIONE SALDI */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div>
+          <h3 className="font-bold flex items-center gap-2 text-base">
+            <Database className="w-5 h-5 text-indigo-400" />
+            Diagnostica Dati & Riconciliazione Saldi
+          </h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            Verifica l'integrità del database e la corrispondenza tra saldi dei conti e transazioni collegate.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+            <p className="text-zinc-500 text-[10px]">Conti</p>
+            <p className="font-bold text-sm text-white mt-0.5">{conti.length}</p>
+          </div>
+          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+            <p className="text-zinc-500 text-[10px]">Transazioni</p>
+            <p className="font-bold text-sm text-white mt-0.5">{transazioni.length}</p>
+          </div>
+          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+            <p className="text-zinc-500 text-[10px]">Collezione</p>
+            <p className="font-bold text-sm text-white mt-0.5">{invFisici.length}</p>
+          </div>
+          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+            <p className="text-zinc-500 text-[10px]">ETF & Titoli</p>
+            <p className="font-bold text-sm text-white mt-0.5">{invFinanziari.length}</p>
+          </div>
+        </div>
+
+        <div className="bg-zinc-950 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 text-xs">
+          {conti.map(c => {
+            const movs = transazioni.filter(t => t.conto_id === c.id);
+            const sommaMov = movs.reduce((s, t) => s + Number(t.importo || 0), 0);
+            return (
+              <div key={c.id} className="p-3 flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-zinc-200">{c.nome}</p>
+                  <p className="text-[10px] text-zinc-500">{movs.length} transazioni collegate</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-white">Saldo: {formatCurrency(c.saldo_iniziale)}</p>
+                  <p className="text-[10px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
         <div>
           <p className="text-xs text-zinc-400">Connesso su Supabase Cloud</p>
@@ -424,6 +598,65 @@ export default function ImpostazioniTab({
           Disconnetti
         </button>
       </div>
+
+      {/* MODALE IMPORT CSV BANCA */}
+      {showImportCSV && (
+        <ImportCSVModal
+          conti={conti}
+          onClose={() => setShowImportCSV(false)}
+          onImported={() => {
+            setShowImportCSV(false);
+            onRefresh();
+          }}
+          notify={notify}
+        />
+      )}
+
+      {/* MODALE IMPOSTAZIONE PIN */}
+      {showPinModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-sm space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold text-lg text-white">Imposta PIN di Sicurezza</h3>
+              <button onClick={() => setShowPinModal(false)}><X className="w-5 h-5 text-zinc-400" /></button>
+            </div>
+            <form onSubmit={handleSalvaPin} className="space-y-4">
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">Nuovo PIN a 4 cifre</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  placeholder="••••"
+                  value={pinValue}
+                  onChange={e => setPinValue(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-center text-lg tracking-widest font-mono text-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">Conferma PIN</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  placeholder="••••"
+                  value={pinConfirm}
+                  onChange={e => setPinConfirm(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-center text-lg tracking-widest font-mono text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/20 transition"
+              >
+                Salva PIN
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

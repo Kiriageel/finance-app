@@ -7,6 +7,8 @@ import {
 import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import AuthScreen from './components/AuthScreen';
+import PinLockScreen from './components/PinLockScreen';
+import ErrorBoundary from './components/ErrorBoundary';
 import DashboardTab from './components/DashboardTab';
 import AggiungiTransazioneModal from './components/AggiungiTransazioneModal';
 import ContiTab from './components/ContiTab';
@@ -16,6 +18,21 @@ import ImpostazioniTab from './components/ImpostazioniTab';
 
 export default function App() {
   const [session, setSession] = useState(null);
+  const [isLocked, setIsLocked] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
+
+  useEffect(() => {
+    function handleVisibility() {
+      if (document.visibilityState === 'hidden') {
+        const auto = localStorage.getItem('finance_app_autolock') !== 'false';
+        const hasPin = Boolean(localStorage.getItem('finance_app_pin_hash'));
+        if (hasPin && auto) {
+          setIsLocked(true);
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
   const [authLoading, setAuthLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -277,6 +294,15 @@ export default function App() {
     return <AuthScreen notify={notify} />;
   }
 
+  if (isLocked) {
+    return (
+      <PinLockScreen
+        onUnlock={() => setIsLocked(false)}
+        onSignOut={() => supabase.auth.signOut()}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row">
       {toast && (
@@ -341,24 +367,26 @@ export default function App() {
       {/* CONTENUTO PRINCIPALE */}
       <main className="flex-1 md:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
         <div className="max-w-4xl mx-auto p-4 md:p-8">
-          {activeTab === 'dashboard' && (
-            <DashboardTab
-              conti={conti}
-              categorie={categorie}
-              transazioni={transazioni}
-              obiettivi={obiettivi}
-              saldoConti={saldoConti}
-              valoreFisici={valoreFisici}
-              valoreETF={valoreETF}
-              patrimonioNetto={patrimonioNetto}
-              nascondiDati={nascondiDati}
-              setNascondiDati={setNascondiDati}
-              onRefresh={() => caricaTutto(false)}
-              loading={loadingData}
-              notify={notify}
-              onOpenSettings={() => setActiveTab('impostazioni')}
-            />
-          )}
+          <ErrorBoundary onReset={() => caricaTutto(false)}>
+            {activeTab === 'dashboard' && (
+              <DashboardTab
+                conti={conti}
+                categorie={categorie}
+                transazioni={transazioni}
+                obiettivi={obiettivi}
+                speseRicorrenti={speseRicorrenti}
+                saldoConti={saldoConti}
+                valoreFisici={valoreFisici}
+                valoreETF={valoreETF}
+                patrimonioNetto={patrimonioNetto}
+                nascondiDati={nascondiDati}
+                setNascondiDati={setNascondiDati}
+                onRefresh={() => caricaTutto(false)}
+                loading={loadingData}
+                notify={notify}
+                onOpenSettings={() => setActiveTab('impostazioni')}
+              />
+            )}
 
           {activeTab === 'conti' && (
             <ContiTab conti={conti} nascondiDati={nascondiDati} onRefresh={() => caricaTutto(false)} notify={notify} />
@@ -398,8 +426,10 @@ export default function App() {
               onRefresh={() => caricaTutto(false)}
               notify={notify}
               userEmail={session.user.email}
+              onLockNow={() => setIsLocked(true)}
             />
           )}
+          </ErrorBoundary>
         </div>
       </main>
 

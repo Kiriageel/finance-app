@@ -8,7 +8,7 @@ import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 
 export default function DashboardTab({
-  conti, categorie, transazioni, obiettivi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
+  conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
   nascondiDati, setNascondiDati, onRefresh, loading, notify, onOpenSettings
 }) {
   const [ricerca, setRicerca] = useState('');
@@ -23,6 +23,21 @@ export default function DashboardTab({
 
   // Paginazione
   const [limiteVisibili, setLimiteVisibili] = useState(15);
+
+  // Calcolo Liquidità Libera (Safe to Spend): esclude le spese ricorrenti/fisse rimanenti nel mese
+  const speseRimanentiMese = useMemo(() => {
+    const oggi = new Date();
+    const giornoOggi = oggi.getDate();
+    return (speseRicorrenti || [])
+      .filter(s => {
+        if (!s.attivo || Number(s.importo || 0) >= 0) return false;
+        const giorno = Number(s.giorno_mese) || 1;
+        return giorno > giornoOggi;
+      })
+      .reduce((tot, s) => tot + Math.abs(Number(s.importo || 0)), 0);
+  }, [speseRicorrenti]);
+
+  const liquiditaLibera = saldoConti - speseRimanentiMese;
 
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
@@ -222,6 +237,11 @@ export default function DashboardTab({
           <div>
             <p className="text-zinc-400">Liquidità</p>
             <p className="font-bold mt-0.5">{formatCurrency(saldoConti, nascondiDati)}</p>
+            {speseRimanentiMese > 0 && (
+              <p className="text-[10px] text-zinc-500 mt-0.5">
+                Safe: <span className="text-emerald-400 font-medium">{formatCurrency(liquiditaLibera, nascondiDati)}</span>
+              </p>
+            )}
           </div>
           <div className="text-center">
             <p className="text-zinc-400">Collezioni</p>
