@@ -1,14 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Sparkles, Plus, TrendingUp, Trash2, RefreshCw, ChevronRight, Target, X
+  Sparkles, Plus, TrendingUp, Trash2, RefreshCw, ChevronRight, Target, X,
+  Pencil, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle, Tag, AlertCircle
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 
 export default function InvestimentiTab({
-  invFisici, invFinanziari, obiettivi, categorieInv, speseRicorrenti, prezziLive,
-  nascondiDati, onRefresh, onRefreshPrices, notify
+  conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
+  prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onRefreshPrices, notify
 }) {
   const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi
 
@@ -51,6 +52,7 @@ export default function InvestimentiTab({
   }, 0);
 
   const profittoETF = valoreAttualeETF - totaleInvestitoETF;
+  const rendimentoPercETF = totaleInvestitoETF > 0 ? (profittoETF / totaleInvestitoETF) * 100 : 0;
 
   const pacMensileAutomatico = useMemo(() => {
     return speseRicorrenti
@@ -340,10 +342,11 @@ export default function InvestimentiTab({
       {editFisico && (
         <EditFisicoModal
           asset={editFisico}
+          conti={conti}
           categorieInv={categorieInv}
           nascondiDati={nascondiDati}
           onClose={() => setEditFisico(null)}
-          onSaved={() => { setEditFisico(null); onRefresh(); notify('Valore aggiornato nello storico!'); }}
+          onSaved={() => { setEditFisico(null); onRefresh(); }}
           notify={notify}
         />
       )}
@@ -368,6 +371,8 @@ export default function InvestimentiTab({
       {selectedETF && (
         <DettaglioETFModal
           etf={invFinanziari.find(e => e.id === selectedETF.id) || selectedETF}
+          conti={conti}
+          valutaLive={valuteLive[selectedETF.simbolo] || 'EUR'}
           nascondiDati={nascondiDati}
           onClose={() => setSelectedETF(null)}
           onRefresh={onRefresh}
@@ -398,6 +403,14 @@ export default function InvestimentiTab({
         <AddObiettivoModal
           onClose={() => setShowAddObiettivo(false)}
           onSaved={() => { setShowAddObiettivo(false); onRefresh(); notify('Obiettivo creato!'); }}
+          notify={notify}
+        />
+      )}
+      {editObiettivo && (
+        <EditObiettivoModal
+          ob={editObiettivo}
+          onClose={() => setEditObiettivo(null)}
+          onSaved={() => { setEditObiettivo(null); onRefresh(); notify('Obiettivo modificato!'); }}
           notify={notify}
         />
       )}
@@ -469,11 +482,17 @@ function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
   );
 }
 
-function EditFisicoModal({ asset, categorieInv, nascondiDati, onClose, onSaved, notify }) {
+function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClose, onSaved, notify }) {
   const [nome, setNome] = useState(asset.nome);
   const [categoria, setCategoria] = useState(asset.categoria);
   const [valore, setValore] = useState(String(asset.valore_stimato));
   const [saving, setSaving] = useState(false);
+
+  // Modalità Vendita
+  const [showVendiForm, setShowVendiForm] = useState(false);
+  const [prezzoVendita, setPrezzoVendita] = useState(String(asset.valore_stimato || asset.prezzo_acquisto || ''));
+  const [contoAccredito, setContoAccredito] = useState(conti[0]?.id || '');
+  const [dataVendita, setDataVendita] = useState(() => new Date().toISOString().split('T')[0]);
 
   async function salva(e) {
     e.preventDefault();
@@ -486,6 +505,68 @@ function EditFisicoModal({ asset, categorieInv, nascondiDati, onClose, onSaved, 
           investimento_id: asset.id, data: new Date().toISOString(), valore: nuovoVal
         }));
       }
+      notify('Valore aggiornato nello storico!');
+      onSaved();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleConfermaVendita(e) {
+    e.preventDefault();
+    const ricavo = parseDecimal(prezzoVendita, 0);
+    if (ricavo <= 0) return notify('Inserisci un prezzo di vendita valido', 'error');
+
+    setSaving(true);
+    try {
+      // 1. Marca asset come venduto
+      assertOk(await supabase.from('investimenti_fisici').update({
+        is_venduto: true,
+        valore_stimato: 0
+      }).eq('id', asset.id));
+
+      // 2. Registra storico valore
+      assertOk(await supabase.from('storico_valori_fisici').insert({
+        investimento_id: asset.id,
+        data: new Date(dataVendita).toISOString(),
+        valore: ricavo
+      }));
+
+      // 3. Se selezionato conto, accredita il ricavo
+      if (contoAccredito) {
+        const c = conti.find(x => x.id === contoAccredito);
+        if (c) {
+          const nuovoSaldo = Number(c.saldo_iniziale || 0) + ricavo;
+          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', c.id));
+          assertOk(await supabase.from('transazioni').insert({
+            conto_id: c.id,
+            importo: ricavo,
+            data: new Date(dataVendita).toISOString(),
+            nota: `Vendita collezione: ${asset.nome}`
+          }));
+        }
+      }
+
+      notify('Oggetto segnato come venduto e ricavo accreditato!');
+      onSaved();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function ripristinaInCollezione() {
+    if (!confirm('Ripristinare questo oggetto nella collezione attiva?')) return;
+    setSaving(true);
+    try {
+      assertOk(await supabase.from('investimenti_fisici').update({
+        is_venduto: false,
+        valore_stimato: asset.prezzo_acquisto
+      }).eq('id', asset.id));
+      notify('Oggetto ripristinato in collezione!');
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -498,22 +579,104 @@ function EditFisicoModal({ asset, categorieInv, nascondiDati, onClose, onSaved, 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-lg">Modifica Asset</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="font-bold text-lg">Dettaglio Asset</h3>
+            {asset.is_venduto && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+                Venduto
+              </span>
+            )}
+          </div>
           <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
         </div>
-        <input required value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
-        <input list="cat-edit-list" required value={categoria} onChange={e => setCategoria(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
-        <datalist id="cat-edit-list">
-          {categorieInv.map(c => <option key={c.id} value={c.nome} />)}
-        </datalist>
-        <div>
-          <label className="text-xs text-zinc-400">Valore Stimato Attuale (€)</label>
-          <input required inputMode="decimal" value={valore} onChange={e => setValore(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-lg font-bold mt-1" />
-          <p className="text-[11px] text-zinc-500 mt-1">Aggiornando il valore verrà salvato un punto nello storico.</p>
-        </div>
 
+        {/* Form Vendita Rapida */}
+        {showVendiForm ? (
+          <form onSubmit={handleConfermaVendita} className="space-y-4 bg-zinc-950 border border-zinc-800 p-4 rounded-2xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                <Tag className="w-4 h-4" /> Registra Vendita Oggetto
+              </span>
+              <button type="button" onClick={() => setShowVendiForm(false)} className="text-xs text-zinc-500 hover:text-zinc-300">
+                Annulla
+              </button>
+            </div>
+
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1">Prezzo Effettivo di Vendita (€)</label>
+              <input required inputMode="decimal" value={prezzoVendita} onChange={e => setPrezzoVendita(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-bold" />
+            </div>
+
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1">Accredita Ricavo su Conto</label>
+              <select value={contoAccredito} onChange={e => setContoAccredito(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
+                <option value="">Nessun accredito automatico</option>
+                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1">Data Vendita</label>
+              <input type="date" value={dataVendita} onChange={e => setDataVendita(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
+            </div>
+
+            <button type="submit" disabled={saving} className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition">
+              {saving ? 'Registrazione...' : 'Conferma Vendita'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={salva} className="space-y-4">
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1">Nome</label>
+              <input required value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+            </div>
+
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1">Categoria</label>
+              <input list="cat-edit-list" required value={categoria} onChange={e => setCategoria(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+              <datalist id="cat-edit-list">
+                {categorieInv.map(c => <option key={c.id} value={c.nome} />)}
+              </datalist>
+            </div>
+
+            {!asset.is_venduto && (
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">Valore Attuale Stimato (€)</label>
+                <input required inputMode="decimal" value={valore} onChange={e => setValore(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-lg font-bold" />
+                <p className="text-[11px] text-zinc-500 mt-1">Aggiornando il valore verrà salvato un punto nello storico.</p>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              {!asset.is_venduto ? (
+                <>
+                  <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-xs transition">
+                    Salva Modifiche
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowVendiForm(true)}
+                    className="px-3.5 py-2.5 bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 font-semibold rounded-xl text-xs flex items-center gap-1 transition"
+                  >
+                    <Tag className="w-3.5 h-3.5" /> Vendi
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={ripristinaInCollezione}
+                  className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold rounded-xl text-xs transition"
+                >
+                  Ripristina in Collezione
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+
+        {/* Storico Valutazioni */}
         {storico.length > 0 && (
           <div className="border-t border-zinc-800 pt-3">
             <p className="text-xs font-semibold text-zinc-400 mb-2">Storico Valutazioni</p>
@@ -527,11 +690,7 @@ function EditFisicoModal({ asset, categorieInv, nascondiDati, onClose, onSaved, 
             </div>
           </div>
         )}
-
-        <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
-          {saving ? 'Salvataggio...' : 'Salva Modifiche'}
-        </button>
-      </form>
+      </div>
     </div>
   );
 }
@@ -645,10 +804,18 @@ function AddETFModal({ onClose, onSaved, notify }) {
   );
 }
 
-function DettaglioETFModal({ etf, nascondiDati, onClose, onRefresh, notify }) {
+function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, onClose, onRefresh, notify }) {
+  const [modalita, setModalita] = useState('acquisto'); // 'acquisto' | 'vendita'
+
+  // Input Acquisto
   const [importo, setImporto] = useState('');
   const [prezzo, setPrezzo] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
+
+  // Input Vendita
+  const [quoteVendita, setQuoteVendita] = useState('');
+  const [prezzoVendita, setPrezzoVendita] = useState('');
+  const [contoAccredito, setContoAccredito] = useState(conti[0]?.id || '');
 
   const movs = (etf.movimenti_etf || []).slice().sort((a, b) => new Date(b.data) - new Date(a.data));
   const quoteTotali = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
@@ -676,12 +843,62 @@ function DettaglioETFModal({ etf, nascondiDati, onClose, onRefresh, notify }) {
     }
   }
 
+  async function disinvesti(e) {
+    e.preventDefault();
+    const qVendute = parseDecimal(quoteVendita, 0);
+    const prz = parseDecimal(prezzoVendita, 0);
+    if (qVendute <= 0 || qVendute > quoteTotali) {
+      return notify(`Quote non valide (disponibili: ${quoteTotali.toFixed(4)})`, 'error');
+    }
+    if (prz <= 0) return notify('Inserisci un prezzo di vendita valido', 'error');
+
+    const ricavo = qVendute * prz;
+
+    try {
+      assertOk(await supabase.from('movimenti_etf').insert({
+        etf_id: etf.id,
+        data: new Date(data).toISOString(),
+        importo_investito: -ricavo,
+        prezzo_eseguito: prz,
+        quantita_comprata: -qVendute
+      }));
+
+      if (contoAccredito) {
+        const c = conti.find(x => x.id === contoAccredito);
+        if (c) {
+          const nuovoSaldo = Number(c.saldo_iniziale || 0) + ricavo;
+          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', c.id));
+          assertOk(await supabase.from('transazioni').insert({
+            conto_id: c.id,
+            importo: ricavo,
+            data: new Date(data).toISOString(),
+            nota: `Disinvestimento ETF ${etf.simbolo} (${qVendute.toFixed(4)} quote)`
+          }));
+        }
+      }
+
+      setQuoteVendita('');
+      setPrezzoVendita('');
+      notify('Vendita ETF registrata!');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="font-bold text-xl">{etf.simbolo}</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-xl">{etf.simbolo}</h3>
+              {valutaLive !== 'EUR' && (
+                <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">
+                  {valutaLive}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-zinc-400">{etf.nome}</p>
           </div>
           <div className="flex items-center gap-2">
@@ -697,6 +914,7 @@ function DettaglioETFModal({ etf, nascondiDati, onClose, onRefresh, notify }) {
                 }
               }}
               className="p-2 rounded-lg bg-red-500/15 text-red-400 text-xs"
+              title="Elimina ETF"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -706,55 +924,139 @@ function DettaglioETFModal({ etf, nascondiDati, onClose, onRefresh, notify }) {
 
         <div className="grid grid-cols-2 gap-3 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-sm">
           <div>
-            <p className="text-zinc-400 text-xs">Quote Accumulate</p>
+            <p className="text-zinc-400 text-xs">Quote Nette Accumulate</p>
             <p className="font-bold text-lg">{nascondiDati ? '****' : quoteTotali.toFixed(4)}</p>
           </div>
           <div className="text-right">
-            <p className="text-zinc-400 text-xs">Capitale Versato</p>
+            <p className="text-zinc-400 text-xs">Capitale Versato Netto</p>
             <p className="font-bold text-lg">{formatCurrency(spesoTotale, nascondiDati)}</p>
           </div>
         </div>
 
-        <form onSubmit={aggiungiLotto} className="space-y-3 bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4">
-          <p className="text-xs font-bold text-zinc-300">Aggiungi Nuovo Lotto PAC</p>
-          <div className="grid grid-cols-3 gap-2">
-            <input required inputMode="decimal" placeholder="Importo €" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
-            <input required inputMode="decimal" placeholder="Prezzo €" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
-            <input type="date" value={data} onChange={e => setData(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
-          </div>
-          <button type="submit" className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold">+ Registra Lotto</button>
-        </form>
+        {/* Toggle Operazione: Acquisto vs Vendita */}
+        <div className="grid grid-cols-2 bg-zinc-950 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setModalita('acquisto')}
+            className={`py-2 rounded-lg transition ${modalita === 'acquisto' ? 'bg-blue-600 text-white shadow' : 'text-zinc-400'}`}
+          >
+            + Acquisto (Lotto PAC)
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalita('vendita')}
+            className={`py-2 rounded-lg transition ${modalita === 'vendita' ? 'bg-red-600 text-white shadow' : 'text-zinc-400'}`}
+          >
+            - Vendita (Disinvesti)
+          </button>
+        </div>
+
+        {modalita === 'acquisto' ? (
+          <form onSubmit={aggiungiLotto} className="space-y-3 bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4">
+            <p className="text-xs font-bold text-zinc-300">Aggiungi Nuovo Lotto PAC</p>
+            <div className="grid grid-cols-3 gap-2">
+              <input required inputMode="decimal" placeholder="Importo €" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
+              <input required inputMode="decimal" placeholder="Prezzo €" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
+              <input type="date" value={data} onChange={e => setData(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
+            </div>
+            <button type="submit" className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold">+ Registra Lotto</button>
+          </form>
+        ) : (
+          <form onSubmit={disinvesti} className="space-y-3 bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4">
+            <p className="text-xs font-bold text-red-400">Registra Disinvestimento / Vendita</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Quote da Vendere (Max: {quoteTotali.toFixed(4)})</label>
+                <input
+                  required
+                  inputMode="decimal"
+                  placeholder="0.0000"
+                  value={quoteVendita}
+                  onChange={e => setQuoteVendita(e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Prezzo Eseguito (€)</label>
+                <input
+                  required
+                  inputMode="decimal"
+                  placeholder="Prezzo per quota"
+                  value={prezzoVendita}
+                  onChange={e => setPrezzoVendita(e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Accredita Ricavo su Conto</label>
+                <select value={contoAccredito} onChange={e => setContoAccredito(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="">Nessun accredito conto</option>
+                  {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Data Esecuzione</label>
+                <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
+              </div>
+            </div>
+
+            {Number(quoteVendita) > 0 && Number(prezzoVendita) > 0 && (
+              <p className="text-xs text-zinc-400">
+                Totale ricavo netto: <strong className="text-white">{formatCurrency(Number(quoteVendita) * Number(prezzoVendita), nascondiDati)}</strong>
+              </p>
+            )}
+
+            <button type="submit" className="w-full py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition">
+              - Registra Vendita
+            </button>
+          </form>
+        )}
 
         <div className="space-y-2">
-          <p className="text-xs font-bold text-zinc-400">Storico Lotti ({movs.length})</p>
-          <div className="divide-y divide-zinc-800 bg-zinc-950 border border-zinc-800 rounded-2xl">
-            {movs.map(lotto => (
-              <div key={lotto.id} className="p-3 flex justify-between items-center text-xs">
-                <div>
-                  <p className="font-semibold">{formatDateIT(lotto.data)}</p>
-                  <p className="text-zinc-400">Prezzo: {formatCurrency(lotto.prezzo_eseguito, nascondiDati)}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <p className="font-bold text-emerald-400">{nascondiDati ? '****' : `+${Number(lotto.quantita_comprata).toFixed(4)}`}</p>
-                    <p className="text-zinc-400">{formatCurrency(lotto.importo_investito, nascondiDati)}</p>
+          <p className="text-xs font-bold text-zinc-400">Storico Lotti & Vendite ({movs.length})</p>
+          <div className="divide-y divide-zinc-800 bg-zinc-950 border border-zinc-800 rounded-2xl max-h-48 overflow-y-auto">
+            {movs.map(lotto => {
+              const isVendita = Number(lotto.quantita_comprata) < 0;
+              return (
+                <div key={lotto.id} className="p-3 flex justify-between items-center text-xs">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-semibold">{formatDateIT(lotto.data)}</p>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                        isVendita ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'
+                      }`}>
+                        {isVendita ? 'Vendita' : 'Acquisto'}
+                      </span>
+                    </div>
+                    <p className="text-zinc-400">Prezzo: {formatCurrency(lotto.prezzo_eseguito, nascondiDati)}</p>
                   </div>
-                  <button
-                    onClick={async () => {
-                      try {
-                        assertOk(await supabase.from('movimenti_etf').delete().eq('id', lotto.id));
-                        onRefresh();
-                      } catch (err) {
-                        notify(err.message, 'error');
-                      }
-                    }}
-                    className="text-zinc-500 hover:text-red-400"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className={`font-bold ${isVendita ? 'text-red-400' : 'text-emerald-400'}`}>
+                        {nascondiDati ? '****' : `${isVendita ? '' : '+'}${Number(lotto.quantita_comprata).toFixed(4)}`}
+                      </p>
+                      <p className="text-zinc-400">{formatCurrency(Math.abs(Number(lotto.importo_investito)), nascondiDati)}</p>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        try {
+                          assertOk(await supabase.from('movimenti_etf').delete().eq('id', lotto.id));
+                          onRefresh();
+                        } catch (err) {
+                          notify(err.message, 'error');
+                        }
+                      }}
+                      className="text-zinc-500 hover:text-red-400"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -919,6 +1221,68 @@ function AddObiettivoModal({ onClose, onSaved, notify }) {
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
           {saving ? 'Creazione...' : 'Crea Obiettivo'}
         </button>
+      </form>
+    </div>
+  );
+}
+
+
+function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
+  const [nome, setNome] = useState(ob.nome);
+  const [target, setTarget] = useState(String(ob.importo_target));
+  const [scadenza, setScadenza] = useState(ob.data_scadenza ? ob.data_scadenza.split('T')[0] : '');
+  const [saving, setSaving] = useState(false);
+
+  async function salva(e) {
+    e.preventDefault();
+    const t = parseDecimal(target, 0);
+    if (!nome.trim() || t <= 0) return notify('Inserisci nome e target validi', 'error');
+    setSaving(true);
+    try {
+      assertOk(await supabase.from('obiettivi').update({
+        nome: nome.trim(),
+        importo_target: t,
+        data_scadenza: scadenza ? new Date(scadenza).toISOString() : null
+      }).eq('id', ob.id));
+      onSaved();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+        <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
+          <h3 className="font-bold text-lg">Modifica Obiettivo</h3>
+          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+        </div>
+
+        <div>
+          <label className="text-xs text-zinc-400 block mb-1">Nome Obiettivo</label>
+          <input required value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        </div>
+
+        <div>
+          <label className="text-xs text-zinc-400 block mb-1">Importo Target (€)</label>
+          <input required inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-bold" />
+        </div>
+
+        <div>
+          <label className="text-xs text-zinc-400 block mb-1">Data Scadenza (opzionale)</label>
+          <input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-xs" />
+        </div>
+
+        <div className="flex gap-2 pt-2">
+          <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-zinc-300 font-semibold text-xs">
+            Annulla
+          </button>
+          <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl text-xs shadow-lg shadow-blue-600/25">
+            {saving ? 'Salvataggio...' : 'Salva Modifiche'}
+          </button>
+        </div>
       </form>
     </div>
   );

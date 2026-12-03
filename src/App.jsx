@@ -30,6 +30,7 @@ export default function App() {
   const [obiettivi, setObiettivi] = useState([]);
   const [speseRicorrenti, setSpeseRicorrenti] = useState([]);
   const [prezziLive, setPrezziLive] = useState({});
+  const [valuteLive, setValuteLive] = useState({});
   const [loadingData, setLoadingData] = useState(false);
 
   const [showAddTx, setShowAddTx] = useState(false);
@@ -118,13 +119,22 @@ export default function App() {
 
   async function aggiornaPrezziETF(listaETF = invFinanziari) {
     const nuoviPrezzi = { ...prezziLive };
+    const nuoveValute = { ...valuteLive };
     await Promise.all(
       listaETF.map(async (etf) => {
-        const p = await fetchYahooPrice(etf.simbolo);
-        if (p !== null) nuoviPrezzi[etf.simbolo] = p;
+        const res = await fetchYahooPrice(etf.simbolo);
+        if (res !== null) {
+          if (typeof res === 'object') {
+            nuoviPrezzi[etf.simbolo] = res.price;
+            if (res.currency) nuoveValute[etf.simbolo] = res.currency;
+          } else {
+            nuoviPrezzi[etf.simbolo] = res;
+          }
+        }
       })
     );
     setPrezziLive(nuoviPrezzi);
+    setValuteLive(nuoveValute);
   }
 
   async function processaSpeseRicorrenti(speseList, contiList, etfList, obList) {
@@ -242,7 +252,7 @@ export default function App() {
   }
 
   const saldoConti = useMemo(() => conti.reduce((acc, c) => acc + Number(c.saldo_iniziale || 0), 0), [conti]);
-  const valoreFisici = useMemo(() => invFisici.reduce((acc, i) => acc + Number(i.valore_stimato || 0), 0), [invFisici]);
+  const valoreFisici = useMemo(() => invFisici.filter(i => !i.is_venduto).reduce((acc, i) => acc + Number(i.valore_stimato || 0), 0), [invFisici]);
   const valoreETF = useMemo(() => {
     return invFinanziari.reduce((tot, etf) => {
       const movs = etf.movimenti_etf || [];
@@ -329,7 +339,7 @@ export default function App() {
       </aside>
 
       {/* CONTENUTO PRINCIPALE */}
-      <main className="flex-1 md:pl-64 pb-28 md:pb-10">
+      <main className="flex-1 md:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
         <div className="max-w-4xl mx-auto p-4 md:p-8">
           {activeTab === 'dashboard' && (
             <DashboardTab
@@ -360,12 +370,14 @@ export default function App() {
 
           {activeTab === 'investimenti' && (
             <InvestimentiTab
+              conti={conti}
               invFisici={invFisici}
               invFinanziari={invFinanziari}
               obiettivi={obiettivi}
               categorieInv={categorieInv}
               speseRicorrenti={speseRicorrenti}
               prezziLive={prezziLive}
+              valuteLive={valuteLive}
               nascondiDati={nascondiDati}
               onRefresh={() => caricaTutto(false)}
               onRefreshPrices={() => aggiornaPrezziETF()}
@@ -394,14 +406,14 @@ export default function App() {
       {/* FLOATING ACTION BUTTON MOBILE */}
       <button
         onClick={() => setShowAddTx(true)}
-        className="md:hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
+        className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
         aria-label="Nuova Transazione"
       >
         <Plus className="w-7 h-7" />
       </button>
 
       {/* BOTTOM TAB BAR MOBILE */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 flex justify-around items-center py-2 px-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 grid grid-cols-5 items-center py-2 px-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
         {[
           { id: 'dashboard', label: 'Home', icon: Home },
           { id: 'conti', label: 'Conti', icon: Landmark },
@@ -415,12 +427,12 @@ export default function App() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[11px] font-medium ${
-                active ? 'text-blue-500' : 'text-zinc-400'
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[11px] font-medium transition ${
+                active ? 'text-blue-500' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
+              <span className="truncate max-w-full px-0.5">{item.label}</span>
             </button>
           );
         })}

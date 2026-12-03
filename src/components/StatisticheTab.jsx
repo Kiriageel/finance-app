@@ -1,13 +1,43 @@
-import React, { useState, useMemo } from 'react';
-import { Calendar, TrendingUp, X } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target,
+  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus
+} from 'lucide-react';
+import {
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend
+} from 'recharts';
 import { formatCurrency } from '../utils/format';
+import { parseDecimal } from '../utils/db';
 
 export default function StatisticheTab({ transazioni, conti, categorie, nascondiDati }) {
+  // Vista principale: 'categorie' | 'cashflow' | 'budget'
+  const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
+
+  // Filtri vista Categorie
   const [tipoStatistica, setTipoStatistica] = useState(0); // 0 = Uscite, 1 = Entrate
   const [periodoFiltro, setPeriodoFiltro] = useState(0); // 0 = Mese, 1 = Anno, 2 = Tutto
   const [contoFiltro, setContoFiltro] = useState('');
   const [dettaglioCat, setDettaglioCat] = useState(null);
+
+  // Filtri vista Cash Flow
+  const [mesiCashFlow, setMesiCashFlow] = useState(6); // 6 o 12 mesi
+  const [meseSelezionatoCashFlow, setMeseSelezionatoCashFlow] = useState(null);
+
+  // Gestione Budget (salvati per utente in localStorage)
+  const [budgetMap, setBudgetMap] = useState(() => {
+    try {
+      const saved = localStorage.getItem('finance_app_budget_categorie');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [modalBudgetCat, setModalBudgetCat] = useState(null); // { id, nome, budgetAttuale }
+
+  useEffect(() => {
+    localStorage.setItem('finance_app_budget_categorie', JSON.stringify(budgetMap));
+  }, [budgetMap]);
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
@@ -31,6 +61,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
     return Math.max(1.0, giorni / 30.44);
   }, [transazioni, periodoFiltro]);
 
+  // Dati per grafico a torta Categorie
   const datiPerGrafico = useMemo(() => {
     const riepilogo = {};
     const oggi = new Date();
@@ -64,105 +95,489 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
 
   const totaleFiltro = datiPerGrafico.reduce((s, i) => s + i.value, 0);
 
+  // Dati per Grafico Cash Flow Mensile (ultimi N mesi)
+  const datiCashFlow = useMemo(() => {
+    const oggi = new Date();
+    const lista = [];
+
+    for (let i = mesiCashFlow - 1; i >= 0; i--) {
+      const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '');
+      const labelCompleta = d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+
+      let entrate = 0;
+      let uscite = 0;
+
+      transazioni.forEach(tx => {
+        if (!tx.data || !tx.data.startsWith(ym)) return;
+        if (!tx.categoria_id) return; // Esclude giroconti
+
+        const imp = Number(tx.importo) || 0;
+        if (imp > 0) entrate += imp;
+        else if (imp < 0) uscite += Math.abs(imp);
+      });
+
+      const risparmio = entrate - uscite;
+      const savingRate = entrate > 0 ? (risparmio / entrate) * 100 : null;
+
+      lista.push({
+        ym,
+        label: label.toUpperCase(),
+        labelCompleta,
+        entrate,
+        uscite,
+        risparmio,
+        savingRate
+      });
+    }
+
+    return lista;
+  }, [transazioni, mesiCashFlow]);
+
+  // Dati per Budget Mensili
+  const datiBudget = useMemo(() => {
+    const oggi = new Date();
+    const ymCorrente = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+
+    // Calcola spesa corrente per ciascuna categoria di uscita
+    const spesaPerCat = {};
+    transazioni.forEach(t => {
+      if (!t.data || !t.data.startsWith(ymCorrente)) return;
+      if (!t.categoria_id) return;
+      const imp = Number(t.importo) || 0;
+      if (imp < 0) {
+        spesaPerCat[t.categoria_id] = (spesaPerCat[t.categoria_id] || 0) + Math.abs(imp);
+      }
+    });
+
+    const categorieUscita = categorie.filter(c => !c.is_entrata);
+
+    return categorieUscita.map(cat => {
+      const budget = Number(budgetMap[cat.id]) || 0;
+      const spesa = spesaPerCat[cat.id] || 0;
+      const perc = budget > 0 ? (spesa / budget) * 100 : 0;
+      const residuo = budget > 0 ? budget - spesa : 0;
+
+      return {
+        id: cat.id,
+        nome: cat.nome,
+        budget,
+        spesa,
+        perc,
+        residuo,
+        hasBudget: budget > 0,
+        isSuperato: budget > 0 && spesa > budget,
+        isInAllerta: budget > 0 && spesa >= budget * 0.8 && spesa <= budget
+      };
+    }).sort((a, b) => {
+      // Prima quelle con budget (ordinate per perc decrescente), poi quelle senza
+      if (a.hasBudget && !b.hasBudget) return -1;
+      if (!a.hasBudget && b.hasBudget) return 1;
+      if (a.hasBudget && b.hasBudget) return b.perc - a.perc;
+      return b.spesa - a.spesa;
+    });
+  }, [categorie, transazioni, budgetMap]);
+
+  const budgetTotali = useMemo(() => {
+    let budgetTot = 0;
+    let spesaTot = 0;
+    datiBudget.forEach(b => {
+      if (b.hasBudget) {
+        budgetTot += b.budget;
+        spesaTot += b.spesa;
+      }
+    });
+    return {
+      budgetTot,
+      spesaTot,
+      residuoTot: budgetTot - spesaTot,
+      percTot: budgetTot > 0 ? (spesaTot / budgetTot) * 100 : 0
+    };
+  }, [datiBudget]);
+
+  function salvaBudget(catId, nuovoBudget) {
+    setBudgetMap(prev => {
+      const next = { ...prev };
+      if (nuovoBudget > 0) {
+        next[catId] = nuovoBudget;
+      } else {
+        delete next[catId];
+      }
+      return next;
+    });
+    setModalBudgetCat(null);
+  }
+
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Statistiche</h2>
-
-      {/* FILTRI */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-sm font-semibold">
-          <button onClick={() => setTipoStatistica(0)} className={`py-2 rounded-lg ${tipoStatistica === 0 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>Uscite</button>
-          <button onClick={() => setTipoStatistica(1)} className={`py-2 rounded-lg ${tipoStatistica === 1 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>Entrate</button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold flex-1">
-            {['Mese', 'Anno', 'Tutto'].map((lbl, idx) => (
-              <button key={lbl} onClick={() => setPeriodoFiltro(idx)} className={`py-2 rounded-lg ${periodoFiltro === idx ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>
-                {lbl}
-              </button>
-            ))}
-          </div>
-
-          <select
-            value={contoFiltro}
-            onChange={e => setContoFiltro(e.target.value)}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2 text-sm"
-          >
-            <option value="">Tutti i Conti</option>
-            {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          </select>
-        </div>
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Statistiche</h2>
       </div>
 
-      {datiPerGrafico.length === 0 ? (
-        <div className="text-center py-16 text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-2xl">
-          Nessun dato per questi filtri.
-        </div>
-      ) : (
-        <>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6">
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={datiPerGrafico}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius="55%"
-                    outerRadius="85%"
-                    paddingAngle={2}
-                  >
-                    {datiPerGrafico.map((entry, index) => (
-                      <Cell key={index} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip
-                    formatter={(v) => formatCurrency(v, nascondiDati)}
-                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+      {/* SELETTORE VISTA PRINCIPALE */}
+      <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">
+        <button
+          onClick={() => setSezioneAttiva('categorie')}
+          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+            sezioneAttiva === 'categorie' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <PieIcon className="w-4 h-4" /> Categorie
+        </button>
+        <button
+          onClick={() => setSezioneAttiva('cashflow')}
+          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+            sezioneAttiva === 'cashflow' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" /> Cash Flow
+        </button>
+        <button
+          onClick={() => setSezioneAttiva('budget')}
+          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+            sezioneAttiva === 'budget' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <Target className="w-4 h-4" /> Budget
+        </button>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* VISTA 1: RIPARTIZIONE CATEGORIE */}
+      {/* ========================================================================= */}
+      {sezioneAttiva === 'categorie' && (
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-sm font-semibold">
+              <button
+                onClick={() => setTipoStatistica(0)}
+                className={`py-2 rounded-lg ${tipoStatistica === 0 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                Uscite
+              </button>
+              <button
+                onClick={() => setTipoStatistica(1)}
+                className={`py-2 rounded-lg ${tipoStatistica === 1 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                Entrate
+              </button>
             </div>
-            <div className="flex items-center justify-between border-t border-zinc-800 pt-4 mt-2">
-              <span className="text-zinc-400 font-medium">Totale {tipoStatistica === 0 ? 'Uscite' : 'Entrate'}:</span>
-              <span className="text-2xl font-bold">{formatCurrency(totaleFiltro, nascondiDati)}</span>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold flex-1">
+                {['Mese', 'Anno', 'Tutto'].map((lbl, idx) => (
+                  <button
+                    key={lbl}
+                    onClick={() => setPeriodoFiltro(idx)}
+                    className={`py-2 rounded-lg ${periodoFiltro === idx ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={contoFiltro}
+                onChange={e => setContoFiltro(e.target.value)}
+                className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
+              >
+                <option value="">Tutti i Conti</option>
+                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
             </div>
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
-            {datiPerGrafico.map(item => {
-              const perc = (item.value / totaleFiltro) * 100;
+          {datiPerGrafico.length === 0 ? (
+            <div className="text-center py-16 text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-2xl">
+              Nessun dato per questi filtri.
+            </div>
+          ) : (
+            <>
+              <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={datiPerGrafico}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius="55%"
+                        outerRadius="85%"
+                        paddingAngle={2}
+                      >
+                        {datiPerGrafico.map((entry, index) => (
+                          <Cell key={index} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip
+                        formatter={(v) => formatCurrency(v, nascondiDati)}
+                        contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px' }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex items-center justify-between border-t border-zinc-800 pt-4 mt-2">
+                  <span className="text-zinc-400 font-medium">Totale {tipoStatistica === 0 ? 'Uscite' : 'Entrate'}:</span>
+                  <span className="text-2xl font-bold">{formatCurrency(totaleFiltro, nascondiDati)}</span>
+                </div>
+              </div>
+
+              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg">
+                {datiPerGrafico.map(item => {
+                  const perc = (item.value / totaleFiltro) * 100;
+                  return (
+                    <button
+                      key={item.name}
+                      onClick={() => {
+                        const media = item.value / mesiDivisore;
+                        setDettaglioCat({
+                          ...item,
+                          perc,
+                          mediaMensile: media,
+                          proiezioneAnnua: media * 12,
+                          mesiAnalizzati: mesiDivisore
+                        });
+                      }}
+                      className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition text-left"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                        <span className="font-semibold text-sm truncate">{item.name}</span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-sm">{formatCurrency(item.value, nascondiDati)}</p>
+                        <p className="text-xs text-zinc-400">{perc.toFixed(1)}%</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VISTA 2: GRAFICO CASH FLOW MENSILE */}
+      {/* ========================================================================= */}
+      {sezioneAttiva === 'cashflow' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Trend Entrate vs Uscite</span>
+            <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+              <button
+                onClick={() => setMesiCashFlow(6)}
+                className={`px-3 py-1.5 rounded-lg transition ${mesiCashFlow === 6 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                6 Mesi
+              </button>
+              <button
+                onClick={() => setMesiCashFlow(12)}
+                className={`px-3 py-1.5 rounded-lg transition ${mesiCashFlow === 12 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+              >
+                12 Mesi
+              </button>
+            </div>
+          </div>
+
+          {/* GRAFICO A BARRE */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <XAxis dataKey="label" stroke="#71717a" fontSize={12} tickLine={false} />
+                  <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={(v) => `€${v}`} />
+                  <RechartsTooltip
+                    formatter={(v, name) => [formatCurrency(v, nascondiDati), name === 'entrate' ? 'Entrate' : 'Uscite']}
+                    labelFormatter={(lbl, items) => {
+                      const ymObj = datiCashFlow.find(d => d.label === lbl);
+                      return ymObj?.labelCompleta || lbl;
+                    }}
+                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px', fontSize: '12px' }}
+                  />
+                  <Legend
+                    formatter={(value) => (value === 'entrate' ? 'Entrate' : 'Uscite')}
+                    wrapperStyle={{ paddingTop: '10px' }}
+                  />
+                  <Bar dataKey="entrate" fill="#10B981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="uscite" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* CRONOLOGIA MENSILE CASH FLOW */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
+            <div className="p-4 bg-zinc-950/40 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Dettaglio Mensile Cash Flow
+            </div>
+            {datiCashFlow.slice().reverse().map(m => {
+              const hasData = m.entrate > 0 || m.uscite > 0;
               return (
-                <button
-                  key={item.name}
-                  onClick={() => {
-                    const media = item.value / mesiDivisore;
-                    setDettaglioCat({
-                      ...item,
-                      perc,
-                      mediaMensile: media,
-                      proiezioneAnnua: media * 12,
-                      mesiAnalizzati: mesiDivisore
-                    });
-                  }}
-                  className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition text-left"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="font-semibold">{item.name}</span>
+                <div key={m.ym} className="p-4 flex items-center justify-between gap-3 hover:bg-zinc-800/40 transition">
+                  <div>
+                    <p className="font-bold text-sm capitalize">{m.labelCompleta}</p>
+                    <div className="flex items-center gap-3 text-xs text-zinc-400 mt-1">
+                      <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                        <ArrowUpRight className="w-3.5 h-3.5" /> +{formatCurrency(m.entrate, nascondiDati)}
+                      </span>
+                      <span className="flex items-center gap-1 text-red-400 font-medium">
+                        <ArrowDownRight className="w-3.5 h-3.5" /> -{formatCurrency(m.uscite, nascondiDati)}
+                      </span>
+                    </div>
                   </div>
+
                   <div className="text-right">
-                    <p className="font-bold">{formatCurrency(item.value, nascondiDati)}</p>
-                    <p className="text-xs text-zinc-400">{perc.toFixed(1)}%</p>
+                    <p className={`font-bold text-sm ${m.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {m.risparmio >= 0 ? '+' : ''}{formatCurrency(m.risparmio, nascondiDati)}
+                    </p>
+                    {hasData && m.savingRate !== null && (
+                      <span className={`inline-block text-[11px] font-semibold mt-0.5 px-2 py-0.5 rounded-full ${
+                        m.savingRate >= 20 ? 'bg-emerald-500/15 text-emerald-400' : m.savingRate >= 0 ? 'bg-blue-500/15 text-blue-400' : 'bg-red-500/15 text-red-400'
+                      }`}>
+                        {m.savingRate >= 0 ? '+' : ''}{m.savingRate.toFixed(1)}% Saving
+                      </span>
+                    )}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
-        </>
+        </div>
       )}
 
+      {/* ========================================================================= */}
+      {/* VISTA 3: BUDGET MENSILI PER CATEGORIA */}
+      {/* ========================================================================= */}
+      {sezioneAttiva === 'budget' && (
+        <div className="space-y-6">
+          {/* CARD TOTALE BUDGET */}
+          {budgetTotali.budgetTot > 0 && (
+            <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                  <Target className="w-4 h-4 text-blue-400" />
+                  Budget Globale Mensile
+                </span>
+                <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                  budgetTotali.isSuperato
+                    ? 'bg-red-500/20 text-red-400'
+                    : budgetTotali.percTot >= 80
+                    ? 'bg-amber-500/20 text-amber-400'
+                    : 'bg-emerald-500/20 text-emerald-400'
+                }`}>
+                  {budgetTotali.percTot.toFixed(0)}% Utilizzato
+                </span>
+              </div>
+
+              <div className="flex justify-between items-baseline my-1">
+                <p className="text-3xl font-extrabold text-white">
+                  {formatCurrency(budgetTotali.spesaTot, nascondiDati)}
+                </p>
+                <p className="text-sm text-zinc-400">
+                  su {formatCurrency(budgetTotali.budgetTot, nascondiDati)}
+                </p>
+              </div>
+
+              <div className="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    budgetTotali.percTot > 100
+                      ? 'bg-red-500'
+                      : budgetTotali.percTot >= 80
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                  }`}
+                  style={{ width: `${Math.min(100, budgetTotali.percTot)}%` }}
+                />
+              </div>
+
+              <p className="text-xs text-zinc-400 flex justify-between">
+                <span>Residuo disponibile:</span>
+                <strong className={budgetTotali.residuoTot >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                  {formatCurrency(budgetTotali.residuoTot, nascondiDati)}
+                </strong>
+              </p>
+            </div>
+          )}
+
+          {/* LISTA BUDGET CATEGORIE */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
+            <div className="p-4 bg-zinc-950/40 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Budget Categorie di Spesa
+              </span>
+              <span className="text-xs text-zinc-500">Mese corrente</span>
+            </div>
+
+            {datiBudget.map(cat => {
+              return (
+                <div key={cat.id} className="p-4 space-y-2 hover:bg-zinc-800/40 transition">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm">{cat.nome}</span>
+                      {cat.isSuperato && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-bold flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" /> Superato
+                        </span>
+                      )}
+                      {cat.isInAllerta && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" /> In esaurimento
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setModalBudgetCat({ id: cat.id, nome: cat.nome, budgetAttuale: cat.budget })}
+                        className="p-1.5 text-zinc-400 hover:text-blue-400 rounded-lg hover:bg-zinc-800 transition text-xs flex items-center gap-1"
+                        title="Imposta budget"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">{cat.hasBudget ? 'Modifica' : 'Imposta'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {cat.hasBudget ? (
+                    <>
+                      <div className="flex justify-between items-baseline text-xs">
+                        <span className="text-zinc-400">
+                          Speso: <strong className="text-zinc-200">{formatCurrency(cat.spesa, nascondiDati)}</strong>
+                        </span>
+                        <span className="text-zinc-400">
+                          Budget: <strong className="text-zinc-200">{formatCurrency(cat.budget, nascondiDati)}</strong> ({cat.perc.toFixed(0)}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            cat.isSuperato ? 'bg-red-500' : cat.isInAllerta ? 'bg-amber-500' : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${Math.min(100, cat.perc)}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[11px] text-zinc-500">
+                        <span>Residuo: {formatCurrency(cat.residuo, nascondiDati)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between items-center text-xs text-zinc-500">
+                      <span>Spesa attuale: {formatCurrency(cat.spesa, nascondiDati)}</span>
+                      <span className="text-[11px] italic">Nessun limite impostato</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* MODALE DETTAGLIO CATEGORIA (TORTA) */}
       {dettaglioCat && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
           <div className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-t-3xl md:rounded-3xl p-6 space-y-5">
@@ -171,7 +586,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
                 <span className="w-4 h-4 rounded-full" style={{ backgroundColor: dettaglioCat.color }} />
                 <h3 className="text-xl font-bold">{dettaglioCat.name}</h3>
               </div>
-              <button onClick={() => setDettaglioCat(null)} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400"><X className="w-5 h-5" /></button>
+              <button onClick={() => setDettaglioCat(null)} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <div className="text-center py-2">
               <p className="text-4xl font-extrabold">{formatCurrency(dettaglioCat.value, nascondiDati)}</p>
@@ -201,6 +618,89 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
           </div>
         </div>
       )}
+
+      {/* MODALE IMPOSTA/MODIFICA BUDGET CATEGORIA */}
+      {modalBudgetCat && (
+        <ModalImpostaBudget
+          categoria={modalBudgetCat}
+          onClose={() => setModalBudgetCat(null)}
+          onSave={(val) => salvaBudget(modalBudgetCat.id, val)}
+          nascondiDati={nascondiDati}
+        />
+      )}
+    </div>
+  );
+}
+
+function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
+  const [valore, setValore] = useState(categoria.budgetAttuale > 0 ? String(categoria.budgetAttuale) : '');
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const num = Math.abs(parseDecimal(valore, 0));
+    onSave(num);
+  }
+
+  function handleRimuovi() {
+    onSave(0);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl animate-in fade-in duration-150">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <h3 className="font-bold text-base flex items-center gap-2">
+            <Target className="w-4 h-4 text-blue-500" />
+            Budget Mensile: {categoria.nome}
+          </h3>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-xs text-zinc-400 block mb-1">Limite massimo mensile (€)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={valore}
+              onChange={e => setValore(e.target.value)}
+              placeholder="Es. 150"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:border-blue-500"
+              autoFocus
+            />
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Inserisci 0 o lascia vuoto per rimuovere il budget su questa categoria.
+            </p>
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            {categoria.budgetAttuale > 0 && (
+              <button
+                type="button"
+                onClick={handleRimuovi}
+                className="px-3 py-2.5 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 font-semibold text-xs transition"
+              >
+                Rimuovi
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-zinc-300 hover:bg-zinc-800 font-semibold text-xs transition"
+            >
+              Annulla
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs shadow-lg shadow-blue-600/25 transition"
+            >
+              Salva Budget
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

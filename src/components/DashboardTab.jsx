@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X
+  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X,
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -13,20 +14,122 @@ export default function DashboardTab({
   const [ricerca, setRicerca] = useState('');
   const [editTx, setEditTx] = useState(null);
 
+  // Filtri avanzati
+  const [showFiltri, setShowFiltri] = useState(false);
+  const [filtroConto, setFiltroConto] = useState('tutti');
+  const [filtroCategoria, setFiltroCategoria] = useState('tutti');
+  const [filtroTipo, setFiltroTipo] = useState('tutti'); // 'tutti' | 'entrate' | 'uscite' | 'giroconti'
+  const [filtroMese, setFiltroMese] = useState('tutti'); // 'tutti' | 'YYYY-MM'
+
+  // Paginazione
+  const [limiteVisibili, setLimiteVisibili] = useState(15);
+
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
-  const txFiltrate = useMemo(() => {
-    if (!ricerca.trim()) return transazioni.slice(0, 15);
-    const q = ricerca.toLowerCase();
+  // Lista di tutti i mesi disponibili nelle transazioni per il selettore
+  const listaMesi = useMemo(() => {
+    const setMesi = new Set();
+    transazioni.forEach(t => {
+      if (t.data) {
+        const ym = t.data.substring(0, 7);
+        setMesi.add(ym);
+      }
+    });
+    return Array.from(setMesi).sort().reverse();
+  }, [transazioni]);
+
+  // Calcolo Riepilogo Mensile (Mese Corrente)
+  const riepilogoMese = useMemo(() => {
+    const oggi = new Date();
+    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+    
+    let entrate = 0;
+    let uscite = 0;
+
+    transazioni.forEach(t => {
+      if (!t.data || !t.data.startsWith(meseCorrenteYM)) return;
+      if (!t.categoria_id) return; // Esclude giroconti e versamenti obiettivi dal cashflow puro
+      const imp = Number(t.importo) || 0;
+      if (imp > 0) {
+        entrate += imp;
+      } else if (imp < 0) {
+        uscite += Math.abs(imp);
+      }
+    });
+
+    const risparmio = entrate - uscite;
+    const savingRate = entrate > 0 ? (risparmio / entrate) * 100 : null;
+
+    return {
+      entrate,
+      uscite,
+      risparmio,
+      savingRate,
+      nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    };
+  }, [transazioni]);
+
+  // Filtro transazioni
+  const transazioniFiltrateTutte = useMemo(() => {
+    const q = ricerca.trim().toLowerCase();
+
     return transazioni.filter(t => {
-      const catNome = mappaCat[t.categoria_id]?.nome?.toLowerCase() || 'giroconto';
-      const contoNome = mappaConti[t.conto_id]?.nome?.toLowerCase() || '';
-      const nota = (t.nota || '').toLowerCase();
-      const dataStr = formatDateIT(t.data).toLowerCase();
-      return catNome.includes(q) || contoNome.includes(q) || nota.includes(q) || dataStr.includes(q);
-    }).slice(0, 30);
-  }, [transazioni, ricerca, mappaCat, mappaConti]);
+      // Ricerca testo
+      if (q) {
+        const catNome = mappaCat[t.categoria_id]?.nome?.toLowerCase() || 'giroconto';
+        const contoNome = mappaConti[t.conto_id]?.nome?.toLowerCase() || '';
+        const nota = (t.nota || '').toLowerCase();
+        const dataStr = formatDateIT(t.data).toLowerCase();
+        const matchQ = catNome.includes(q) || contoNome.includes(q) || nota.includes(q) || dataStr.includes(q);
+        if (!matchQ) return false;
+      }
+
+      // Filtro Conto
+      if (filtroConto !== 'tutti' && t.conto_id !== filtroConto) return false;
+
+      // Filtro Categoria
+      if (filtroCategoria !== 'tutti') {
+        if (filtroCategoria === 'giroconto') {
+          if (t.categoria_id) return false;
+        } else if (t.categoria_id !== filtroCategoria) {
+          return false;
+        }
+      }
+
+      // Filtro Tipo
+      if (filtroTipo === 'entrate' && (!t.categoria_id || Number(t.importo) <= 0)) return false;
+      if (filtroTipo === 'uscite' && (!t.categoria_id || Number(t.importo) >= 0)) return false;
+      if (filtroTipo === 'giroconti' && t.categoria_id) return false;
+
+      // Filtro Mese
+      if (filtroMese !== 'tutti' && (!t.data || !t.data.startsWith(filtroMese))) return false;
+
+      return true;
+    });
+  }, [transazioni, ricerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, mappaCat, mappaConti]);
+
+  const txVisibili = useMemo(() => {
+    return transazioniFiltrateTutte.slice(0, limiteVisibili);
+  }, [transazioniFiltrateTutte, limiteVisibili]);
+
+  const filtriAttiviCount = useMemo(() => {
+    let count = 0;
+    if (filtroConto !== 'tutti') count++;
+    if (filtroCategoria !== 'tutti') count++;
+    if (filtroTipo !== 'tutti') count++;
+    if (filtroMese !== 'tutti') count++;
+    return count;
+  }, [filtroConto, filtroCategoria, filtroTipo, filtroMese]);
+
+  function resetFiltri() {
+    setRicerca('');
+    setFiltroConto('tutti');
+    setFiltroCategoria('tutti');
+    setFiltroTipo('tutti');
+    setFiltroMese('tutti');
+    setLimiteVisibili(15);
+  }
 
   async function eliminaTx(tx) {
     const isVersamentoObiettivo = !tx.categoria_id && tx.nota?.startsWith('Versamento: ');
@@ -78,6 +181,7 @@ export default function DashboardTab({
 
   return (
     <div className="space-y-6">
+      {/* HEADER DASHBOARD */}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Dashboard</h2>
         <div className="flex items-center gap-2">
@@ -130,31 +234,253 @@ export default function DashboardTab({
         </div>
       </div>
 
-      {/* BARRA DI RICERCA */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={ricerca}
-          onChange={e => setRicerca(e.target.value)}
-          placeholder="Cerca spesa, nota, conto o data..."
-          className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-blue-500"
-        />
+      {/* MINI-CARD RIEPILOGO MENSILE (ENTRATE / USCITE / RISPARMIO NETTO) */}
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <PiggyBank className="w-4 h-4 text-blue-400" />
+            Riepilogo {riepilogoMese.nomeMese}
+          </span>
+          {riepilogoMese.savingRate !== null && (
+            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+              riepilogoMese.savingRate >= 20
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
+                : riepilogoMese.savingRate >= 0
+                ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20'
+                : 'bg-red-500/15 text-red-400 border border-red-500/20'
+            }`}>
+              {riepilogoMese.savingRate >= 0 ? '+' : ''}{riepilogoMese.savingRate.toFixed(1)}% Saving Rate
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center md:text-left">
+          {/* Entrate */}
+          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
+              <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> Entrate
+            </p>
+            <p className="font-bold text-sm md:text-base text-emerald-400 mt-1">
+              +{formatCurrency(riepilogoMese.entrate, nascondiDati)}
+            </p>
+          </div>
+
+          {/* Uscite */}
+          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
+              <ArrowDownRight className="w-3.5 h-3.5 text-red-400 shrink-0" /> Uscite
+            </p>
+            <p className="font-bold text-sm md:text-base text-red-400 mt-1">
+              -{formatCurrency(riepilogoMese.uscite, nascondiDati)}
+            </p>
+          </div>
+
+          {/* Risparmio Netto */}
+          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
+              <TrendingUp className="w-3.5 h-3.5 text-blue-400 shrink-0" /> Risparmio
+            </p>
+            <p className={`font-bold text-sm md:text-base mt-1 ${
+              riepilogoMese.risparmio >= 0 ? 'text-emerald-300' : 'text-red-400'
+            }`}>
+              {riepilogoMese.risparmio >= 0 ? '+' : ''}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
+            </p>
+          </div>
+        </div>
+
+        {/* Barra di avanzamento Risparmio vs Uscite */}
+        {riepilogoMese.entrate > 0 && (
+          <div className="mt-3 pt-2 border-t border-zinc-800/60">
+            <div className="w-full bg-zinc-800/80 h-2 rounded-full overflow-hidden flex">
+              <div
+                className="bg-red-500/80 h-full transition-all"
+                style={{ width: `${Math.min(100, (riepilogoMese.uscite / riepilogoMese.entrate) * 100)}%` }}
+                title={`Speso: ${((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%`}
+              />
+              <div
+                className="bg-emerald-500/90 h-full transition-all"
+                style={{ width: `${Math.max(0, Math.min(100, (riepilogoMese.risparmio / riepilogoMese.entrate) * 100))}%` }}
+                title={`Risparmiato: ${Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%`}
+              />
+            </div>
+            <div className="flex justify-between items-center text-[10px] text-zinc-400 mt-1">
+              <span>Speso: {((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%</span>
+              <span>Risparmiato: {Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* BARRA DI RICERCA & FILTRI */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={ricerca}
+              onChange={e => {
+                setRicerca(e.target.value);
+                setLimiteVisibili(15);
+              }}
+              placeholder="Cerca spesa, nota, conto o data..."
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-blue-500"
+            />
+            {ricerca && (
+              <button
+                onClick={() => setRicerca('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setShowFiltri(!showFiltri)}
+            className={`px-3.5 py-3 rounded-2xl border flex items-center gap-1.5 text-sm font-medium transition ${
+              filtriAttiviCount > 0 || showFiltri
+                ? 'bg-blue-600/15 border-blue-500/30 text-blue-400'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800'
+            }`}
+            title="Filtri avanzati"
+          >
+            <Filter className="w-4 h-4" />
+            <span className="hidden sm:inline">Filtri</span>
+            {filtriAttiviCount > 0 && (
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {filtriAttiviCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* PANNELLO FILTRI ESPANDIBILE */}
+        {showFiltri && (
+          <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Filtra Movimenti</span>
+              {filtriAttiviCount > 0 && (
+                <button
+                  onClick={resetFiltri}
+                  className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
+                >
+                  <RotateCcw className="w-3 h-3" /> Resetta
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+              {/* Conto */}
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Conto</label>
+                <select
+                  value={filtroConto}
+                  onChange={e => {
+                    setFiltroConto(e.target.value);
+                    setLimiteVisibili(15);
+                  }}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="tutti">Tutti i conti</option>
+                  {conti.map(c => (
+                    <option key={c.id} value={c.id}>{c.nome}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Categoria */}
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Categoria</label>
+                <select
+                  value={filtroCategoria}
+                  onChange={e => {
+                    setFiltroCategoria(e.target.value);
+                    setLimiteVisibili(15);
+                  }}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="tutti">Tutte le categorie</option>
+                  <option value="giroconto">Solo Giroconti</option>
+                  {categorie.map(cat => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.is_entrata ? '🟢' : '🔴'} {cat.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Tipo */}
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Tipo Movimento</label>
+                <select
+                  value={filtroTipo}
+                  onChange={e => {
+                    setFiltroTipo(e.target.value);
+                    setLimiteVisibili(15);
+                  }}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="tutti">Tutti i tipi</option>
+                  <option value="uscite">Solo Uscite (Spese)</option>
+                  <option value="entrate">Solo Entrate</option>
+                  <option value="giroconti">Solo Giroconti</option>
+                </select>
+              </div>
+
+              {/* Mese */}
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Mese</label>
+                <select
+                  value={filtroMese}
+                  onChange={e => {
+                    setFiltroMese(e.target.value);
+                    setLimiteVisibili(15);
+                  }}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="tutti">Tutto lo storico</option>
+                  {listaMesi.map(ym => {
+                    const [y, m] = ym.split('-');
+                    const dateObj = new Date(parseInt(y), parseInt(m) - 1, 1);
+                    const label = dateObj.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+                    return (
+                      <option key={ym} value={ym}>{label}</option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* LISTA TRANSAZIONI */}
       <div>
-        <h3 className="text-lg font-bold mb-3">
-          {ricerca.trim() ? 'Risultati Ricerca' : 'Ultime Transazioni'}
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <ArrowLeftRight className="w-5 h-5 text-blue-500" />
+            {ricerca.trim() || filtriAttiviCount > 0 ? 'Movimenti Filtrati' : 'Ultime Transazioni'}
+          </h3>
+          <span className="text-xs text-zinc-400">
+            {transazioniFiltrateTutte.length} {transazioniFiltrateTutte.length === 1 ? 'operazione' : 'operazioni'}
+          </span>
+        </div>
 
-        {txFiltrate.length === 0 ? (
-          <div className="text-center py-12 bg-zinc-900/40 border border-zinc-800/60 rounded-2xl text-zinc-500 text-sm">
-            {ricerca.trim() ? 'Nessun risultato trovato.' : 'Nessuna transazione registrata.'}
+        {transazioniFiltrateTutte.length === 0 ? (
+          <div className="text-center py-12 bg-zinc-900/40 border border-zinc-800/60 rounded-2xl text-zinc-500 text-sm space-y-2">
+            <p>{ricerca.trim() || filtriAttiviCount > 0 ? 'Nessun risultato con i filtri correnti.' : 'Nessuna transazione registrata.'}</p>
+            {(ricerca.trim() || filtriAttiviCount > 0) && (
+              <button
+                onClick={resetFiltri}
+                className="text-xs text-blue-400 hover:underline font-semibold"
+              >
+                Ripristina tutti i filtri
+              </button>
+            )}
           </div>
         ) : (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/70">
-            {txFiltrate.map(tx => {
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/70 shadow-lg">
+            {txVisibili.map(tx => {
               const cat = mappaCat[tx.categoria_id];
               const conto = mappaConti[tx.conto_id];
               const isGiroconto = !tx.categoria_id;
@@ -204,6 +530,29 @@ export default function DashboardTab({
                 </div>
               );
             })}
+
+            {/* BARRA PAGINAZIONE / MOSTRA ALTRE */}
+            {transazioniFiltrateTutte.length > txVisibili.length && (
+              <div className="p-4 bg-zinc-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400 border-t border-zinc-800">
+                <span>
+                  Visualizzate <strong className="text-zinc-200">{txVisibili.length}</strong> di <strong className="text-zinc-200">{transazioniFiltrateTutte.length}</strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setLimiteVisibili(prev => prev + 15)}
+                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl font-medium transition"
+                  >
+                    Mostra altre (+15)
+                  </button>
+                  <button
+                    onClick={() => setLimiteVisibili(transazioniFiltrateTutte.length)}
+                    className="px-3 py-2 text-blue-400 hover:text-blue-300 font-medium transition"
+                  >
+                    Mostra tutte ({transazioniFiltrateTutte.length})
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -258,86 +607,120 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
 
       if (tx.conto_id === nuovoConto.id) {
         const diff = nuovoImporto - vecchioImporto;
-        if (diff !== 0) {
-          assertOk(await supabase.from('conti').update({
-            saldo_iniziale: Number(nuovoConto.saldo_iniziale) + diff
-          }).eq('id', nuovoConto.id));
+        if (Math.abs(diff) > 0.0001) {
+          const nuovoSaldo = Number(nuovoConto.saldo_iniziale) + diff;
+          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', nuovoConto.id));
         }
       } else {
         const vecchioConto = conti.find(c => c.id === tx.conto_id);
         if (vecchioConto) {
-          assertOk(await supabase.from('conti').update({
-            saldo_iniziale: Number(vecchioConto.saldo_iniziale) - vecchioImporto
-          }).eq('id', vecchioConto.id));
+          const saldoVecchio = Number(vecchioConto.saldo_iniziale) - vecchioImporto;
+          assertOk(await supabase.from('conti').update({ saldo_iniziale: saldoVecchio }).eq('id', vecchioConto.id));
         }
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(nuovoConto.saldo_iniziale) + nuovoImporto
-        }).eq('id', nuovoConto.id));
+        const saldoNuovo = Number(nuovoConto.saldo_iniziale) + nuovoImporto;
+        assertOk(await supabase.from('conti').update({ saldo_iniziale: saldoNuovo }).eq('id', nuovoConto.id));
       }
 
       onSaved();
     } catch (err) {
-      notify(err.message || 'Errore aggiornamento transazione', 'error');
+      notify(err.message || 'Errore salvataggio', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-3xl md:rounded-3xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold">Modifica Transazione</h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in fade-in duration-200">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <h3 className="font-bold text-lg">Modifica Transazione</h3>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs text-zinc-400 mb-1">Importo (€)</label>
+            <label className="text-xs text-zinc-400 block mb-1">Importo (€)</label>
             <input
               type="text"
               inputMode="decimal"
-              required
               value={importo}
               onChange={e => setImporto(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-2xl font-bold focus:outline-none focus:border-blue-500"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:border-blue-500"
+              required
             />
           </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Data</label>
-              <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+              <label className="text-xs text-zinc-400 block mb-1">Data</label>
+              <input
+                type="date"
+                value={data}
+                onChange={e => setData(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
+                required
+              />
             </div>
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Nota</label>
-              <input type="text" value={nota} onChange={e => setNota(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Conto</label>
-              <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
-              <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-                {categorie.map(c => (
-                  <option key={c.id} value={c.id}>{c.is_entrata ? '🟢' : '🔴'} {c.nome}</option>
+              <label className="text-xs text-zinc-400 block mb-1">Conto</label>
+              <select
+                value={contoId}
+                onChange={e => setContoId(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
+                required
+              >
+                {conti.map(c => (
+                  <option key={c.id} value={c.id}>{c.nome}</option>
                 ))}
               </select>
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl"
-          >
-            {saving ? 'Salvataggio...' : 'Salva Modifiche'}
-          </button>
+
+          <div>
+            <label className="text-xs text-zinc-400 block mb-1">Categoria</label>
+            <select
+              value={categoriaId}
+              onChange={e => setCategoriaId(e.target.value)}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
+              required
+            >
+              {categorie.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.is_entrata ? '🟢 Entrata' : '🔴 Uscita'} • {c.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs text-zinc-400 block mb-1">Nota (opzionale)</label>
+            <input
+              type="text"
+              value={nota}
+              onChange={e => setNota(e.target.value)}
+              placeholder="Aggiungi una nota..."
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-3 rounded-xl border border-zinc-800 text-zinc-300 hover:bg-zinc-800 font-semibold text-sm transition"
+            >
+              Annulla
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-sm shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
+            >
+              {saving ? 'Salvataggio...' : 'Salva Modifiche'}
+            </button>
+          </div>
         </form>
       </div>
     </div>

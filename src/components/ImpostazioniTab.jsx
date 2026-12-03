@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X } from 'lucide-react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { supabase } from '../supabaseClient';
 import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
@@ -75,6 +75,90 @@ export default function ImpostazioniTab({
     a.click();
     URL.revokeObjectURL(url);
     notify('Backup JSON esportato!');
+  }
+
+  function esportaTransazioniCSV() {
+    const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
+    const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
+
+    // Intestazioni con delimitatore punto e virgola per Excel italiano
+    const headers = ['Data', 'Conto', 'Categoria', 'Tipo', 'Importo (€)', 'Nota'];
+    const rows = transazioni.map(t => {
+      const dataStr = t.data ? t.data.split('T')[0] : '';
+      const conto = mappaContiId[t.conto_id] || 'Conto';
+      const cat = t.categoria_id ? (mappaCatId[t.categoria_id] || 'Senza Categoria') : 'Giroconto';
+      const isPos = Number(t.importo) >= 0;
+      const tipo = !t.categoria_id ? 'Giroconto' : (isPos ? 'Entrata' : 'Uscita');
+      const importoStr = Number(t.importo).toFixed(2).replace('.', ',');
+      const nota = (t.nota || '').replace(/"/g, '""');
+
+      return [
+        dataStr,
+        `"${conto}"`,
+        `"${cat}"`,
+        tipo,
+        `"${importoStr}"`,
+        `"${nota}"`
+      ].join(';');
+    });
+
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Transazioni_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Transazioni esportate in CSV per Excel!');
+  }
+
+  function esportaPortafoglioCSV() {
+    const headers = ['Tipo Asset', 'Nome', 'Simbolo/Categoria', 'Quantità/Pezzi', 'Prezzo Acquisto/PMC (€)', 'Valore Attuale (€)', 'Stato'];
+    const rows = [];
+
+    // 1. ETF
+    invFinanziari.forEach(etf => {
+      const movs = etf.movimenti_etf || [];
+      const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
+      const speso = movs.reduce((s, m) => s + Number(m.importo_investito || 0), 0);
+      const pmc = quote > 0 ? (speso / quote).toFixed(2).replace('.', ',') : '0,00';
+      const fallback = movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito || 0) : 0;
+      const valAtt = (quote * fallback).toFixed(2).replace('.', ',');
+
+      rows.push([
+        'ETF/Finanza',
+        `"${etf.nome || etf.simbolo}"`,
+        etf.simbolo,
+        quote.toFixed(4).replace('.', ','),
+        `"${pmc}"`,
+        `"${valAtt}"`,
+        'Attivo'
+      ].join(';'));
+    });
+
+    // 2. Fisici / Collezionismo
+    invFisici.forEach(f => {
+      rows.push([
+        'Collezionismo',
+        `"${f.nome}"`,
+        `"${f.categoria}"`,
+        '1',
+        Number(f.prezzo_acquisto || 0).toFixed(2).replace('.', ','),
+        Number(f.valore_stimato || 0).toFixed(2).replace('.', ','),
+        f.is_venduto ? 'Venduto' : 'In Collezione'
+      ].join(';'));
+    });
+
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Portafoglio_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Portafoglio esportato in CSV per Excel!');
   }
 
   async function importaBackupJSON(e) {
@@ -274,6 +358,34 @@ export default function ImpostazioniTab({
           <span className="font-medium">🔄 Spese Fisse, Abbonamenti & PAC ({speseRicorrenti.length})</span>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
         </button>
+      </div>
+
+      {/* ESPORTAZIONE CSV PER EXCEL / FOGLI GOOGLE */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div>
+          <h3 className="font-bold flex items-center gap-2 text-base">
+            <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+            Esportazione Excel & Fogli Google (CSV)
+          </h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            Esporta i tuoi dati in formato CSV compatibile al 100% con Microsoft Excel e Google Fogli (codifica UTF-8 con delimitatore italiano <code>;</code>).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            onClick={esportaTransazioniCSV}
+            className="py-3 px-4 rounded-xl bg-emerald-600/15 border border-emerald-500/30 hover:bg-emerald-600/25 text-emerald-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+          >
+            <Download className="w-4 h-4" /> Esporta Transazioni (CSV)
+          </button>
+          <button
+            onClick={esportaPortafoglioCSV}
+            className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+          >
+            <Download className="w-4 h-4" /> Esporta Portafoglio (CSV)
+          </button>
+        </div>
       </div>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">

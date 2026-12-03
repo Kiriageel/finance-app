@@ -16,9 +16,11 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: `Yahoo Finance HTTP ${response.status}`, price: null });
     }
     const data = await response.json();
-    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice ?? null;
+    const meta = data?.chart?.result?.[0]?.meta;
+    const price = meta?.regularMarketPrice ?? null;
+    const currency = meta?.currency ?? 'EUR';
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
-    return res.status(200).json({ symbol: cleanSymbol, price });
+    return res.status(200).json({ symbol: cleanSymbol, price, currency });
   } catch (err) {
     return res.status(500).json({ error: err.message, price: null });
   }

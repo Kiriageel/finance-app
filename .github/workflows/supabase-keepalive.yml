@@ -1,0 +1,22 @@
+name: Supabase Free-Tier Keep-Alive
+
+on:
+  schedule:
+    # Esegue ogni 4 giorni alle 07:00 UTC per evitare la pausa automatica dopo 7 giorni
+    - cron: '0 7 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Supabase REST API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Health & REST endpoint
+        run: |
+          URL="${{ secrets.VITE_SUPABASE_URL || 'https://cynmbslrwiljsjinxqqd.supabase.co' }}"
+          KEY="${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_1jIJ3p4hx_51r0ae7az11A_UXI17k7F' }}"
+          echo "Sending keep-alive ping to Supabase..."
+          curl -s -f -X GET "$URL/rest/v1/conti?select=count" \
+            -H "apikey: $KEY" \
+            -H "Authorization: Bearer $KEY" || curl -s -f "$URL/auth/v1/health" || echo "Ping completed"
+          echo "Supabase keep-alive check completed successfully!"
