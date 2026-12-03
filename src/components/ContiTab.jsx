@@ -37,35 +37,50 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
     const fineOrizzonte = new Date(oggi);
     fineOrizzonte.setDate(oggi.getDate() + orizzonteGiorni);
 
-    // Genera tutti gli eventi ricorrenti futuri nell'intervallo temporale
     const eventiFuturi = [];
 
-    spesePertinenti.forEach(s => {
+    (speseRicorrenti || []).forEach(s => {
       const imp = Number(s.importo || 0);
-      if (imp === 0) return;
+      if (imp <= 0) return;
 
-      // In spese_ricorrenti la maggior parte sono uscite (mutui, bollette, pac)
-      // I giroconti da un conto ad un altro tolgono dal conto sorgente
-      const isUscita = true; // di default riduce la liquidità del conto associato
+      const isGiroconto = Boolean(s.conto_destinazione_id);
+
+      // Calcolo impatto su questo conto:
+      // Nel caso "tutti": i giroconti hanno delta = 0 (spostamento interno tra propri conti), le spese reali hanno delta = -imp
+      // Nel caso singolo conto:
+      // - s.conto_id (origine): delta = -imp (denaro che esce)
+      // - s.conto_destinazione_id (destinazione): delta = +imp (denaro che entra!)
+      let deltaConto = 0;
+      if (contoSelezionatoId === 'tutti') {
+        if (isGiroconto) return; // Giroconto tra propri conti non intacca la liquidità complessiva
+        deltaConto = -imp;
+      } else {
+        if (isGiroconto) {
+          if (s.conto_id === contoSelezionatoId) deltaConto = -imp;
+          else if (s.conto_destinazione_id === contoSelezionatoId) deltaConto = +imp;
+          else return;
+        } else {
+          if (s.conto_id === contoSelezionatoId) deltaConto = -imp;
+          else return;
+        }
+      }
 
       let curDate = s.data_prossima_scadenza ? new Date(s.data_prossima_scadenza) : new Date(oggi);
-      // Se la data memorizzata è nel passato, portala avanti fino a oggi
       while (curDate < oggi) {
         const m = curDate.getMonth();
         const y = curDate.getFullYear();
         if (s.frequenza === 'Trimestrale') curDate.setMonth(m + 3);
         else if (s.frequenza === 'Semestrale') curDate.setMonth(m + 6);
         else if (s.frequenza === 'Annuale') curDate.setFullYear(y + 1);
-        else curDate.setMonth(m + 1); // default Mensile
+        else curDate.setMonth(m + 1);
       }
 
-      // Proietta nell'intervallo
       while (curDate <= fineOrizzonte) {
         eventiFuturi.push({
           date: new Date(curDate),
           nome: s.nome,
-          importo: imp,
-          isUscita
+          delta: deltaConto,
+          isGiroconto
         });
 
         const m = curDate.getMonth();
@@ -77,17 +92,14 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       }
     });
 
-    // Ordina cronologicamente
     eventiFuturi.sort((a, b) => a.date - b.date);
 
     let saldoCorrente = saldoPartenza;
     let saldoMinimo = saldoPartenza;
     let giornoMinimo = 0;
-    let uscitePreviste = 0;
 
     eventiFuturi.forEach(ev => {
-      saldoCorrente -= ev.importo;
-      uscitePreviste += ev.importo;
+      saldoCorrente += ev.delta;
       const diffDays = Math.ceil((ev.date - oggi) / (1000 * 60 * 60 * 24));
       if (saldoCorrente < saldoMinimo) {
         saldoMinimo = saldoCorrente;
@@ -103,7 +115,6 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       saldoMinimo,
       giornoMinimo,
       deltaNetto,
-      uscitePreviste,
       conteggioEventi: eventiFuturi.length,
       rischioScoperto: saldoMinimo < 0
     };
