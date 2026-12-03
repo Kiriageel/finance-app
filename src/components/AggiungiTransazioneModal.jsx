@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { X, Split, Plus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { formatCurrency } from '../utils/format';
 import { supabase } from '../supabaseClient';
 import { assertOk, parseDecimal } from '../utils/db';
 
@@ -14,6 +15,31 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
   const [contoDestId, setContoDestId] = useState(conti[1]?.id || '');
   const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
   const [saving, setSaving] = useState(false);
+  const [isSplit, setIsSplit] = useState(false);
+  const [splitRows, setSplitRows] = useState([
+    { id: 1, categoriaId: categorie[0]?.id || '', importo: '', nota: '' },
+    { id: 2, categoriaId: categorie[1]?.id || categorie[0]?.id || '', importo: '', nota: '' }
+  ]);
+
+  const sommaSplit = useMemo(() => {
+    return splitRows.reduce((s, r) => s + Math.abs(parseDecimal(r.importo, 0)), 0);
+  }, [splitRows]);
+
+  function addSplitRow() {
+    setSplitRows(prev => [
+      ...prev,
+      { id: Date.now(), categoriaId: categorie[0]?.id || '', importo: '', nota: '' }
+    ]);
+  }
+
+  function removeSplitRow(id) {
+    if (splitRows.length <= 2) return notify('Servono almeno due righe per la divisione', 'error');
+    setSplitRows(prev => prev.filter(r => r.id !== id));
+  }
+
+  function updateSplitRow(id, field, value) {
+    setSplitRows(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
+  }
 
   async function handleSave(e) {
     e.preventDefault();
@@ -25,17 +51,51 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
 
     try {
       if (tipo === 0) {
-        const cat = categorie.find(c => c.id === categoriaId);
         const conto = conti.find(c => c.id === contoId);
-        if (!cat || !conto) return notify('Seleziona conto e categoria', 'error');
-        const impFinale = cat.is_entrata ? val : -val;
+        if (!conto) return notify('Seleziona un conto', 'error');
 
-        assertOk(await supabase.from('transazioni').insert({
-          importo: impFinale, data: dataISO, nota, conto_id: conto.id, categoria_id: cat.id
-        }));
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(conto.saldo_iniziale) + impFinale
-        }).eq('id', conto.id));
+        if (isSplit) {
+          // Validazione somma split vs importo totale
+          const diff = Math.abs(val - sommaSplit);
+          if (diff > 0.01) {
+            return notify(`La somma delle quote split (${sommaSplit.toFixed(2)}€) non coincide con il totale (${val.toFixed(2)}€)`, 'error');
+          }
+
+          let deltaConto = 0;
+          const records = [];
+
+          for (const row of splitRows) {
+            const rowVal = Math.abs(parseDecimal(row.importo, 0));
+            if (rowVal <= 0) continue;
+            const cat = categorie.find(c => c.id === row.categoriaId);
+            const impFinale = cat?.is_entrata ? rowVal : -rowVal;
+            deltaConto += impFinale;
+            const rNota = row.nota ? (nota ? `${nota} (${row.nota})` : row.nota) : nota;
+            records.push({
+              importo: impFinale,
+              data: dataISO,
+              nota: rNota,
+              conto_id: conto.id,
+              categoria_id: cat ? cat.id : null
+            });
+          }
+
+          assertOk(await supabase.from('transazioni').insert(records));
+          assertOk(await supabase.from('conti').update({
+            saldo_iniziale: Number(conto.saldo_iniziale) + deltaConto
+          }).eq('id', conto.id));
+        } else {
+          const cat = categorie.find(c => c.id === categoriaId);
+          if (!cat) return notify('Seleziona una categoria', 'error');
+          const impFinale = cat.is_entrata ? val : -val;
+
+          assertOk(await supabase.from('transazioni').insert({
+            importo: impFinale, data: dataISO, nota, conto_id: conto.id, categoria_id: cat.id
+          }));
+          assertOk(await supabase.from('conti').update({
+            saldo_iniziale: Number(conto.saldo_iniziale) + impFinale
+          }).eq('id', conto.id));
+        }
       } else if (tipo === 1) {
         const orig = conti.find(c => c.id === contoOrigineId);
         const dest = conti.find(c => c.id === contoDestId);
@@ -137,25 +197,123 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
           </div>
 
           {tipo === 0 && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Conto</label>
-                <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-                  <option value="">Seleziona...</option>
-                  {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                </select>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Conto</label>
+                  <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
+                    <option value="">Seleziona...</option>
+                    {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Tipo Inserimento</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsSplit(!isSplit)}
+                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                      isSplit ? 'bg-blue-600/20 border-blue-500/40 text-blue-300' : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <Split className="w-3.5 h-3.5" />
+                    {isSplit ? 'Split Multi-Categoria (Attivo)' : 'Dividi spesa (Split)'}
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
-                <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-                  <option value="">Seleziona...</option>
-                  {categorie.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.is_entrata ? '🟢' : '🔴'} {c.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
+
+              {!isSplit ? (
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
+                  <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
+                    <option value="">Seleziona...</option>
+                    {categorie.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.is_entrata ? '🟢' : '🔴'} {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                      <Split className="w-3.5 h-3.5 text-blue-400" />
+                      Ripartizione Quote Spesa
+                    </span>
+                    <button
+                      type="button"
+                      onClick={addSplitRow}
+                      className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Aggiungi quota
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {splitRows.map((row, idx) => (
+                      <div key={row.id} className="grid grid-cols-12 gap-2 items-center bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl text-xs">
+                        <div className="col-span-5">
+                          <select
+                            value={row.categoriaId}
+                            onChange={e => updateSplitRow(row.id, 'categoriaId', e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white"
+                          >
+                            {categorie.map(c => (
+                              <option key={c.id} value={c.id}>{c.nome}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="€ 0,00"
+                            value={row.importo}
+                            onChange={e => updateSplitRow(row.id, 'importo', e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs font-semibold text-right text-white"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="text"
+                            placeholder="Dettaglio..."
+                            value={row.nota}
+                            onChange={e => updateSplitRow(row.id, 'nota', e.target.value)}
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-300"
+                          />
+                        </div>
+                        <div className="col-span-1 text-center">
+                          {splitRows.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => removeSplitRow(row.id)}
+                              className="text-zinc-500 hover:text-red-400 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mx-auto" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* BILANCIAMENTO SPLIT */}
+                  {Number(importo) > 0 && (
+                    <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between text-xs">
+                      <span>Totale quote: <strong className="text-white">{formatCurrency(sommaSplit)}</strong> / {formatCurrency(Math.abs(parseDecimal(importo, 0)))}</span>
+                      {Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01 ? (
+                        <span className="text-emerald-400 font-bold flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Allineato
+                        </span>
+                      ) : (
+                        <span className="text-amber-400 font-bold flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" /> Diff: {formatCurrency(Math.abs(parseDecimal(importo, 0)) - sommaSplit)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

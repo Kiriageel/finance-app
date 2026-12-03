@@ -1,15 +1,81 @@
 import React, { useState } from 'react';
-import { Landmark, Trash2, Pencil, Check, X } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 
-export default function ContiTab({ conti, nascondiDati, onRefresh, notify }) {
+export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
+  const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
+  const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
   const [nome, setNome] = useState('');
   const [saldo, setSaldo] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editNome, setEditNome] = useState('');
   const [editSaldo, setEditSaldo] = useState('');
+
+  // Calcolo proiezione saldo futuro a 30 / 60 giorni
+  const proiezioneLiquidita = useMemo(() => {
+    const oggi = new Date();
+    const giornoOggi = oggi.getDate();
+
+    // Saldo di partenza
+    let saldoPartenza = 0;
+    if (contoSelezionatoId === 'tutti') {
+      saldoPartenza = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
+    } else {
+      const c = conti.find(x => x.id === contoSelezionatoId);
+      saldoPartenza = c ? Number(c.saldo_iniziale || 0) : 0;
+    }
+
+    // Filtra spese ricorrenti attive
+    const speseAttive = (speseRicorrenti || []).filter(s => {
+      if (!s.attivo) return false;
+      if (contoSelezionatoId !== 'tutti' && s.conto_id && s.conto_id !== contoSelezionatoId) return false;
+      return true;
+    });
+
+    let saldoCorrente = saldoPartenza;
+    let saldoMinimo = saldoPartenza;
+    let giornoMinimo = 0;
+    let entratePreviste = 0;
+    let uscitePreviste = 0;
+
+    for (let i = 1; i <= orizzonteGiorni; i++) {
+      const targetDate = new Date();
+      targetDate.setDate(oggi.getDate() + i);
+      const targetDayOfMonth = targetDate.getDate();
+
+      // Trova le ricorrenze che cadono in questo giorno
+      speseAttive.forEach(s => {
+        const gm = Number(s.giorno_mese) || 1;
+        if (gm === targetDayOfMonth) {
+          const imp = Number(s.importo || 0);
+          saldoCorrente += imp;
+          if (imp > 0) entratePreviste += imp;
+          else uscitePreviste += Math.abs(imp);
+        }
+      });
+
+      if (saldoCorrente < saldoMinimo) {
+        saldoMinimo = saldoCorrente;
+        giornoMinimo = i;
+      }
+    }
+
+    const deltaNetto = saldoCorrente - saldoPartenza;
+
+    return {
+      saldoPartenza,
+      saldoFinale: saldoCorrente,
+      saldoMinimo,
+      giornoMinimo,
+      deltaNetto,
+      entratePreviste,
+      uscitePreviste,
+      rischioScoperto: saldoMinimo < 0
+    };
+  }, [conti, speseRicorrenti, orizzonteGiorni, contoSelezionatoId]);
 
   async function aggiungiConto(e) {
     e.preventDefault();
@@ -55,7 +121,101 @@ export default function ContiTab({ conti, nascondiDati, onRefresh, notify }) {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">I Miei Conti</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">I Miei Conti</h2>
+      </div>
+
+      {/* CARD PROIEZIONE SALDO FUTURO A 30/60 GIORNI */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-base text-white flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-blue-400" />
+              Previsione Saldo Futuro
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Stima dell'evoluzione della liquidità basata sulle spese fisse e stipendi pianificati
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Selettore Conto */}
+            <select
+              value={contoSelezionatoId}
+              onChange={e => setContoSelezionatoId(e.target.value)}
+              className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200"
+            >
+              <option value="tutti">Tutti i conti (Totale)</option>
+              {conti.map(c => (
+                <option key={c.id} value={c.id}>{c.nome}</option>
+              ))}
+            </select>
+
+            {/* Toggle 30 vs 60 giorni */}
+            <div className="flex bg-zinc-950 border border-zinc-800 p-0.5 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setOrizzonteGiorni(30)}
+                className={`px-3 py-1 rounded-lg transition ${orizzonteGiorni === 30 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
+              >
+                30 gg
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrizzonteGiorni(60)}
+                className={`px-3 py-1 rounded-lg transition ${orizzonteGiorni === 60 ? 'bg-blue-600 text-white' : 'text-zinc-400'}`}
+              >
+                60 gg
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* METRICHE PREVISIONALI */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+            <span className="text-[11px] text-zinc-400">Saldo Odierno</span>
+            <p className="text-lg font-bold text-white mt-0.5">{formatCurrency(proiezioneLiquidita.saldoPartenza, nascondiDati)}</p>
+          </div>
+
+          <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+            <span className="text-[11px] text-zinc-400">Saldo Previsto (a {orizzonteGiorni} gg)</span>
+            <p className={`text-lg font-bold mt-0.5 ${proiezioneLiquidita.deltaNetto >= 0 ? 'text-emerald-400' : 'text-zinc-100'}`}>
+              {formatCurrency(proiezioneLiquidita.saldoFinale, nascondiDati)}
+            </p>
+            <span className="text-[10px] text-zinc-500">
+              Delta: {proiezioneLiquidita.deltaNetto >= 0 ? '+' : ''}{formatCurrency(proiezioneLiquidita.deltaNetto, nascondiDati)}
+            </span>
+          </div>
+
+          <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+            <span className="text-[11px] text-zinc-400">Punto Minimo Raggiunto</span>
+            <p className={`text-lg font-bold mt-0.5 ${proiezioneLiquidita.rischioScoperto ? 'text-red-400' : 'text-emerald-400'}`}>
+              {formatCurrency(proiezioneLiquidita.saldoMinimo, nascondiDati)}
+            </p>
+            <span className="text-[10px] text-zinc-500">
+              {proiezioneLiquidita.giornoMinimo > 0 ? `Previsto tra ${proiezioneLiquidita.giornoMinimo} giorni` : 'Oggi'}
+            </span>
+          </div>
+        </div>
+
+        {/* STATUS BANNER */}
+        {proiezioneLiquidita.rischioScoperto ? (
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              Attenzione: con le spese fisse in programma, il saldo rischia di andare in negativo ({formatCurrency(proiezioneLiquidita.saldoMinimo, nascondiDati)}).
+            </span>
+          </div>
+        ) : (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>
+              Liquidità sufficiente: il saldo si manterrà sempre positivo nei prossimi {orizzonteGiorni} giorni al netto delle spese fisse programmate.
+            </span>
+          </div>
+        )}
+      </div>
 
       <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
         <input

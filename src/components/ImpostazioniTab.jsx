@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace } from 'lucide-react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2 } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
 import { hashPin } from './PinLockScreen';
@@ -139,6 +139,95 @@ export default function ImpostazioniTab({
     a.click();
     URL.revokeObjectURL(url);
     notify('Backup JSON esportato!');
+  }
+
+  async function salvaBackupSuDrive() {
+    const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
+    const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
+    const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
+    const mappaObId = Object.fromEntries(obiettivi.map(o => [o.id, o.nome]));
+
+    const backup = {
+      dataEsportazione: new Date().toISOString(),
+      categorie: categorie.map(c => ({ nome: c.nome, isEntrata: c.is_entrata, icona: c.icona, coloreHex: c.colore_hex })),
+      conti: conti.map(c => ({ nome: c.nome, saldoIniziale: c.saldo_iniziale })),
+      transazioni: transazioni.map(t => ({
+        importo: t.importo,
+        data: t.data,
+        nota: t.nota || '',
+        contoNome: mappaContiId[t.conto_id] || null,
+        categoriaNome: mappaCatId[t.categoria_id] || null
+      })),
+      investimentiFisici: invFisici.map(f => ({
+        nome: f.nome,
+        categoria: f.categoria,
+        prezzoAcquisto: f.prezzo_acquisto,
+        valoreStimato: f.valore_stimato,
+        isVenduto: f.is_venduto
+      })),
+      investimentiFinanziari: invFinanziari.map(e => ({
+        simbolo: e.simbolo,
+        nome: e.nome,
+        movimenti: (e.movimenti_etf || []).map(m => ({
+          data: m.data,
+          importoInvestito: m.importo_investito,
+          prezzoEseguito: m.prezzo_eseguito,
+          quantitaComprata: m.quantita_comprata
+        }))
+      })),
+      obiettivi: obiettivi.map(o => ({
+        nome: o.nome,
+        importoTarget: o.importo_target,
+        importoAttuale: o.importo_attuale
+      })),
+      speseRicorrenti: speseRicorrenti.map(s => ({
+        nome: s.nome,
+        importo: s.importo,
+        frequenza: s.frequenza
+      }))
+    };
+
+    const jsonStr = JSON.stringify(backup, null, 2);
+    const fileName = `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
+
+    // 1. Su mobile (iOS/Android): apre il foglio di condivisione nativo (dove selezionare Google Drive)
+    if (typeof navigator !== 'undefined' && navigator.canShare) {
+      try {
+        const file = new File([jsonStr], fileName, { type: 'application/json' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: 'Backup FinanceApp',
+            text: 'Backup dati personali FinanceApp per Google Drive',
+            files: [file]
+          });
+          return notify('Backup condiviso con successo!');
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    // 2. Su Desktop: permette di scegliere direttamente la cartella Google Drive sincronizzata
+    if (typeof window !== 'undefined' && window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [{
+            description: 'Backup JSON',
+            accept: { 'application/json': ['.json'] }
+          }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(jsonStr);
+        await writable.close();
+        return notify('File salvato direttamente nella cartella Google Drive!');
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    // Fallback: download standard del file
+    esportaBackupJSON();
   }
 
   function esportaTransazioniCSV() {
@@ -462,10 +551,17 @@ export default function ImpostazioniTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
+            onClick={salvaBackupSuDrive}
+            className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+          >
+            <Cloud className="w-4 h-4 text-blue-400" /> Salva Backup su Google Drive
+          </button>
+
+          <button
             onClick={esportaBackupJSON}
             className="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 transition"
           >
-            <Download className="w-4 h-4 text-blue-400" /> Esporta Backup JSON
+            <Download className="w-4 h-4 text-zinc-400" /> Scarica JSON Locale
           </button>
 
           <label className="py-3 px-4 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">

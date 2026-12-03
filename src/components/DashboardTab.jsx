@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -20,6 +20,24 @@ export default function DashboardTab({
   const [filtroCategoria, setFiltroCategoria] = useState('tutti');
   const [filtroTipo, setFiltroTipo] = useState('tutti'); // 'tutti' | 'entrate' | 'uscite' | 'giroconti'
   const [filtroMese, setFiltroMese] = useState('tutti'); // 'tutti' | 'YYYY-MM'
+  const [filtroTagAttivo, setFiltroTagAttivo] = useState(null);
+
+  // Estrazione automatica di tutti i #tag presenti nelle note transazioni
+  const listaTagDisponibili = useMemo(() => {
+    const conteggi = {};
+    const tagRegex = /#([\w\u00C0-\u017F]+)/g;
+    transazioni.forEach(t => {
+      if (!t.nota) return;
+      let match;
+      while ((match = tagRegex.exec(t.nota)) !== null) {
+        const tag = `#${match[1]}`;
+        conteggi[tag] = (conteggi[tag] || 0) + 1;
+      }
+    });
+    return Object.entries(conteggi)
+      .sort((a, b) => b[1] - a[1])
+      .map(([tag, count]) => ({ tag, count }));
+  }, [transazioni]);
 
   // Paginazione
   const [limiteVisibili, setLimiteVisibili] = useState(15);
@@ -134,6 +152,12 @@ export default function DashboardTab({
       // Filtro Mese
       if (filtroMese !== 'tutti' && (!t.data || !t.data.startsWith(filtroMese))) return false;
 
+      // Filtro per #Tag
+      if (filtroTagAttivo) {
+        const notaLower = (t.nota || '').toLowerCase();
+        if (!notaLower.includes(filtroTagAttivo.toLowerCase())) return false;
+      }
+
       return true;
     });
   }, [transazioni, ricerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, mappaCat, mappaConti]);
@@ -153,6 +177,7 @@ export default function DashboardTab({
 
   function resetFiltri() {
     setRicerca('');
+    setFiltroTagAttivo(null);
     setFiltroConto('tutti');
     setFiltroCategoria('tutti');
     setFiltroTipo('tutti');
@@ -445,6 +470,44 @@ export default function DashboardTab({
             )}
           </button>
         </div>
+
+        {/* CAROSELLO #TAG TRASVERSALI */}
+        {listaTagDisponibili.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none pt-0.5">
+            <span className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+              <Tag className="w-3 h-3 text-blue-400" /> Tag:
+            </span>
+            {filtroTagAttivo && (
+              <button
+                type="button"
+                onClick={() => setFiltroTagAttivo(null)}
+                className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white shrink-0 flex items-center gap-1 text-[11px] font-medium transition"
+              >
+                <X className="w-3 h-3" /> Resetta tag
+              </button>
+            )}
+            {listaTagDisponibili.map(({ tag, count }) => {
+              const active = filtroTagAttivo === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setFiltroTagAttivo(active ? null : tag)}
+                  className={`px-2.5 py-1 rounded-xl shrink-0 text-[11px] font-semibold flex items-center gap-1.5 transition ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
+                      : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                  }`}
+                >
+                  <span>{tag}</span>
+                  <span className={`text-[9px] px-1.5 py-0.2 rounded-full ${active ? 'bg-blue-700 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* PANNELLO FILTRI ESPANDIBILE */}
         {showFiltri && (

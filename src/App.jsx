@@ -433,7 +433,7 @@ export default function App() {
             )}
 
           {activeTab === 'conti' && (
-            <ContiTab conti={conti} nascondiDati={nascondiDati} onRefresh={() => caricaTutto(false)} notify={notify} />
+            <ContiTab conti={conti} speseRicorrenti={speseRicorrenti} nascondiDati={nascondiDati} onRefresh={() => caricaTutto(false)} notify={notify} />
           )}
 
           {activeTab === 'statistiche' && (
