@@ -209,12 +209,18 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     });
 
     const spesaTotale = bisogniTot + desideriTot;
-    const risparmioTot = Math.max(0, entrateTot - spesaTotale);
-    const base = entrateTot > 0 ? entrateTot : spesaTotale || 1;
+
+    // Reddito mensile di riferimento: se lo stipendio del mese non è ancora stato registrato/incassato,
+    // utilizza il reddito mensile contrattuale configurato (es. 2.180 €) o storico invece di dividere per pochi euro!
+    const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
+    const redditoDiRiferimento = Math.max(entrateTot, stipendioConfigurato);
+
+    const risparmioTot = Math.max(0, redditoDiRiferimento - spesaTotale);
+    const base = redditoDiRiferimento;
 
     const percBisogni = (bisogniTot / base) * 100;
     const percDesideri = (desideriTot / base) * 100;
-    const percRisparmio = entrateTot > 0 ? (risparmioTot / base) * 100 : 0;
+    const percRisparmio = (risparmioTot / base) * 100;
 
     return {
       entrateTot,
@@ -237,7 +243,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     const checks = [];
 
     // 1. Debt-to-income (rata mutuo su entrate) - 25 pt
-    const entrateMese = dati503020.entrateTot || 2000;
+    // Utilizza il reddito mensile contrattuale configurato (es. 2.180 €) o le entrate effettive del mese
+    const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
+    const entrateMese = Math.max(dati503020.entrateTot || 0, stipendioConfigurato);
     const mutuoRata = 567.50; // rata nota mutuo
     const dti = (mutuoRata / entrateMese) * 100;
     if (dti <= 30) {

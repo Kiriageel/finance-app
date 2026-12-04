@@ -11,15 +11,17 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
   const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null);
 
-  // Configurazione Mutuo Personale (salvata in localStorage)
+  // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
   const [mutuoConfig, setMutuoConfig] = useState(() => {
     try {
       const saved = localStorage.getItem('finance_app_mutuo_config');
       if (saved) return JSON.parse(saved);
     } catch {}
     return {
-      debitoResiduo: '115000',
-      tan: '2.85',
+      capitaleIniziale: '140000',
+      dataStipula: '2025-04-28',
+      durataAnni: '30',
+      tan: '2.83',
       rataAttuale: '567.50'
     };
   });
@@ -35,54 +37,83 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
     });
   }
 
-  // Calcolo matematico piano di ammortamento alla francese
+  // Calcolo matematico piano di ammortamento alla francese a partire dalla data di stipula
   const calcoloMutuo = useMemo(() => {
-    const D = parseFloat(mutuoConfig.debitoResiduo) || 0;
-    const tan = parseFloat(mutuoConfig.tan) || 0;
-    const R = parseFloat(mutuoConfig.rataAttuale) || 0;
+    const capIniziale = parseFloat(mutuoConfig.capitaleIniziale) || 140000;
+    const tan = parseFloat(mutuoConfig.tan) || 2.83;
+    const R = parseFloat(mutuoConfig.rataAttuale) || 567.50;
+    const anniIniziali = parseFloat(mutuoConfig.durataAnni) || 30;
+    const totRateIniziali = Math.round(anniIniziali * 12);
     const E = parseFloat(abbattimento) || 0;
 
-    if (D <= 0 || tan <= 0 || R <= 0) return null;
+    if (capIniziale <= 0 || tan <= 0 || R <= 0) return null;
 
-    const i = (tan / 100) / 12;
-    if (R <= D * i) {
-      return { errore: `La rata attuale (${R}€) deve superare la quota interessi mensile (${(D * i).toFixed(2)}€).` };
+    const i = (tan / 100) / 12; // tasso mensile
+
+    // Calcolo mesi trascorsi dalla stipula reale a oggi
+    const dataInizio = new Date(mutuoConfig.dataStipula || '2025-04-28');
+    const oggi = new Date();
+    const mesiTrascorsi = Math.max(0, (oggi.getFullYear() - dataInizio.getFullYear()) * 12 + (oggi.getMonth() - dataInizio.getMonth()));
+
+    // Calcolo ammortamento storico mese per mese
+    let debito = capIniziale;
+    let capitaleGiaRimborsato = 0;
+    let interessiGiaPagati = 0;
+
+    for (let m = 1; m <= mesiTrascorsi; m++) {
+      const quotaInteressi = debito * i;
+      const quotaCapitale = Math.max(0, R - quotaInteressi);
+      debito -= quotaCapitale;
+      interessiGiaPagati += quotaInteressi;
+      capitaleGiaRimborsato += quotaCapitale;
+      if (debito <= 0) break;
     }
 
-    const n = -Math.log(1 - (i * D) / R) / Math.log(1 + i);
-    const anniResidui = n / 12;
-    const interessiTotaliAttuali = (n * R) - D;
+    const debitoResiduoOggi = Math.max(0, debito);
+    const rateRimanentiAttuali = Math.max(1, totRateIniziali - mesiTrascorsi);
+    const anniRimanentiAttuali = (rateRimanentiAttuali / 12).toFixed(1);
+    const interessiFuturiAttuali = Math.max(0, (rateRimanentiAttuali * R) - debitoResiduoOggi);
 
-    if (E <= 0 || E >= D) {
+    if (E <= 0 || E >= debitoResiduoOggi) {
       return {
-        n: Math.round(n),
-        anniResidui: anniResidui.toFixed(1),
-        interessiTotaliAttuali: Math.round(interessiTotaliAttuali),
+        capIniziale,
+        mesiTrascorsi,
+        rateRimanentiAttuali,
+        anniRimanentiAttuali,
+        capitaleGiaRimborsato: Math.round(capitaleGiaRimborsato),
+        interessiGiaPagati: Math.round(interessiGiaPagati),
+        debitoResiduoOggi: Math.round(debitoResiduoOggi),
+        interessiFuturiAttuali: Math.round(interessiFuturiAttuali),
         simulazioneAttiva: false
       };
     }
 
-    const D_nuovo = D - E;
+    const D_nuovo = debitoResiduoOggi - E;
 
-    // Opzione 1: Riduci Durata
+    // Opzione 1: Riduci Durata (rata invariata R)
     const n_nuovo = -Math.log(1 - (i * D_nuovo) / R) / Math.log(1 + i);
-    const mesiRisparmiati = Math.round(n - n_nuovo);
-    const anniRisparmiati = (mesiRisparmiati / 12).toFixed(1);
-    const interessiTotaliNuoviDurata = (n_nuovo * R) - D_nuovo;
-    const interessiRisparmiatiDurata = Math.round(interessiTotaliAttuali - interessiTotaliNuoviDurata);
+    const rateRisparmiate = Math.max(0, Math.round(rateRimanentiAttuali - n_nuovo));
+    const anniRisparmiati = (rateRisparmiate / 12).toFixed(1);
+    const interessiFuturiNuoviDurata = Math.max(0, (n_nuovo * R) - D_nuovo);
+    const interessiRisparmiatiDurata = Math.max(0, Math.round(interessiFuturiAttuali - interessiFuturiNuoviDurata));
 
-    // Opzione 2: Riduci Rata Mensile
-    const R_nuova = D_nuovo * (i / (1 - Math.pow(1 + i, -n)));
-    const risparmioRataMensile = Math.round((R - R_nuova) * 100) / 100;
-    const interessiTotaliNuoviRata = (n * R_nuova) - D_nuovo;
-    const interessiRisparmiatiRata = Math.round(interessiTotaliAttuali - interessiTotaliNuoviRata);
+    // Opzione 2: Riduci Rata Mensile (durata invariata)
+    const R_nuova = D_nuovo * (i / (1 - Math.pow(1 + i, -rateRimanentiAttuali)));
+    const risparmioRataMensile = Math.max(0, Math.round((R - R_nuova) * 100) / 100);
+    const interessiFuturiNuoviRata = Math.max(0, (rateRimanentiAttuali * R_nuova) - D_nuovo);
+    const interessiRisparmiatiRata = Math.max(0, Math.round(interessiFuturiAttuali - interessiFuturiNuoviRata));
 
     return {
-      n: Math.round(n),
-      anniResidui: anniResidui.toFixed(1),
-      interessiTotaliAttuali: Math.round(interessiTotaliAttuali),
+      capIniziale,
+      mesiTrascorsi,
+      rateRimanentiAttuali,
+      anniRimanentiAttuali,
+      capitaleGiaRimborsato: Math.round(capitaleGiaRimborsato),
+      interessiGiaPagati: Math.round(interessiGiaPagati),
+      debitoResiduoOggi: Math.round(debitoResiduoOggi),
+      interessiFuturiAttuali: Math.round(interessiFuturiAttuali),
       simulazioneAttiva: true,
-      mesiRisparmiati,
+      rateRisparmiate,
       anniRisparmiati,
       interessiRisparmiatiDurata,
       R_nuova: R_nuova.toFixed(2),
@@ -428,37 +459,83 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
             )}
           </div>
 
-          {/* PARAMETRI MUTUO CONFIGURABILI DALL'UTENTE */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Debito Residuo (€)</label>
-              <input
-                type="text"
-                value={mutuoConfig.debitoResiduo}
-                onChange={e => salvaConfigMutuo('debitoResiduo', e.target.value)}
-                placeholder="es. 115000"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
-              />
+          {/* RIEPILOGO STATO ATTUALE DEL MUTUO */}
+          {calcoloMutuo && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Debito Residuo Oggi</span>
+                <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(calcoloMutuo.debitoResiduoOggi, nascondiDati)}</p>
+                <span className="text-[10px] text-zinc-500">Iniziale: {formatCurrency(calcoloMutuo.capIniziale, nascondiDati)}</span>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Durata Residua</span>
+                <p className="text-base font-extrabold text-amber-400 mt-0.5">~{calcoloMutuo.anniRimanentiAttuali} Anni</p>
+                <span className="text-[10px] text-zinc-500">{calcoloMutuo.rateRimanentiAttuali} rate rimaste</span>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Capitale Restituito</span>
+                <p className="text-base font-extrabold text-emerald-400 mt-0.5">{formatCurrency(calcoloMutuo.capitaleGiaRimborsato, nascondiDati)}</p>
+                <span className="text-[10px] text-zinc-500">{calcoloMutuo.mesiTrascorsi} rate già pagate</span>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Interessi Già Versati</span>
+                <p className="text-base font-extrabold text-zinc-300 mt-0.5">{formatCurrency(calcoloMutuo.interessiGiaPagati, nascondiDati)}</p>
+                <span className="text-[10px] text-zinc-500">Alla banca</span>
+              </div>
             </div>
-            <div>
-              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Tasso Annuo (TAN %)</label>
-              <input
-                type="text"
-                value={mutuoConfig.tan}
-                onChange={e => salvaConfigMutuo('tan', e.target.value)}
-                placeholder="es. 2.85"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Rata Mensile Attuale (€)</label>
-              <input
-                type="text"
-                value={mutuoConfig.rataAttuale}
-                onChange={e => salvaConfigMutuo('rataAttuale', e.target.value)}
-                placeholder="es. 567.50"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
-              />
+          )}
+
+          {/* PARAMETRI MUTUO CONFIGURABILI (Capitale, Data stipula, Durata, Tasso, Rata) */}
+          <div className="p-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-2xl space-y-2.5">
+            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
+              Dati del Contratto di Mutuo (Configurabili)
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div>
+                <label className="text-[10px] text-zinc-500 block mb-1">Capitale Iniziale (€)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.capitaleIniziale || '140000'}
+                  onChange={e => salvaConfigMutuo('capitaleIniziale', e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-500 block mb-1">Data Stipula</label>
+                <input
+                  type="date"
+                  value={mutuoConfig.dataStipula || '2025-04-28'}
+                  onChange={e => salvaConfigMutuo('dataStipula', e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-500 block mb-1">Durata Iniziale (Anni)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.durataAnni || '30'}
+                  onChange={e => salvaConfigMutuo('durataAnni', e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-500 block mb-1">Tasso (% TAN/TAEG)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.tan || '2.83'}
+                  onChange={e => salvaConfigMutuo('tan', e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-500 block mb-1">Rata Mensile (€)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.rataAttuale || '567.50'}
+                  onChange={e => salvaConfigMutuo('rataAttuale', e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 

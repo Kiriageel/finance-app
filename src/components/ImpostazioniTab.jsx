@@ -21,8 +21,8 @@ export default function ImpostazioniTab({
   const [hasPin, setHasPin] = useState(() => Boolean(localStorage.getItem('finance_app_pin_hash')));
   const [autoLock, setAutoLock] = useState(() => localStorage.getItem('finance_app_autolock') !== 'false');
   const [tariffaOraria, setTariffaOraria] = useState(() => localStorage.getItem('finance_app_hourly_rate') || '');
-  const [stipendioCalc, setStipendioCalc] = useState('');
-  const [oreMeseCalc, setOreMeseCalc] = useState('150'); // CCNL bancario standard 37.5h/sett = ~150h/mese
+  const [stipendioCalc, setStipendioCalc] = useState(() => localStorage.getItem('finance_app_monthly_salary') || '2180');
+  const [oreMeseCalc, setOreMeseCalc] = useState(() => localStorage.getItem('finance_app_monthly_hours') || '160');
 
   function handleSalvaTariffa(e) {
     e.preventDefault();
@@ -43,7 +43,9 @@ export default function ImpostazioniTab({
       const ris = (s / o).toFixed(2);
       setTariffaOraria(ris);
       localStorage.setItem('finance_app_hourly_rate', ris);
-      notify(`Calcolato dal tuo CCNL: ${ris} €/ora (${s}€ / ${o}h)!`);
+      localStorage.setItem('finance_app_monthly_salary', String(s));
+      localStorage.setItem('finance_app_monthly_hours', String(o));
+      notify(`Calcolato e memorizzato: ${ris} €/ora (Stipendio base: ${s} €)!`);
     }
   }
   const [hasBiometrics, setHasBiometrics] = useState(() => isBiometricsEnabled());
