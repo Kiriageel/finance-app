@@ -4,6 +4,8 @@ import {
   Calendar, Tag, Pencil, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
+import { evaluateSimpleMath, TASSI_VALUTE } from '../utils/mathParser';
+import { Users } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { assertOk, parseDecimal } from '../utils/db';
 
@@ -19,10 +21,43 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
   const [saving, setSaving] = useState(false);
   const [isSplit, setIsSplit] = useState(false);
+  const [valuta, setValuta] = useState('EUR');
+  const [isRimborsabile, setIsRimborsabile] = useState(false);
   const [splitRows, setSplitRows] = useState([
     { id: 1, categoriaId: categorie[0]?.id || '', importo: '', nota: '' },
     { id: 2, categoriaId: categorie[1]?.id || categorie[0]?.id || '', importo: '', nota: '' }
   ]);
+
+  function handleImportoBlur() {
+    if (/[+\-*\/]/.test(importo)) {
+      const res = evaluateSimpleMath(importo);
+      if (res !== null) {
+        setImporto(String(res));
+      }
+    }
+  }
+
+  function aggiungiChip(valore) {
+    const cur = parseFloat(importo.replace(',', '.')) || 0;
+    const nuovo = Math.max(0, Math.round((cur + valore) * 100) / 100);
+    setImporto(String(nuovo));
+  }
+
+  function arrotondaImporto() {
+    const cur = parseFloat(importo.replace(',', '.')) || 0;
+    if (cur > 0) {
+      setImporto(String(Math.ceil(cur)));
+    }
+  }
+
+  // Importo convertito in EUR se valuta estera
+  const importoInEUR = useMemo(() => {
+    const num = Math.abs(parseDecimal(importo, 0));
+    if (num <= 0) return 0;
+    if (valuta === 'EUR') return num;
+    const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
+    return Math.round((num / tasso) * 100) / 100;
+  }, [importo, valuta]);
 
   const catSelezionata = useMemo(() => {
     return categorie.find(c => c.id === categoriaId) || null;
@@ -50,11 +85,24 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
 
   async function handleSave(e) {
     e.preventDefault();
-    const val = Math.abs(parseDecimal(importo, 0));
-    if (val <= 0) return notify('Inserisci un importo valido', 'error');
+    // Calcolo del valore effettivo in EUR
+    const rawVal = Math.abs(parseDecimal(importo, 0));
+    if (rawVal <= 0) return notify('Inserisci un importo valido', 'error');
+
+    const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
+    const val = valuta === 'EUR' ? rawVal : Math.round((rawVal / tasso) * 100) / 100;
 
     setSaving(true);
     const dataISO = new Date(data).toISOString();
+
+    // Costruzione della nota finale con tag e valuta estera
+    let notaFinale = nota.trim();
+    if (valuta !== 'EUR') {
+      notaFinale = `[${rawVal.toFixed(2)} ${valuta}] ${notaFinale}`.trim();
+    }
+    if (isRimborsabile && !notaFinale.includes('#rimborsabile')) {
+      notaFinale = `${notaFinale} #rimborsabile`.trim();
+    }
 
     try {
       if (tipo === 0) {
@@ -96,7 +144,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
           const impFinale = cat.is_entrata ? val : -val;
 
           assertOk(await supabase.from('transazioni').insert({
-            importo: impFinale, data: dataISO, nota, conto_id: conto.id, categoria_id: cat.id
+            importo: impFinale, data: dataISO, nota: notaFinale, conto_id: conto.id, categoria_id: cat.id
           }));
           assertOk(await supabase.from('conti').update({
             saldo_iniziale: Number(conto.saldo_iniziale) + impFinale
@@ -108,8 +156,8 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
         if (!orig || !dest || orig.id === dest.id) return notify('Seleziona due conti diversi', 'error');
 
         assertOk(await supabase.from('transazioni').insert([
-          { importo: -val, data: dataISO, nota: nota || `Giroconto verso ${dest.nome}`, conto_id: orig.id, categoria_id: null },
-          { importo: val, data: dataISO, nota: nota || `Giroconto da ${orig.nome}`, conto_id: dest.id, categoria_id: null }
+          { importo: -val, data: dataISO, nota: notaFinale || `Giroconto verso ${dest.nome}`, conto_id: orig.id, categoria_id: null },
+          { importo: val, data: dataISO, nota: notaFinale || `Giroconto da ${orig.nome}`, conto_id: dest.id, categoria_id: null }
         ]));
         assertOk(await supabase.from('conti').update({
           saldo_iniziale: Number(orig.saldo_iniziale) - val
@@ -123,7 +171,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
         if (!conto || !ob) return notify('Seleziona conto e obiettivo', 'error');
 
         assertOk(await supabase.from('transazioni').insert({
-          importo: -val, data: dataISO, nota: nota || `Versamento: ${ob.nome}`, conto_id: conto.id, categoria_id: null
+          importo: -val, data: dataISO, nota: notaFinale || `Versamento: ${ob.nome}`, conto_id: conto.id, categoria_id: null
         }));
         assertOk(await supabase.from('conti').update({
           saldo_iniziale: Number(conto.saldo_iniziale) - val
@@ -215,18 +263,63 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               )}
             </div>
 
-            <div className="flex items-center justify-center">
-              <span className="text-3xl font-extrabold text-zinc-500 mr-1 select-none">€</span>
+            <div className="flex items-center justify-center gap-1">
+              {/* Selettore Valuta */}
+              <select
+                value={valuta}
+                onChange={e => setValuta(e.target.value)}
+                className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-1 text-sm font-bold text-zinc-300 focus:outline-none cursor-pointer"
+                title="Seleziona valuta di spesa"
+              >
+                {Object.entries(TASSI_VALUTE).map(([cod, info]) => (
+                  <option key={cod} value={cod}>{info.simbolo} {cod}</option>
+                ))}
+              </select>
+
               <input
                 type="text"
-                inputMode="decimal"
                 required
                 autoFocus
-                placeholder="0,00"
+                placeholder="0,00 o calcolo..."
                 value={importo}
                 onChange={e => setImporto(e.target.value)}
-                className="w-48 sm:w-64 text-4xl sm:text-5xl font-black text-white text-center bg-transparent focus:outline-none placeholder-zinc-700 tracking-tight"
+                onBlur={handleImportoBlur}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === '=') {
+                    e.preventDefault();
+                    handleImportoBlur();
+                  }
+                }}
+                className="w-44 sm:w-60 text-4xl sm:text-5xl font-black text-white text-center bg-transparent focus:outline-none placeholder-zinc-700 tracking-tight"
               />
+            </div>
+
+            {/* Anteprima conversione se valuta estera */}
+            {valuta !== 'EUR' && Number(importoInEUR) > 0 && (
+              <p className="text-xs text-blue-400 font-semibold mt-1">
+                ≈ {formatCurrency(importoInEUR)} (tasso: 1 € = {TASSI_VALUTE[valuta].tasso} {valuta})
+              </p>
+            )}
+
+            {/* CHIP RAPIDI (+5€, +10€, +20€, +50€, Arrotonda) */}
+            <div className="flex items-center justify-center gap-1.5 pt-3 overflow-x-auto scrollbar-none">
+              {[5, 10, 20, 50].map(val => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => aggiungiChip(val)}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 active:scale-95 transition"
+                >
+                  +{val} {TASSI_VALUTE[valuta].simbolo}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={arrotondaImporto}
+                className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 active:scale-95 transition"
+              >
+                Arrotonda
+              </button>
             </div>
           </div>
 
@@ -262,6 +355,26 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                   className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
                 />
               </div>
+            </div>
+
+            {/* TOGGLE SPESA ANTICIPATA / DA RIMBORSARE */}
+            <div className="p-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-400" />
+                <div>
+                  <p className="text-xs font-semibold text-zinc-200">Spesa anticipata per altri</p>
+                  <p className="text-[10px] text-zinc-500">Aggiunge il promemoria credito da riscuotere</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isRimborsabile}
+                  onChange={e => setIsRimborsabile(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
             </div>
 
             {/* CELLA 2: CASO NORMALE -> CATEGORIA & OPZIONE SPLIT */}

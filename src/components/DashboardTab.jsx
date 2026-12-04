@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -59,6 +59,40 @@ export default function DashboardTab({
   }, [speseRicorrenti]);
 
   const liquiditaLibera = saldoConti - speseRimanentiMese;
+
+  // Giorni rimanenti nel mese corrente e Budget Giornaliero Sostenibile
+  const { giorniRimanentiMese, budgetGiornalieroSostenibile } = useMemo(() => {
+    const oggi = new Date();
+    const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
+    const ggRim = Math.max(1, fineMese - oggi.getDate() + 1);
+    const bg = Math.max(0, liquiditaLibera / ggRim);
+    return { giorniRimanentiMese: ggRim, budgetGiornalieroSostenibile: bg };
+  }, [liquiditaLibera]);
+
+  // Spese anticipate da farsi rimborsare (#rimborsabile)
+  const creditiDaRiscuotere = useMemo(() => {
+    return transazioni
+      .filter(t => (t.nota || '').toLowerCase().includes('#rimborsabile'))
+      .map(t => ({
+        ...t,
+        importoAssoluto: Math.abs(Number(t.importo || 0))
+      }));
+  }, [transazioni]);
+
+  const totaleCrediti = useMemo(() => {
+    return creditiDaRiscuotere.reduce((s, t) => s + t.importoAssoluto, 0);
+  }, [creditiDaRiscuotere]);
+
+  async function segnaComeRimborsato(tx) {
+    try {
+      const nuovaNota = (tx.nota || '').replace(/#rimborsabile/gi, '#rimborsato').trim();
+      assertOk(await supabase.from('transazioni').update({ nota: nuovaNota }).eq('id', tx.id));
+      notify('Segnato come rimborsato!');
+      onRefresh();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
 
   // Alert scadenze spese ricorrenti nei prossimi 7 giorni
   const speseInScadenza = useMemo(() => {
@@ -321,6 +355,9 @@ export default function DashboardTab({
                 Safe: <span className="text-emerald-400 font-medium">{formatCurrency(liquiditaLibera, nascondiDati)}</span>
               </p>
             )}
+            <p className="text-[9px] text-blue-400/80 mt-0.5 font-medium">
+              {formatCurrency(budgetGiornalieroSostenibile, nascondiDati)}/gg ({giorniRimanentiMese}gg)
+            </p>
           </div>
           <div className="text-center">
             <p className="text-zinc-400">Collezioni</p>
@@ -409,6 +446,42 @@ export default function DashboardTab({
           </div>
         )}
       </div>
+
+      {/* WIDGET CREDITI DA RISCUOTERE (SPESE ANTICIPATE) */}
+      {totaleCrediti > 0 && (
+        <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2.5 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-indigo-400" />
+              Crediti da Riscuotere (Spese Anticipate)
+            </span>
+            <span className="text-xs font-extrabold text-indigo-200 bg-indigo-500/20 px-2.5 py-0.5 rounded-full">
+              {formatCurrency(totaleCrediti, nascondiDati)}
+            </span>
+          </div>
+          <div className="divide-y divide-indigo-500/15 text-xs">
+            {creditiDaRiscuotere.map(t => (
+              <div key={t.id} className="py-2 first:pt-1 last:pb-0 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-zinc-200 truncate">{t.nota.replace(/#rimborsabile/gi, '').trim() || 'Anticipo per altri'}</p>
+                  <p className="text-[10px] text-zinc-500">{formatDateIT(t.data)}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-bold text-indigo-300">{formatCurrency(t.importoAssoluto, nascondiDati)}</span>
+                  <button
+                    type="button"
+                    onClick={() => segnaComeRimborsato(t)}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 text-[10px] font-bold border border-indigo-500/30 transition active:scale-95"
+                    title="Segna come incassato/rimborsato"
+                  >
+                    Rimborsato ✓
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ALERT SCADENZE PROSSIMI 7 GIORNI */}
       {speseInScadenza.length > 0 && (

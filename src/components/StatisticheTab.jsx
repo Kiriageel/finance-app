@@ -1,16 +1,16 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target,
-  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles
+  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, AreaChart, Area
 } from 'recharts';
 import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
 
-export default function StatisticheTab({ transazioni, conti, categorie, nascondiDati }) {
+export default function StatisticheTab({ transazioni, conti, categorie, patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
 
@@ -179,6 +179,50 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
     });
   }, [categorie, transazioni, budgetMap]);
 
+  // Ricostruzione storica andamento patrimonio netto (ultimi 6 mesi)
+  const timelinePatrimonio = useMemo(() => {
+    const oggi = new Date();
+    const mesiLabels = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+    const mesiRichiesti = 6;
+    const listaMesi = [];
+
+    for (let i = mesiRichiesti - 1; i >= 0; i--) {
+      const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = `${mesiLabels[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+      listaMesi.push({ ym, label });
+    }
+
+    const flussiPerMese = {};
+    transazioni.forEach(t => {
+      if (!t.data || !t.categoria_id) return;
+      const ym = t.data.substring(0, 7);
+      const imp = Number(t.importo || 0);
+      flussiPerMese[ym] = (flussiPerMese[ym] || 0) + imp;
+    });
+
+    const saldoContiAttuale = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
+    const assetTotali = Number(valoreFisici || 0) + Number(valoreETF || 0);
+
+    let runningLiquidita = saldoContiAttuale;
+    const timelineReverse = [];
+
+    for (let i = listaMesi.length - 1; i >= 0; i--) {
+      const item = listaMesi[i];
+      const totalePat = Math.max(0, runningLiquidita + assetTotali);
+      timelineReverse.push({
+        mese: item.label,
+        patrimonio: Math.round(totalePat),
+        liquidita: Math.round(runningLiquidita),
+        asset: Math.round(assetTotali)
+      });
+      const flussoMese = flussiPerMese[item.ym] || 0;
+      runningLiquidita -= flussoMese;
+    }
+
+    return timelineReverse.reverse();
+  }, [transazioni, conti, valoreFisici, valoreETF]);
+
   // Calcolo Regola 50/30/20 per il mese corrente
   const dati503020 = useMemo(() => {
     const oggi = new Date();
@@ -277,7 +321,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
       </div>
 
       {/* SELETTORE VISTA PRINCIPALE */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">
         <button
           onClick={() => setSezioneAttiva('categorie')}
           className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
@@ -293,6 +337,14 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
           }`}
         >
           <BarChart3 className="w-4 h-4" /> Cash Flow
+        </button>
+        <button
+          onClick={() => setSezioneAttiva('patrimonio')}
+          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+            sezioneAttiva === 'patrimonio' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <LineIcon className="w-4 h-4" /> Patrimonio
         </button>
         <button
           onClick={() => setSezioneAttiva('budget')}
@@ -513,6 +565,98 @@ export default function StatisticheTab({ transazioni, conti, categorie, nascondi
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VISTA: EVOLUZIONE PATRIMONIO NETTO (AREA CHART) */}
+      {/* ========================================================================= */}
+      {sezioneAttiva === 'patrimonio' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <LineIcon className="w-5 h-5 text-blue-400" />
+                  Evoluzione Patrimonio Netto
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Andamento storico cumulativo di liquidità e investimenti negli ultimi 6 mesi
+                </p>
+              </div>
+              <div className="text-left sm:text-right">
+                <p className="text-xs text-zinc-400">Patrimonio Attuale</p>
+                <p className="text-2xl font-black text-white">{formatCurrency(patrimonioNetto, nascondiDati)}</p>
+              </div>
+            </div>
+
+            {/* GRAFICO AD AREA AD ALTE PRESTAZIONI */}
+            <div className="h-64 sm:h-72 w-full pt-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={timelinePatrimonio} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorPatrimonio" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.4}/>
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <XAxis dataKey="mese" stroke="#71717a" fontSize={12} tickLine={false} />
+                  <YAxis
+                    stroke="#71717a"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => nascondiDati ? '****' : `${(v / 1000).toFixed(0)}k€`}
+                  />
+                  <RechartsTooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const d = payload[0].payload;
+                        return (
+                          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 shadow-2xl text-xs space-y-1">
+                            <p className="font-bold text-white text-sm mb-1">{d.mese}</p>
+                            <p className="text-blue-400 font-semibold">
+                              Patrimonio: {formatCurrency(d.patrimonio, nascondiDati)}
+                            </p>
+                            <div className="pt-1 border-t border-zinc-800 text-[11px] text-zinc-400 space-y-0.5">
+                              <p>Liquidità: {formatCurrency(d.liquidita, nascondiDati)}</p>
+                              <p>Asset & ETF: {formatCurrency(d.asset, nascondiDati)}</p>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="patrimonio"
+                    stroke="#3B82F6"
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorPatrimonio)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* DETTAGLIO RIPARTIZIONE ASSET ATTUALI */}
+            <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+              <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-zinc-500 text-[11px]">Liquidità Conti</span>
+                <p className="text-base font-bold text-white mt-0.5">
+                  {formatCurrency(conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0), nascondiDati)}
+                </p>
+              </div>
+              <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                <span className="text-zinc-500 text-[11px]">Investimenti (ETF + Collezione)</span>
+                <p className="text-base font-bold text-blue-400 mt-0.5">
+                  {formatCurrency(Number(valoreFisici || 0) + Number(valoreETF || 0), nascondiDati)}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}
