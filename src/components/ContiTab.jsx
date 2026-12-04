@@ -308,7 +308,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
   }
 
   return (
-    <div className="space-y-6 pb-24 md:pb-10">
+    <div className="space-y-6 pb-36 md:pb-16">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">I Miei Conti</h2>
         <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
@@ -481,7 +481,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
           )}
 
           {/* PARAMETRI MUTUO CONFIGURABILI (Capitale, Data stipula, Durata, Tasso, Rata) */}
-          <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3">
+          <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3 overflow-hidden">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider block">
                 Dati del Contratto di Mutuo (Configurabili)
@@ -489,54 +489,54 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
               <span className="text-[10px] text-zinc-500">I dati si aggiornano automaticamente</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              <div className="min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 overflow-hidden">
+              <div className="min-w-0 overflow-hidden">
                 <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Capitale Iniziale Finanziato (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.capitaleIniziale || '140000'}
                   onChange={e => salvaConfigMutuo('capitaleIniziale', e.target.value)}
-                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-w-0 max-w-full box-border bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-hidden">
                 <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Data di Stipula alla Firma</label>
                 <input
                   type="date"
                   value={mutuoConfig.dataStipula || '2025-04-28'}
                   onChange={e => salvaConfigMutuo('dataStipula', e.target.value)}
-                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-w-0 max-w-full box-border bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-hidden">
                 <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Rata Mensile Attuale (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.rataAttuale || '567.50'}
                   onChange={e => salvaConfigMutuo('rataAttuale', e.target.value)}
-                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-w-0 max-w-full box-border bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-hidden">
                 <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Durata Iniziale alla Firma (Anni)</label>
                 <input
                   type="text"
                   value={mutuoConfig.durataAnni || '30'}
                   onChange={e => salvaConfigMutuo('durataAnni', e.target.value)}
-                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-w-0 max-w-full box-border bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              <div className="min-w-0 sm:col-span-2 md:col-span-1">
+              <div className="min-w-0 sm:col-span-2 md:col-span-1 overflow-hidden">
                 <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Tasso di Interesse (% TAN/TAEG)</label>
                 <input
                   type="text"
                   value={mutuoConfig.tan || '2.83'}
                   onChange={e => salvaConfigMutuo('tan', e.target.value)}
-                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-w-0 max-w-full box-border bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>

@@ -46,3 +46,14 @@ html, body {
     color: #000000 !important;
   }
 }
+
+/* Anti-overflow rigoroso per input date su iOS Safari WebKit */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  display: block !important;
+}
