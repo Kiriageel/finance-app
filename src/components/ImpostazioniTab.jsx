@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock } from 'lucide-react';
+import { ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock, Sparkles, Key } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
 import { hashPin } from './PinLockScreen';
@@ -23,6 +23,20 @@ export default function ImpostazioniTab({
   const [tariffaOraria, setTariffaOraria] = useState(() => localStorage.getItem('finance_app_hourly_rate') || '');
   const [stipendioCalc, setStipendioCalc] = useState(() => localStorage.getItem('finance_app_monthly_salary') || '2180');
   const [oreMeseCalc, setOreMeseCalc] = useState(() => localStorage.getItem('finance_app_monthly_hours') || '160');
+  const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem('finance_app_gemini_api_key') || '');
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+
+  function handleSalvaGeminiKey(e) {
+    e.preventDefault();
+    const k = geminiApiKey.trim();
+    if (!k) {
+      localStorage.removeItem('finance_app_gemini_api_key');
+      setGeminiApiKey('');
+      return notify('Chiave API Gemini rimossa.');
+    }
+    localStorage.setItem('finance_app_gemini_api_key', k);
+    notify('Chiave API Google Gemini salvata con successo!');
+  }
 
   function handleSalvaTariffa(e) {
     e.preventDefault();
@@ -666,6 +680,65 @@ export default function ImpostazioniTab({
                 Calcola e Applica
               </button>
             </div>
+          </div>
+        </form>
+      </div>
+
+      {/* INTELLIGENZA ARTIFICIALE (GOOGLE GEMINI AI WEALTH ADVISOR) */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="font-bold flex items-center gap-2 text-base text-white">
+              <Sparkles className="w-5 h-5 text-blue-400" />
+              Google Gemini AI (Consulente Finanziario)
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
+            </p>
+          </div>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+            geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
+          }`}>
+            {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
+          </span>
+        </div>
+
+        <form onSubmit={handleSalvaGeminiKey} className="space-y-3">
+          <div>
+            <label className="text-xs text-zinc-400 block mb-1">Chiave API Google Gemini (AI Studio)</label>
+            <div className="relative">
+              <input
+                type={showGeminiKey ? 'text' : 'password'}
+                placeholder="Incolla qui la tua API Key..."
+                value={geminiApiKey}
+                onChange={e => setGeminiApiKey(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowGeminiKey(!showGeminiKey)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
+              >
+                {showGeminiKey ? 'Nascondi' : 'Mostra'}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
+            >
+              Ottieni chiave gratuita su aistudio.google.com ↗
+            </a>
+            <button
+              type="submit"
+              className="py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow transition"
+            >
+              Salva Chiave API
+            </button>
           </div>
         </form>
       </div>

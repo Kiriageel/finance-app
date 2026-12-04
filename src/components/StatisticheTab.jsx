@@ -9,8 +9,10 @@ import {
 } from 'recharts';
 import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
+import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvisor';
+import { Bot } from 'lucide-react';
 
-export default function StatisticheTab({ transazioni, conti, categorie, patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati }) {
+export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
 
@@ -19,6 +21,39 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
   const [periodoFiltro, setPeriodoFiltro] = useState(0); // 0 = Mese, 1 = Anno, 2 = Tutto
   const [contoFiltro, setContoFiltro] = useState('');
   const [dettaglioCat, setDettaglioCat] = useState(null);
+  const [aiCheckup, setAiCheckup] = useState(() => getUltimoCheckupAI());
+  const [loadingAI, setLoadingAI] = useState(false);
+
+  async function eseguiCheckupAI() {
+    setLoadingAI(true);
+    try {
+      const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
+      let mutuoCfg = {};
+      try {
+        mutuoCfg = JSON.parse(localStorage.getItem('finance_app_mutuo_config') || '{}');
+      } catch {}
+
+      const res = await generaCheckupFinanziarioAI({
+        transazioni,
+        conti,
+        categorie,
+        speseRicorrenti,
+        patrimonioNetto,
+        valoreFisici,
+        valoreETF,
+        stipendioNetto: stipendioConfigurato,
+        mutuoConfig: mutuoCfg
+      });
+
+      setAiCheckup(res);
+      if (notify) notify('Checkup AI completato con successo!');
+    } catch (err) {
+      console.error(err);
+      if (notify) notify(err.message || 'Errore durante il checkup AI', 'error');
+    } finally {
+      setLoadingAI(false);
+    }
+  }
 
   // Filtri vista Cash Flow
   const [mesiCashFlow, setMesiCashFlow] = useState(6); // 6 o 12 mesi
@@ -421,45 +456,92 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
         </button>
       </div>
 
-      {/* CARD FINANCIAL HEALTH SCORE (INDICE SALUTE FINANZIARIA 0-100) */}
+      {/* CARD FINANCIAL HEALTH SCORE (POWERED BY GEMINI AI WEALTH ADVISOR) */}
       <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-              <HeartPulse className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-6 h-6 text-blue-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">Indice di Salute Finanziaria</h3>
                 <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold">
-                  {healthScore.giudizio}
+                  {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
                 </span>
+                {aiCheckup && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-bold hidden sm:inline">
+                    Gemini AI
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5">Valutazione oggettiva su sostenibilità mutuo, fondo emergenza e risparmio</p>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                {aiCheckup
+                  ? `Analisi AI della Knowledge Base aggiornata al ${new Date(aiCheckup.dataCheckup).toLocaleDateString('it-IT')}`
+                  : 'Valutazione basata sui parametri contrattuali e flussi reali'}
+              </p>
             </div>
           </div>
 
-          <div className="text-left sm:text-right shrink-0">
-            <span className="text-3xl font-black text-emerald-400">{healthScore.score}</span>
-            <span className="text-zinc-500 font-bold text-sm"> / 100</span>
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div>
+              <span className="text-3xl font-black text-emerald-400">{aiCheckup ? aiCheckup.score : healthScore.score}</span>
+              <span className="text-zinc-500 font-bold text-sm"> / 100</span>
+            </div>
+            <button
+              type="button"
+              disabled={loadingAI}
+              onClick={eseguiCheckupAI}
+              className="py-2 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/25 transition active:scale-95"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${loadingAI ? 'animate-spin' : ''}`} />
+              {loadingAI ? 'Analisi...' : 'Checkup AI'}
+            </button>
           </div>
         </div>
 
-        {/* 4 PILASTRI DI CONTROLLO */}
+        {/* NARRATIVA DELL'AI PRIVATE BANKER (Se presente) */}
+        {aiCheckup?.sintesi && (
+          <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80 text-xs text-zinc-300 space-y-1">
+            <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+              Consulenza dell'Analista AI
+            </span>
+            <p className="leading-relaxed text-zinc-200">{aiCheckup.sintesi}</p>
+          </div>
+        )}
+
+        {/* 4 PILASTRI DI CONTROLLO (AI o Algoritmo Strutturale) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-          {healthScore.checks.map(c => (
-            <div key={c.label} className="p-3 bg-zinc-950 border border-zinc-800/80 rounded-2xl flex items-start gap-2.5">
+          {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
+            <div key={idx} className="p-3 bg-zinc-950 border border-zinc-800/80 rounded-2xl flex items-start gap-2.5">
               <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${c.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-1">
                   <p className="font-semibold text-zinc-200">{c.label}</p>
                   <span className={`text-[10px] font-bold ${c.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{c.status}</span>
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{c.desc}</p>
+                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{c.dettaglio || c.desc}</p>
               </div>
             </div>
           ))}
         </div>
+
+        {/* 3 CONSIGLI PRATICI PERSONALIZZATI DALL'AI */}
+        {aiCheckup?.consigliPratici?.length > 0 && (
+          <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-2 text-xs">
+            <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+              Consigli Strategici Personalizzati:
+            </span>
+            <ul className="space-y-1.5 text-zinc-300">
+              {aiCheckup.consigliPratici.map((consiglio, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="text-blue-400 font-bold">•</span>
+                  <span>{consiglio}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* SELETTORE VISTA PRINCIPALE */}

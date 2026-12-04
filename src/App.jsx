@@ -437,7 +437,7 @@ export default function App() {
           )}
 
           {activeTab === 'statistiche' && (
-            <StatisticheTab transazioni={transazioni} conti={conti} categorie={categorie} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} />
+            <StatisticheTab transazioni={transazioni} conti={conti} categorie={categorie} speseRicorrenti={speseRicorrenti} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} notify={notify} />
           )}
 
           {activeTab === 'investimenti' && (
