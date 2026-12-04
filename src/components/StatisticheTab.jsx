@@ -179,26 +179,42 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     });
   }, [categorie, transazioni, budgetMap]);
 
-  // Calcolo Regola 50/30/20 per il mese corrente
+  // Analisi knowledge base e stima reddito ordinario mensile (escludendo entrate straordinarie es. vendita auto)
   const dati503020 = useMemo(() => {
     const oggi = new Date();
     const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
     const bisogniRegex = /alimentar|spesa|supermercat|bollett|utenz|casa|affitt|mutuo|trasport|carburant|auto|salut|farmac|medic|assicurazion|tass/i;
 
-    let entrateTot = 0;
+    const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
+    const SOGLIA_ENTRATA_STRAORDINARIA = Math.max(3500, stipendioConfigurato * 1.6);
+    const PAROLE_STRAORDINARIE = ['vendita auto', 'eredit', 'tfr', 'liquidazione', 'rimborso 730'];
+
+    // 1. Analisi knowledge base: raggruppa le entrate ordinarie storiche mese per mese
+    const entrateOrdinarieMesiPassati = {};
+    let entrateOrdinarieCorrenti = 0;
+    let entrateStraordinarieCorrenti = 0;
     let bisogniTot = 0;
     let desideriTot = 0;
 
     transazioni.forEach(t => {
-      if (!t.data || !t.data.startsWith(meseCorrenteYM)) return;
-      if (!t.categoria_id) return;
-
-      const cat = categorie.find(c => c.id === t.categoria_id);
+      if (!t.data || !t.categoria_id) return;
       const imp = Number(t.importo || 0);
+      const isMeseCorrente = t.data.startsWith(meseCorrenteYM);
+      const ym = t.data.substring(0, 7);
+      const notaLower = (t.nota || '').toLowerCase();
 
-      if (cat?.is_entrata || imp > 0) {
-        entrateTot += Math.abs(imp);
-      } else {
+      if (imp > 0) {
+        // Riconoscimento ed esclusione entrate straordinarie una tantum (es. vendita auto da 15.000€)
+        const isUnaTantum = imp >= SOGLIA_ENTRATA_STRAORDINARIA || PAROLE_STRAORDINARIE.some(p => notaLower.includes(p));
+
+        if (isMeseCorrente) {
+          if (isUnaTantum) entrateStraordinarieCorrenti += imp;
+          else entrateOrdinarieCorrenti += imp;
+        } else if (!isUnaTantum) {
+          entrateOrdinarieMesiPassati[ym] = (entrateOrdinarieMesiPassati[ym] || 0) + imp;
+        }
+      } else if (isMeseCorrente) {
+        const cat = categorie.find(c => c.id === t.categoria_id);
         const catNome = (cat?.nome || '').toLowerCase();
         if (bisogniRegex.test(catNome)) {
           bisogniTot += Math.abs(imp);
@@ -208,22 +224,33 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
       }
     });
 
+    // Calcolo media storica entrate ordinarie passate
+    const listaEntratePassate = Object.values(entrateOrdinarieMesiPassati);
+    const mediaEntratePassate = listaEntratePassate.length > 0
+      ? listaEntratePassate.reduce((a, b) => a + b, 0) / listaEntratePassate.length
+      : 0;
+
+    // Se nel mese corrente lo stipendio ordinario è già entrato, usa quello;
+    // altrimenti usa la media storica della knowledge base (o stipendio configurato se la storia è breve)
+    const stipendioGiaAccreditato = entrateOrdinarieCorrenti >= (stipendioConfigurato * 0.75);
+    const redditoOrdinarioRiferimento = stipendioGiaAccreditato
+      ? entrateOrdinarieCorrenti
+      : (mediaEntratePassate >= 1000 ? mediaEntratePassate : stipendioConfigurato);
+
     const spesaTotale = bisogniTot + desideriTot;
-
-    // Reddito mensile di riferimento: se lo stipendio del mese non è ancora stato registrato/incassato,
-    // utilizza il reddito mensile contrattuale configurato (es. 2.180 €) o storico invece di dividere per pochi euro!
-    const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
-    const redditoDiRiferimento = Math.max(entrateTot, stipendioConfigurato);
-
-    const risparmioTot = Math.max(0, redditoDiRiferimento - spesaTotale);
-    const base = redditoDiRiferimento;
+    const risparmioTot = Math.max(0, redditoOrdinarioRiferimento - spesaTotale);
+    const base = redditoOrdinarioRiferimento;
 
     const percBisogni = (bisogniTot / base) * 100;
     const percDesideri = (desideriTot / base) * 100;
     const percRisparmio = (risparmioTot / base) * 100;
 
     return {
-      entrateTot,
+      entrateTot: redditoOrdinarioRiferimento,
+      entrateOrdinarieCorrenti,
+      entrateStraordinarieCorrenti,
+      mediaEntratePassate,
+      stipendioGiaAccreditato,
       bisogniTot,
       desideriTot,
       risparmioTot,
@@ -960,9 +987,16 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5 capitalize">Mese di {dati503020.meseNome}</p>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
-                Entrate: {formatCurrency(dati503020.entrateTot, nascondiDati)}
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
+                  Reddito Ordinario: {formatCurrency(dati503020.entrateTot, nascondiDati)}
+                </span>
+                {dati503020.entrateStraordinarieCorrenti > 0 && (
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
+                    +{formatCurrency(dati503020.entrateStraordinarieCorrenti, nascondiDati)} straordinarie
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* BARRA MULTI-SEGMENTO VISIVA */}

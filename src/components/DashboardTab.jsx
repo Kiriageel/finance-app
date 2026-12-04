@@ -71,26 +71,40 @@ export default function DashboardTab({
     const impegniFissi = (speseRicorrenti || []).filter(s => !s.conto_destinazione_id);
     const costiFissiMese = impegniFissi.reduce((tot, s) => tot + Number(s.importo || 0), 0);
 
-    // 2. Entrate correnti e media storica per stimare stipendio/entrate attese
-    const entrateCorrenti = transazioni
-      .filter(t => t.data && t.data.startsWith(meseCorrenteYM) && t.categoria_id && Number(t.importo || 0) > 0)
-      .reduce((s, t) => s + Number(t.importo || 0), 0);
+    // 2. Entrate ordinarie correnti e media storica knowledge base (escludendo entrate straordinarie)
+    const stipendioBase = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
+    const SOGLIA_ENTRATA_EXTRA = Math.max(3500, stipendioBase * 1.6);
+    const PAROLE_EXTRA = ['vendita auto', 'eredit', 'tfr', 'liquidazione', 'rimborso 730'];
 
-    const entrateMesiPassati = {};
+    let entrateOrdinarieCorrenti = 0;
+    const entrateOrdinariePassate = {};
+
     transazioni.forEach(t => {
-      if (!t.data || !t.categoria_id || Number(t.importo || 0) <= 0) return;
+      if (!t.data || !t.categoria_id) return;
+      const imp = Number(t.importo || 0);
+      if (imp <= 0) return;
+
+      const notaLower = (t.nota || '').toLowerCase();
+      const isExtra = imp >= SOGLIA_ENTRATA_EXTRA || PAROLE_EXTRA.some(p => notaLower.includes(p));
+      if (isExtra) return; // Esclude entrate straordinarie dal budget operativo quotidiano!
+
       const ym = t.data.substring(0, 7);
-      if (ym !== meseCorrenteYM) {
-        entrateMesiPassati[ym] = (entrateMesiPassati[ym] || 0) + Number(t.importo || 0);
+      if (t.data.startsWith(meseCorrenteYM)) {
+        entrateOrdinarieCorrenti += imp;
+      } else {
+        entrateOrdinariePassate[ym] = (entrateOrdinariePassate[ym] || 0) + imp;
       }
     });
-    const listaEntrate = Object.values(entrateMesiPassati);
-    const entrateMedie = listaEntrate.length > 0
-      ? listaEntrate.reduce((a, b) => a + b, 0) / listaEntrate.length
+
+    const listaPassata = Object.values(entrateOrdinariePassate);
+    const mediaPassata = listaPassata.length > 0
+      ? listaPassata.reduce((a, b) => a + b, 0) / listaPassata.length
       : 0;
 
-    // Stima entrate complessive del mese (incassate o attese)
-    const entrateMesePreviste = Math.max(entrateCorrenti, entrateMedie || entrateCorrenti);
+    const stipendioGiaArrivato = entrateOrdinarieCorrenti >= (stipendioBase * 0.75);
+    const entrateMesePreviste = stipendioGiaArrivato
+      ? entrateOrdinarieCorrenti
+      : (mediaPassata >= 1000 ? mediaPassata : stipendioBase);
 
     // 3. Spese ordinarie correnti del mese ESCLUDENDO outlier eccezionali (es. acquisto auto da 22.000€)
     const SOGLIA_OUTLIER_EXTRA = 1500;
