@@ -1,10 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { X, Split, Plus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
+  Calendar, Tag, Pencil, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
+} from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { supabase } from '../supabaseClient';
 import { assertOk, parseDecimal } from '../utils/db';
 
-export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, onClose, onSaved, notify }) {
+export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], onClose, onSaved, notify }) {
   const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
   const [importo, setImporto] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
@@ -12,7 +15,7 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
   const [contoId, setContoId] = useState(conti[0]?.id || '');
   const [categoriaId, setCategoriaId] = useState(categorie[0]?.id || '');
   const [contoOrigineId, setContoOrigineId] = useState(conti[0]?.id || '');
-  const [contoDestId, setContoDestId] = useState(conti[1]?.id || '');
+  const [contoDestId, setContoDestId] = useState(conti[1]?.id || conti[0]?.id || '');
   const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
   const [saving, setSaving] = useState(false);
   const [isSplit, setIsSplit] = useState(false);
@@ -20,6 +23,10 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
     { id: 1, categoriaId: categorie[0]?.id || '', importo: '', nota: '' },
     { id: 2, categoriaId: categorie[1]?.id || categorie[0]?.id || '', importo: '', nota: '' }
   ]);
+
+  const catSelezionata = useMemo(() => {
+    return categorie.find(c => c.id === categoriaId) || null;
+  }, [categorie, categoriaId]);
 
   const sommaSplit = useMemo(() => {
     return splitRows.reduce((s, r) => s + Math.abs(parseDecimal(r.importo, 0)), 0);
@@ -55,7 +62,6 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
         if (!conto) return notify('Seleziona un conto', 'error');
 
         if (isSplit) {
-          // Validazione somma split vs importo totale
           const diff = Math.abs(val - sommaSplit);
           if (diff > 0.01) {
             return notify(`La somma delle quote split (${sommaSplit.toFixed(2)}€) non coincide con il totale (${val.toFixed(2)}€)`, 'error');
@@ -136,230 +142,300 @@ export default function AggiungiTransazioneModal({ conti, categorie, obiettivi, 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-3xl md:rounded-3xl p-6 max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold">
-            {tipo === 0 ? 'Nuova Transazione' : tipo === 1 ? 'Nuovo Giroconto' : 'Versamento Obiettivo'}
-          </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white">
-            <X className="w-5 h-5" />
-          </button>
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-200">
+      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 max-h-[92vh] overflow-y-auto shadow-2xl shadow-black/90 space-y-5">
+        
+        {/* iOS GRABBER BAR & HEADER */}
+        <div>
+          <div className="w-10 h-1.5 rounded-full bg-zinc-700/60 mx-auto mb-3 md:hidden" />
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-xl font-bold text-white tracking-tight">Nuova Operazione</h3>
+              <p className="text-xs text-zinc-400">Registra un movimento nei tuoi conti</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition active:scale-95"
+              aria-label="Chiudi"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 bg-zinc-800 p-1 rounded-xl mb-5 text-xs font-semibold">
-          {['Normale', 'Giroconto', 'A Obiettivo'].map((label, idx) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setTipo(idx)}
-              className={`py-2 rounded-lg transition ${tipo === idx ? 'bg-zinc-950 text-white shadow' : 'text-zinc-400'}`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* SEGMENTED CONTROL: NORMALE | GIROCONTO | OBIETTIVO */}
+        <div className="bg-zinc-950/80 p-1 rounded-2xl border border-zinc-800/80 grid grid-cols-3 gap-1 shadow-inner">
+          {[
+            { id: 0, label: 'Spesa / Entrata', icon: ArrowRightLeft },
+            { id: 1, label: 'Giroconto', icon: ArrowRightLeft },
+            { id: 2, label: 'Obiettivo', icon: Target }
+          ].map(item => {
+            const active = tipo === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTipo(item.id)}
+                className={`py-2.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+                  active
+                    ? 'bg-gradient-to-b from-zinc-800 to-zinc-900 text-white shadow-md border border-zinc-700/60'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
-          {/* 1. IMPORTO PRINCIPALE */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Importo (€)</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              required
-              placeholder="0,00"
-              value={importo}
-              onChange={e => setImporto(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-2xl font-bold focus:outline-none focus:border-blue-500 text-white"
-            />
-          </div>
-
-          {/* 2. RIGA CONTO / DATA (Separati e allineati con min-w-0) */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="min-w-0">
-              <label className="block text-xs text-zinc-400 mb-1">
-                {tipo === 1 ? 'Da Conto' : 'Conto'}
-              </label>
-              <select
-                value={tipo === 1 ? contoOrigineId : contoId}
-                onChange={e => tipo === 1 ? setContoOrigineId(e.target.value) : setContoId(e.target.value)}
-                className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="">Seleziona...</option>
-                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
+          
+          {/* DISPLAY IMPORTO PRINCIPALE (Stile Fintech / Revolut) */}
+          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-3xl p-5 text-center relative focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all shadow-inner">
+            <div className="inline-flex items-center gap-1.5 mb-2 px-3 py-1 rounded-full text-xs font-bold transition">
+              {tipo === 0 ? (
+                catSelezionata?.is_entrata ? (
+                  <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                    <ArrowUpRight className="w-3.5 h-3.5" /> Entrata
+                  </span>
+                ) : (
+                  <span className="bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                    <ArrowDownRight className="w-3.5 h-3.5 text-zinc-400" /> Uscita
+                  </span>
+                )
+              ) : tipo === 1 ? (
+                <span className="bg-blue-500/15 border border-blue-500/30 text-blue-300 px-2.5 py-0.5 rounded-full">
+                  🔄 Giroconto tra conti
+                </span>
+              ) : (
+                <span className="bg-purple-500/15 border border-purple-500/30 text-purple-300 px-2.5 py-0.5 rounded-full">
+                  🎯 Versamento salva-salvadanaio
+                </span>
+              )}
             </div>
 
-            <div className="min-w-0">
-              <label className="block text-xs text-zinc-400 mb-1">Data</label>
+            <div className="flex items-center justify-center">
+              <span className="text-3xl font-extrabold text-zinc-500 mr-1 select-none">€</span>
               <input
-                type="date"
-                value={data}
-                onChange={e => setData(e.target.value)}
-                className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                type="text"
+                inputMode="decimal"
+                required
+                autoFocus
+                placeholder="0,00"
+                value={importo}
+                onChange={e => setImporto(e.target.value)}
+                className="w-48 sm:w-64 text-4xl sm:text-5xl font-black text-white text-center bg-transparent focus:outline-none placeholder-zinc-700 tracking-tight"
               />
             </div>
           </div>
 
-          {/* 3. CASI SPECIFICI: CATEGORIA, DESTINAZIONE O OBIETTIVO */}
-          {tipo === 0 && (
-            <div className="space-y-3">
-              {!isSplit ? (
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs text-zinc-400">Categoria</label>
-                    <button
-                      type="button"
-                      onClick={() => setIsSplit(true)}
-                      className="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1 transition"
-                    >
-                      <Split className="w-3 h-3" /> Dividi su più categorie
-                    </button>
-                  </div>
-                  <select
-                    value={categoriaId}
-                    onChange={e => setCategoriaId(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="">Seleziona categoria...</option>
-                    {categorie.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.is_entrata ? '🟢' : '🔴'} {c.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
-                      <Split className="w-3.5 h-3.5" /> Divisione Multi-Categoria
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsSplit(false)}
-                      className="text-[11px] text-zinc-400 hover:text-white font-medium"
-                    >
-                      Torna a singola categoria
-                    </button>
-                  </div>
+          {/* RAGGRUPPAMENTO CAMPI IN CARD STILE IOS */}
+          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-3xl divide-y divide-zinc-800/80 overflow-hidden shadow-sm">
+            
+            {/* CELLA 1: CONTO E DATA (Affiancati con spaziatura perfetta) */}
+            <div className="grid grid-cols-2 divide-x divide-zinc-800/80">
+              <div className="p-3.5 min-w-0">
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                  <Landmark className="w-3 h-3 text-blue-400" /> {tipo === 1 ? 'Da Conto' : 'Conto'}
+                </span>
+                <select
+                  value={tipo === 1 ? contoOrigineId : contoId}
+                  onChange={e => tipo === 1 ? setContoOrigineId(e.target.value) : setContoId(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer truncate"
+                >
+                  <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona conto...</option>
+                  {conti.map(c => (
+                    <option key={c.id} value={c.id} className="bg-zinc-900 text-white">{c.nome}</option>
+                  ))}
+                </select>
+              </div>
 
-                  <div className="space-y-2">
-                    {splitRows.map((row) => (
-                      <div key={row.id} className="grid grid-cols-12 gap-2 items-center bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl text-xs">
-                        <div className="col-span-5 min-w-0">
-                          <select
-                            value={row.categoriaId}
-                            onChange={e => updateSplitRow(row.id, 'categoriaId', e.target.value)}
-                            className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white"
-                          >
-                            {categorie.map(c => (
-                              <option key={c.id} value={c.id}>{c.nome}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="col-span-3 min-w-0">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="€ 0,00"
-                            value={row.importo}
-                            onChange={e => updateSplitRow(row.id, 'importo', e.target.value)}
-                            className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs font-semibold text-right text-white"
-                          />
-                        </div>
-                        <div className="col-span-3 min-w-0">
-                          <input
-                            type="text"
-                            placeholder="Dettaglio..."
-                            value={row.nota}
-                            onChange={e => updateSplitRow(row.id, 'nota', e.target.value)}
-                            className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-300"
-                          />
-                        </div>
-                        <div className="col-span-1 text-center">
-                          {splitRows.length > 2 && (
-                            <button
-                              type="button"
-                              onClick={() => removeSplitRow(row.id)}
-                              className="text-zinc-500 hover:text-red-400 transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 mx-auto" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              <div className="p-3.5 min-w-0">
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                  <Calendar className="w-3 h-3 text-blue-400" /> Data
+                </span>
+                <input
+                  type="date"
+                  value={data}
+                  onChange={e => setData(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
+                />
+              </div>
+            </div>
 
-                  <div className="flex justify-between items-center pt-1">
-                    <button
-                      type="button"
-                      onClick={addSplitRow}
-                      className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Aggiungi quota
-                    </button>
-                    {Number(importo) > 0 && (
-                      <span className={`text-xs font-bold ${Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                        {Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01
-                          ? '✓ Quote allineate'
-                          : `Diff: ${formatCurrency(Math.abs(parseDecimal(importo, 0)) - sommaSplit)}`}
+            {/* CELLA 2: CASO NORMALE -> CATEGORIA & OPZIONE SPLIT */}
+            {tipo === 0 && (
+              <div className="p-3.5 space-y-2">
+                {!isSplit ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1">
+                        <Tag className="w-3 h-3 text-blue-400" /> Categoria
                       </span>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => setIsSplit(true)}
+                        className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 transition"
+                      >
+                        <Split className="w-3 h-3" /> Dividi spesa
+                      </button>
+                    </div>
+                    <select
+                      value={categoriaId}
+                      onChange={e => setCategoriaId(e.target.value)}
+                      className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
+                    >
+                      <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona categoria...</option>
+                      {categorie.map(c => (
+                        <option key={c.id} value={c.id} className="bg-zinc-900 text-white">
+                          {c.is_entrata ? '🟢' : '🔴'} {c.nome}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                ) : (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                        <Split className="w-3.5 h-3.5" /> Divisione Multi-Categoria
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsSplit(false)}
+                        className="text-[11px] text-zinc-400 hover:text-white font-medium"
+                      >
+                        Singola categoria
+                      </button>
+                    </div>
 
-          {tipo === 1 && (
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Verso Conto (Destinazione)</label>
-              <select
-                value={contoDestId}
-                onChange={e => setContoDestId(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="">Seleziona conto di arrivo...</option>
-                {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
-            </div>
-          )}
+                    <div className="space-y-2">
+                      {splitRows.map(row => (
+                        <div key={row.id} className="grid grid-cols-12 gap-2 items-center bg-zinc-900/90 border border-zinc-800 p-2.5 rounded-2xl text-xs">
+                          <div className="col-span-5 min-w-0">
+                            <select
+                              value={row.categoriaId}
+                              onChange={e => updateSplitRow(row.id, 'categoriaId', e.target.value)}
+                              className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+                            >
+                              {categorie.map(c => (
+                                <option key={c.id} value={c.id} className="bg-zinc-900 text-white">{c.nome}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="col-span-3 min-w-0">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="0,00"
+                              value={row.importo}
+                              onChange={e => updateSplitRow(row.id, 'importo', e.target.value)}
+                              className="w-full bg-zinc-950/80 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs font-bold text-right text-white focus:outline-none"
+                            />
+                          </div>
+                          <div className="col-span-3 min-w-0">
+                            <input
+                              type="text"
+                              placeholder="Dettaglio..."
+                              value={row.nota}
+                              onChange={e => updateSplitRow(row.id, 'nota', e.target.value)}
+                              className="w-full bg-transparent text-xs text-zinc-300 placeholder-zinc-600 focus:outline-none"
+                            />
+                          </div>
+                          <div className="col-span-1 text-center">
+                            {splitRows.length > 2 && (
+                              <button
+                                type="button"
+                                onClick={() => removeSplitRow(row.id)}
+                                className="text-zinc-500 hover:text-red-400 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 mx-auto" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
 
-          {tipo === 2 && (
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Versa nell'Obiettivo</label>
-              <select
-                value={obiettivoId}
-                onChange={e => setObiettivoId(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="">Seleziona obiettivo...</option>
-                {obiettivi.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
-              </select>
-            </div>
-          )}
+                    <div className="flex justify-between items-center pt-1 text-xs">
+                      <button
+                        type="button"
+                        onClick={addSplitRow}
+                        className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Aggiungi quota
+                      </button>
+                      {Number(importo) > 0 && (
+                        <span className={`font-bold ${Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                          {Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01
+                            ? '✓ Pareggiato'
+                            : `Rimanente: ${formatCurrency(Math.abs(parseDecimal(importo, 0)) - sommaSplit)}`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
-          {/* 4. RIGA NOTA / DESCRIZIONE A PIENA LARGHEZZA */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Nota o Descrizione</label>
-            <input
-              type="text"
-              placeholder="Descrizione opzionale (es. Spesa, #Giappone)..."
-              value={nota}
-              onChange={e => setNota(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500"
-            />
+            {/* CELLA 2 (GIROCONTO): VERSO CONTO */}
+            {tipo === 1 && (
+              <div className="p-3.5">
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                  <Landmark className="w-3 h-3 text-emerald-400" /> Verso Conto (Accredito)
+                </span>
+                <select
+                  value={contoDestId}
+                  onChange={e => setContoDestId(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona conto di arrivo...</option>
+                  {conti.map(c => (
+                    <option key={c.id} value={c.id} className="bg-zinc-900 text-white">{c.nome}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* CELLA 2 (OBIETTIVO): SELEZIONE TARGET */}
+            {tipo === 2 && (
+              <div className="p-3.5">
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                  <Target className="w-3 h-3 text-purple-400" /> Obiettivo di Risparmio
+                </span>
+                <select
+                  value={obiettivoId}
+                  onChange={e => setObiettivoId(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona obiettivo...</option>
+                  {obiettivi.map(o => (
+                    <option key={o.id} value={o.id} className="bg-zinc-900 text-white">{o.nome}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* CELLA 3: NOTA / DESCRIZIONE ESTESA */}
+            <div className="p-3.5 flex items-center gap-2.5">
+              <Pencil className="w-4 h-4 text-zinc-500 shrink-0" />
+              <input
+                type="text"
+                placeholder="Aggiungi una nota o #tag (opzionale)..."
+                value={nota}
+                onChange={e => setNota(e.target.value)}
+                className="w-full bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
+              />
+            </div>
           </div>
 
+          {/* PULSANTE CTA PRINCIPALE */}
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl shadow-lg transition mt-2"
+            className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 disabled:opacity-50 text-white font-bold text-base tracking-wide rounded-2xl shadow-xl shadow-blue-600/30 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
           >
-            {saving ? 'Salvataggio...' : 'Salva Operazione'}
+            {saving ? 'Registrazione in corso...' : 'Salva Operazione'}
           </button>
         </form>
       </div>
