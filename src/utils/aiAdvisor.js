@@ -141,49 +141,59 @@ RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, se
 }
 `;
 
-  // 5. Chiamata alle API di Google Gemini (Flash per massima velocità a costo 0)
-  const models = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro'];
+  // 5. Chiamata alle API di Google Gemini (Modelli Flash 2026 attivi a costo zero)
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
   let lastError = null;
 
   for (const model of models) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptKnowledgeBase }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json'
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptKnowledgeBase }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          // Se 503 o 429 transitorio, riprova dopo breve pausa
+          if ((res.status === 503 || res.status === 429) && attempt === 0) {
+            await new Promise(r => setTimeout(r, 1200));
+            continue;
           }
-        })
-      });
+          throw new Error(`Errore API Gemini (${res.status}): ${errText}`);
+        }
 
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Errore API Gemini (${res.status}): ${errText}`);
+        const json = await res.json();
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('Risposta vuota da Gemini AI.');
+
+        // Pulizia eventuale markdown
+        const cleaned = rawText.replace(/```json|```/gi, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        // Aggiungi timestamp e modello
+        parsed.dataCheckup = new Date().toISOString();
+        parsed.modelloUsato = model;
+
+        // Salva nel localStorage per accesso offline immediato a 0ms
+        localStorage.setItem('finance_app_ai_checkup', JSON.stringify(parsed));
+
+        return parsed;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Tentativo con modello ${model} (tentativo ${attempt + 1}) fallito:`, err);
+        if (attempt === 0) {
+          await new Promise(r => setTimeout(r, 800));
+        }
       }
-
-      const json = await res.json();
-      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) throw new Error('Risposta vuota da Gemini AI.');
-
-      // Pulizia eventuale markdown
-      const cleaned = rawText.replace(/```json|```/gi, '').trim();
-      const parsed = JSON.parse(cleaned);
-
-      // Aggiungi timestamp
-      parsed.dataCheckup = new Date().toISOString();
-      parsed.modelloUsato = model;
-
-      // Salva nel localStorage locale per accesso offline istantaneo a zero millisecondi
-      localStorage.setItem('finance_app_ai_checkup', JSON.stringify(parsed));
-
-      return parsed;
-    } catch (err) {
-      lastError = err;
-      console.warn(`Tentativo con modello ${model} fallito:`, err);
     }
   }
 
