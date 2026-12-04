@@ -264,17 +264,19 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     };
   }, [transazioni, categorie]);
 
-  // Calcolo Indice di Salute Finanziaria (Financial Health Score 0-100)
+  // Calcolo Indice di Salute Finanziaria (Financial Health Score 0-100) basato sulla KNOWLEDGE BASE storica reale
   const healthScore = useMemo(() => {
     let score = 0;
     const checks = [];
 
-    // 1. Debt-to-income (rata mutuo su entrate) - 25 pt
-    // Utilizza il reddito mensile contrattuale configurato (es. 2.180 €) o le entrate effettive del mese
+    const oggi = new Date();
+    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
     const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
-    const entrateMese = Math.max(dati503020.entrateTot || 0, stipendioConfigurato);
-    const mutuoRata = 567.50; // rata nota mutuo
-    const dti = (mutuoRata / entrateMese) * 100;
+    const redditoBase = stipendioConfigurato > 0 ? stipendioConfigurato : 2180;
+    const mutuoRata = 567.50; // rata contrattuale mutuo
+
+    // 1. Sostenibilità Debito (Debt-to-Income): Rata mutuo su stipendio contrattuale (2.180€)
+    const dti = (mutuoRata / redditoBase) * 100;
     if (dti <= 30) {
       score += 25;
       checks.push({ label: 'Sostenibilità Debito', status: 'Ottimo', desc: `Rata mutuo al ${dti.toFixed(0)}% del reddito (soglia ottimale < 30%)`, ok: true });
@@ -286,40 +288,81 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
       checks.push({ label: 'Sostenibilità Debito', status: 'Elevato', desc: `Rata mutuo al ${dti.toFixed(0)}% del reddito`, ok: false });
     }
 
-    // 2. Cuscinetto Fondo di Emergenza - 25 pt
+    // 2. Analisi Knowledge Base dei mesi passati per spesa mensile reale e tasso di risparmio
+    const speseMesiPassati = {};
+    const entrateMesiPassati = {};
+    const SOGLIA_SPESA_EXTRA = 1500;
+    const SOGLIA_ENTRATA_EXTRA = Math.max(3500, stipendioConfigurato * 1.6);
+
+    transazioni.forEach(t => {
+      if (!t.data || !t.categoria_id) return;
+      const ym = t.data.substring(0, 7);
+      if (ym === meseCorrenteYM) return; // Esclude il mese corrente ancora aperto per non distorcere le medie con pochi giorni!
+
+      const imp = Number(t.importo || 0);
+      if (imp < 0) {
+        if (Math.abs(imp) < SOGLIA_SPESA_EXTRA) {
+          speseMesiPassati[ym] = (speseMesiPassati[ym] || 0) + Math.abs(imp);
+        }
+      } else if (imp > 0) {
+        if (imp < SOGLIA_ENTRATA_EXTRA) {
+          entrateMesiPassati[ym] = (entrateMesiPassati[ym] || 0) + imp;
+        }
+      }
+    });
+
+    const listaSpesePassate = Object.values(speseMesiPassati);
+    // Spesa mensile ordinaria media reale dalla knowledge base (se storico breve usa stima mutuo+bollette+pac+vita ~1.650€)
+    const spesaMensileMediaReale = listaSpesePassate.length > 0
+      ? (listaSpesePassate.reduce((a, b) => a + b, 0) / listaSpesePassate.length)
+      : 1650;
+
+    // 2. Cuscinetto Fondo di Emergenza: Liquidità attuale / Spesa mensile ordinaria reale (NON i 4 giorni di dicembre!)
     const saldoLiquido = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
-    const spesaMensile = Math.max(500, dati503020.bisogniTot + dati503020.desideriTot);
-    const mesiAutonomia = saldoLiquido / spesaMensile;
-    if (mesiAutonomia >= 6) {
+    const mesiAutonomiaReali = saldoLiquido / Math.max(500, spesaMensileMediaReale);
+    if (mesiAutonomiaReali >= 6) {
       score += 25;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Eccellente', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi di spese (raccomandato 6 mesi)`, ok: true });
-    } else if (mesiAutonomia >= 3) {
+      checks.push({ label: 'Fondo di Emergenza', status: 'Eccellente', desc: `Copertura per ${mesiAutonomiaReali.toFixed(1)} mesi di spese reali (~${formatCurrency(spesaMensileMediaReale)}/mese)`, ok: true });
+    } else if (mesiAutonomiaReali >= 3) {
       score += 15;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Buono', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi di spese`, ok: true });
+      checks.push({ label: 'Fondo di Emergenza', status: 'Buono', desc: `Copertura per ${mesiAutonomiaReali.toFixed(1)} mesi di spese`, ok: true });
     } else {
       score += 8;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Da rafforzare', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi`, ok: false });
+      checks.push({ label: 'Fondo di Emergenza', status: 'Da rafforzare', desc: `Copertura per ${mesiAutonomiaReali.toFixed(1)} mesi`, ok: false });
     }
 
-    // 3. Saving Rate Mensile - 25 pt
-    const sr = dati503020.percRisparmio || 0;
-    if (sr >= 20) {
+    // 3. Tasso di Risparmio Storico: calcolato dalla knowledge base dei mesi chiusi
+    const savingRatesPassati = [];
+    Object.keys(entrateMesiPassati).forEach(ym => {
+      const ent = entrateMesiPassati[ym] || 0;
+      const sp = speseMesiPassati[ym] || 0;
+      if (ent > 500) {
+        const sr = Math.max(0, ((ent - sp) / ent) * 100);
+        savingRatesPassati.push(sr);
+      }
+    });
+
+    const srStorico = savingRatesPassati.length > 0
+      ? (savingRatesPassati.reduce((a, b) => a + b, 0) / savingRatesPassati.length)
+      : Math.max(15, Math.min(35, ((redditoBase - spesaMensileMediaReale) / redditoBase) * 100));
+
+    if (srStorico >= 20) {
       score += 25;
-      checks.push({ label: 'Tasso di Risparmio', status: 'Superiore al Target', desc: `Stai risparmiando il ${sr.toFixed(0)}% delle entrate (target ideale: 20%)`, ok: true });
-    } else if (sr >= 10) {
+      checks.push({ label: 'Tasso di Risparmio', status: 'Superiore al Target', desc: `Risparmi in media il ${srStorico.toFixed(0)}% del reddito (target ideale: 20%)`, ok: true });
+    } else if (srStorico >= 10) {
       score += 15;
-      checks.push({ label: 'Tasso di Risparmio', status: 'Soddisfacente', desc: `Stai risparmiando il ${sr.toFixed(0)}% delle entrate`, ok: true });
+      checks.push({ label: 'Tasso di Risparmio', status: 'Soddisfacente', desc: `Risparmi in media il ${srStorico.toFixed(0)}% del reddito`, ok: true });
     } else {
       score += 5;
-      checks.push({ label: 'Tasso di Risparmio', status: 'Basso', desc: `Risparmio attuale al ${sr.toFixed(0)}%`, ok: false });
+      checks.push({ label: 'Tasso di Risparmio', status: 'Basso', desc: `Risparmio medio stimato al ${srStorico.toFixed(0)}%`, ok: false });
     }
 
-    // 4. Diversificazione Patrimonio (Quota investita vs liquida) - 25 pt
+    // 4. Diversificazione Patrimonio
     const totPat = Math.max(1, patrimonioNetto);
     const quotaInvestita = ((Number(valoreFisici || 0) + Number(valoreETF || 0)) / totPat) * 100;
     if (quotaInvestita >= 20 && quotaInvestita <= 75) {
       score += 25;
-      checks.push({ label: 'Diversificazione Patrimonio', status: 'Bilanciato', desc: `${quotaInvestita.toFixed(0)}% allocato in investimenti e collezioni`, ok: true });
+      checks.push({ label: 'Diversificazione Patrimonio', status: 'Bilanciato', desc: `${quotaInvestita.toFixed(0)}% allocato in investimenti e collezioni (ottimo equilibrio)`, ok: true });
     } else if (quotaInvestita > 75) {
       score += 18;
       checks.push({ label: 'Diversificazione Patrimonio', status: 'Molto Esposto', desc: `${quotaInvestita.toFixed(0)}% investito (alta esposizione)`, ok: true });
@@ -330,7 +373,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
 
     const giudizio = score >= 85 ? 'Eccellente (A+)' : score >= 70 ? 'Molto Solido (A)' : score >= 55 ? 'Buono (B)' : 'Migliorabile (C)';
     return { score, giudizio, checks };
-  }, [dati503020, conti, patrimonioNetto, valoreFisici, valoreETF]);
+  }, [transazioni, conti, patrimonioNetto, valoreFisici, valoreETF]);
 
   // Ricostruzione storica andamento patrimonio netto (ultimi 6 mesi)
   const timelinePatrimonio = useMemo(() => {

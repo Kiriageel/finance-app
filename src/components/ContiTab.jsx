@@ -452,11 +452,6 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
                 Valuta il risparmio reale in interessi bancari e anni di debito con un abbattimento straordinario
               </p>
             </div>
-            {calcoloMutuo && !calcoloMutuo.errore && (
-              <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 font-bold shrink-0">
-                Durata residua: ~{calcoloMutuo.anniResidui} anni
-              </span>
-            )}
           </div>
 
           {/* RIEPILOGO STATO ATTUALE DEL MUTUO */}
@@ -486,54 +481,62 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
           )}
 
           {/* PARAMETRI MUTUO CONFIGURABILI (Capitale, Data stipula, Durata, Tasso, Rata) */}
-          <div className="p-3.5 bg-zinc-950/60 border border-zinc-800/80 rounded-2xl space-y-2.5">
-            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
-              Dati del Contratto di Mutuo (Configurabili)
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div>
-                <label className="text-[10px] text-zinc-500 block mb-1">Capitale Iniziale (€)</label>
+          <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider block">
+                Dati del Contratto di Mutuo (Configurabili)
+              </span>
+              <span className="text-[10px] text-zinc-500">I dati si aggiornano automaticamente</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Capitale Iniziale Finanziato (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.capitaleIniziale || '140000'}
                   onChange={e => salvaConfigMutuo('capitaleIniziale', e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
-              <div>
-                <label className="text-[10px] text-zinc-500 block mb-1">Data Stipula</label>
+
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Data di Stipula alla Firma</label>
                 <input
                   type="date"
                   value={mutuoConfig.dataStipula || '2025-04-28'}
                   onChange={e => salvaConfigMutuo('dataStipula', e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
-              <div>
-                <label className="text-[10px] text-zinc-500 block mb-1">Durata Iniziale (Anni)</label>
-                <input
-                  type="text"
-                  value={mutuoConfig.durataAnni || '30'}
-                  onChange={e => salvaConfigMutuo('durataAnni', e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-500 block mb-1">Tasso (% TAN/TAEG)</label>
-                <input
-                  type="text"
-                  value={mutuoConfig.tan || '2.83'}
-                  onChange={e => salvaConfigMutuo('tan', e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-500 block mb-1">Rata Mensile (€)</label>
+
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Rata Mensile Attuale (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.rataAttuale || '567.50'}
                   onChange={e => salvaConfigMutuo('rataAttuale', e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none"
+                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Durata Iniziale alla Firma (Anni)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.durataAnni || '30'}
+                  onChange={e => salvaConfigMutuo('durataAnni', e.target.value)}
+                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="min-w-0 sm:col-span-2 md:col-span-1">
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Tasso di Interesse (% TAN/TAEG)</label>
+                <input
+                  type="text"
+                  value={mutuoConfig.tan || '2.83'}
+                  onChange={e => salvaConfigMutuo('tan', e.target.value)}
+                  className="w-full min-w-0 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>
