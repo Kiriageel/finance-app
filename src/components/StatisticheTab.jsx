@@ -179,6 +179,58 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     });
   }, [categorie, transazioni, budgetMap]);
 
+  // Calcolo Regola 50/30/20 per il mese corrente
+  const dati503020 = useMemo(() => {
+    const oggi = new Date();
+    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+    const bisogniRegex = /alimentar|spesa|supermercat|bollett|utenz|casa|affitt|mutuo|trasport|carburant|auto|salut|farmac|medic|assicurazion|tass/i;
+
+    let entrateTot = 0;
+    let bisogniTot = 0;
+    let desideriTot = 0;
+
+    transazioni.forEach(t => {
+      if (!t.data || !t.data.startsWith(meseCorrenteYM)) return;
+      if (!t.categoria_id) return;
+
+      const cat = categorie.find(c => c.id === t.categoria_id);
+      const imp = Number(t.importo || 0);
+
+      if (cat?.is_entrata || imp > 0) {
+        entrateTot += Math.abs(imp);
+      } else {
+        const catNome = (cat?.nome || '').toLowerCase();
+        if (bisogniRegex.test(catNome)) {
+          bisogniTot += Math.abs(imp);
+        } else {
+          desideriTot += Math.abs(imp);
+        }
+      }
+    });
+
+    const spesaTotale = bisogniTot + desideriTot;
+    const risparmioTot = Math.max(0, entrateTot - spesaTotale);
+    const base = entrateTot > 0 ? entrateTot : spesaTotale || 1;
+
+    const percBisogni = (bisogniTot / base) * 100;
+    const percDesideri = (desideriTot / base) * 100;
+    const percRisparmio = entrateTot > 0 ? (risparmioTot / base) * 100 : 0;
+
+    return {
+      entrateTot,
+      bisogniTot,
+      desideriTot,
+      risparmioTot,
+      percBisogni,
+      percDesideri,
+      percRisparmio,
+      targetBisogni: base * 0.5,
+      targetDesideri: base * 0.3,
+      targetRisparmio: base * 0.2,
+      meseNome: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    };
+  }, [transazioni, categorie]);
+
   // Calcolo Indice di Salute Finanziaria (Financial Health Score 0-100)
   const healthScore = useMemo(() => {
     let score = 0;
@@ -288,58 +340,6 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
 
     return timelineReverse.reverse();
   }, [transazioni, conti, valoreFisici, valoreETF]);
-
-  // Calcolo Regola 50/30/20 per il mese corrente
-  const dati503020 = useMemo(() => {
-    const oggi = new Date();
-    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
-    const bisogniRegex = /alimentar|spesa|supermercat|bollett|utenz|casa|affitt|mutuo|trasport|carburant|auto|salut|farmac|medic|assicurazion|tass/i;
-
-    let entrateTot = 0;
-    let bisogniTot = 0;
-    let desideriTot = 0;
-
-    transazioni.forEach(t => {
-      if (!t.data || !t.data.startsWith(meseCorrenteYM)) return;
-      if (!t.categoria_id) return;
-
-      const cat = categorie.find(c => c.id === t.categoria_id);
-      const imp = Number(t.importo || 0);
-
-      if (cat?.is_entrata || imp > 0) {
-        entrateTot += Math.abs(imp);
-      } else {
-        const catNome = (cat?.nome || '').toLowerCase();
-        if (bisogniRegex.test(catNome)) {
-          bisogniTot += Math.abs(imp);
-        } else {
-          desideriTot += Math.abs(imp);
-        }
-      }
-    });
-
-    const spesaTotale = bisogniTot + desideriTot;
-    const risparmioTot = Math.max(0, entrateTot - spesaTotale);
-    const base = entrateTot > 0 ? entrateTot : spesaTotale || 1;
-
-    const percBisogni = (bisogniTot / base) * 100;
-    const percDesideri = (desideriTot / base) * 100;
-    const percRisparmio = entrateTot > 0 ? (risparmioTot / base) * 100 : 0;
-
-    return {
-      entrateTot,
-      bisogniTot,
-      desideriTot,
-      risparmioTot,
-      percBisogni,
-      percDesideri,
-      percRisparmio,
-      targetBisogni: base * 0.5,
-      targetDesideri: base * 0.3,
-      targetRisparmio: base * 0.2,
-      meseNome: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
-    };
-  }, [transazioni, categorie]);
 
   const budgetTotali = useMemo(() => {
     let budgetTot = 0;
