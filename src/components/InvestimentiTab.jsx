@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Sparkles, Plus, TrendingUp, Trash2, RefreshCw, ChevronRight, Target, X,
-  Pencil, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle, Tag, AlertCircle
+  Pencil, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle, Tag, AlertCircle, Scale, Percent, FileCheck
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
@@ -65,6 +65,88 @@ export default function InvestimentiTab({
 
   const profittoETF = valoreAttualeETF - totaleInvestitoETF;
   const rendimentoPercETF = totaleInvestitoETF > 0 ? (profittoETF / totaleInvestitoETF) * 100 : 0;
+
+  // Simulatore Fiscale Capital Gain (26% su azionario, 0% collezionismo)
+  const stimaFiscaleETF = useMemo(() => {
+    if (profittoETF <= 0) {
+      return { imposta: 0, nettoLiquidabile: valoreAttualeETF, hasProfitto: false };
+    }
+    const imposta = Math.round(profittoETF * 0.26 * 100) / 100;
+    const nettoLiquidabile = valoreAttualeETF - imposta;
+    return { imposta, nettoLiquidabile, hasProfitto: true };
+  }, [profittoETF, valoreAttualeETF]);
+
+  // Target weights per Rebalancing ETF (memorizzati in localStorage)
+  const [targetWeights, setTargetWeights] = useState(() => {
+    try {
+      const saved = localStorage.getItem('finance_app_etf_targets');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+
+  function updateTargetWeight(simbolo, peso) {
+    setTargetWeights(prev => {
+      const next = { ...prev, [simbolo]: Number(peso) };
+      localStorage.setItem('finance_app_etf_targets', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  // Calcolo Smart Rebalancing per il prossimo versamento PAC mensile
+  const smartRebalancing = useMemo(() => {
+    if (invFinanziari.length < 2) return null;
+
+    // Calcola il PAC mensile totale dai recurring o default 425€
+    const pacMese = (speseRicorrenti || [])
+      .filter(s => s.etf_collegato_id || (s.nome || '').toLowerCase().includes('pac') || (s.nome || '').toLowerCase().includes('trade republic'))
+      .reduce((s, x) => s + Number(x.importo || 0), 0) || 425;
+
+    // Controvalori attuali di ciascun ETF
+    const datiETF = invFinanziari.map(etf => {
+      const movs = etf.movimenti_etf || [];
+      const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
+      const fallback = movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito || 0) : 0;
+      const p = prezziLive[etf.simbolo] ?? fallback;
+      const valore = quote * p;
+      // Default: se non configurato, ripartizione uniforme
+      const pesoTarget = targetWeights[etf.simbolo] ?? Math.round(100 / invFinanziari.length);
+      return {
+        id: etf.id,
+        simbolo: etf.simbolo,
+        nome: etf.nome,
+        valore,
+        pesoTarget
+      };
+    });
+
+    const valTot = datiETF.reduce((s, e) => s + e.valore, 0);
+    const valFuturo = valTot + pacMese;
+
+    // Calcola deficit rispetto al target ideale futuro
+    let sommaDeficit = 0;
+    const conDeficit = datiETF.map(e => {
+      const valIdeale = valFuturo * (e.pesoTarget / 100);
+      const deficit = Math.max(0, valIdeale - e.valore);
+      sommaDeficit += deficit;
+      const pesoAttuale = valTot > 0 ? (e.valore / valTot) * 100 : 0;
+      return { ...e, pesoAttuale, deficit };
+    });
+
+    // Ripartizione del PAC
+    const allocazioni = conDeficit.map(e => {
+      const quotaPac = sommaDeficit > 0 ? Math.round((pacMese * (e.deficit / sommaDeficit)) * 100) / 100 : Math.round(pacMese / conDeficit.length);
+      return {
+        ...e,
+        quotaPac
+      };
+    });
+
+    return {
+      pacMese,
+      allocazioni
+    };
+  }, [invFinanziari, prezziLive, targetWeights, speseRicorrenti]);
 
   const pacMensileAutomatico = useMemo(() => {
     return speseRicorrenti
@@ -274,6 +356,24 @@ export default function InvestimentiTab({
                 {profittoETF >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(profittoETF, nascondiDati)}
               </span>
             </div>
+
+            {/* SIMULATORE FISCALE POST-CAPITAL GAIN (26%) */}
+            {stimaFiscaleETF.hasProfitto && (
+              <div className="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs">
+                <span className="text-zinc-400 flex items-center gap-1 text-[11px]" title="Imposta stimata al 26% sulle plusvalenze in caso di vendita">
+                  <Percent className="w-3.5 h-3.5 text-blue-400" />
+                  Netto Liquidabile (post 26% tax):
+                </span>
+                <div className="text-right">
+                  <span className="font-bold text-emerald-300">
+                    {formatCurrency(stimaFiscaleETF.nettoLiquidabile, nascondiDati)}
+                  </span>
+                  <span className="text-[10px] text-zinc-500 block">
+                    (Imposta: -{formatCurrency(stimaFiscaleETF.imposta, nascondiDati)})
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end">
@@ -281,6 +381,59 @@ export default function InvestimentiTab({
               <RefreshCw className="w-3.5 h-3.5" /> Aggiorna quotazioni Yahoo Finance
             </button>
           </div>
+
+          {/* CARD SMART REBALANCING PAC */}
+          {smartRebalancing && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4 shadow-xl">
+              <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+                <div>
+                  <h4 className="font-bold text-sm text-white flex items-center gap-2">
+                    <Scale className="w-4 h-4 text-emerald-400" />
+                    Smart Rebalancing PAC (Ottimizzazione Versamenti)
+                  </h4>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Riequilibra il portafoglio ETF con i prossimi versamenti senza vendere quote
+                  </p>
+                </div>
+                <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
+                  PAC: {formatCurrency(smartRebalancing.pacMese)}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {smartRebalancing.allocazioni.map(item => (
+                  <div key={item.id} className="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">{item.simbolo}</p>
+                      <p className="text-[10px] text-zinc-400 mt-0.5">
+                        Attuale: <strong className="text-zinc-200">{item.pesoAttuale.toFixed(1)}%</strong> • Target:
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={item.pesoTarget}
+                        onChange={e => updateTargetWeight(item.simbolo, e.target.value)}
+                        className="w-14 bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs font-bold text-center text-white focus:outline-none"
+                        title="Percentuale target desiderata"
+                      />
+                      <span className="text-zinc-400 font-semibold">%</span>
+
+                      <div className="text-right pl-2 border-l border-zinc-800">
+                        <span className="text-[10px] text-zinc-500 block uppercase font-bold">Versa</span>
+                        <span className="text-sm font-black text-emerald-400">
+                          +{formatCurrency(item.quotaPac)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {invFinanziari.length === 0 ? (
             <p className="text-center py-12 text-zinc-500 text-sm">Nessun ETF registrato.</p>

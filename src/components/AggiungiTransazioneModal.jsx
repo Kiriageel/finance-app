@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
-  Calendar, Tag, Pencil, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
+  Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { evaluateSimpleMath, TASSI_VALUTE } from '../utils/mathParser';
@@ -23,6 +23,10 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   const [isSplit, setIsSplit] = useState(false);
   const [valuta, setValuta] = useState('EUR');
   const [isRimborsabile, setIsRimborsabile] = useState(false);
+  const [valoreOrario] = useState(() => {
+    const v = parseFloat(localStorage.getItem('finance_app_hourly_rate'));
+    return !isNaN(v) && v > 0 ? v : null;
+  });
   const [splitRows, setSplitRows] = useState([
     { id: 1, categoriaId: categorie[0]?.id || '', importo: '', nota: '' },
     { id: 2, categoriaId: categorie[1]?.id || categorie[0]?.id || '', importo: '', nota: '' }
@@ -352,6 +356,17 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               <p className="text-xs text-blue-400 font-semibold mt-1">
                 ≈ {formatCurrency(importoInEUR)} (tasso: 1 € = {TASSI_VALUTE[valuta].tasso} {valuta})
               </p>
+            )}
+
+            {/* BADGE ORE DI LAVORO (Finanza Comportamentale) */}
+            {valoreOrario && Number(importoInEUR) > 0 && tipo === 0 && (
+              <div className="pt-1.5">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-semibold">
+                  <Clock className="w-3.5 h-3.5" />
+                  Equivale a {(importoInEUR / valoreOrario).toFixed(1)} ore di lavoro
+                  {(importoInEUR / valoreOrario) >= 7.5 && ` (~${((importoInEUR / valoreOrario) / 7.5).toFixed(1)} gg)`}
+                </span>
+              </div>
             )}
 
             {/* TASTI CALCOLATRICE & OPERATORI MATEMATICI (+, -, ×, ÷, =) */}

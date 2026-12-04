@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target,
-  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins
+  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins, HeartPulse, Award
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
@@ -179,6 +179,72 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
     });
   }, [categorie, transazioni, budgetMap]);
 
+  // Calcolo Indice di Salute Finanziaria (Financial Health Score 0-100)
+  const healthScore = useMemo(() => {
+    let score = 0;
+    const checks = [];
+
+    // 1. Debt-to-income (rata mutuo su entrate) - 25 pt
+    const entrateMese = dati503020.entrateTot || 2000;
+    const mutuoRata = 567.50; // rata nota mutuo
+    const dti = (mutuoRata / entrateMese) * 100;
+    if (dti <= 30) {
+      score += 25;
+      checks.push({ label: 'Sostenibilità Debito', status: 'Ottimo', desc: `Rata mutuo al ${dti.toFixed(0)}% del reddito (soglia ottimale < 30%)`, ok: true });
+    } else if (dti <= 40) {
+      score += 15;
+      checks.push({ label: 'Sostenibilità Debito', status: 'Buono', desc: `Rata mutuo al ${dti.toFixed(0)}% del reddito (sotto controllo)`, ok: true });
+    } else {
+      score += 5;
+      checks.push({ label: 'Sostenibilità Debito', status: 'Elevato', desc: `Rata mutuo al ${dti.toFixed(0)}% del reddito`, ok: false });
+    }
+
+    // 2. Cuscinetto Fondo di Emergenza - 25 pt
+    const saldoLiquido = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
+    const spesaMensile = Math.max(500, dati503020.bisogniTot + dati503020.desideriTot);
+    const mesiAutonomia = saldoLiquido / spesaMensile;
+    if (mesiAutonomia >= 6) {
+      score += 25;
+      checks.push({ label: 'Fondo di Emergenza', status: 'Eccellente', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi di spese (raccomandato 6 mesi)`, ok: true });
+    } else if (mesiAutonomia >= 3) {
+      score += 15;
+      checks.push({ label: 'Fondo di Emergenza', status: 'Buono', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi di spese`, ok: true });
+    } else {
+      score += 8;
+      checks.push({ label: 'Fondo di Emergenza', status: 'Da rafforzare', desc: `Copertura per ${mesiAutonomia.toFixed(1)} mesi`, ok: false });
+    }
+
+    // 3. Saving Rate Mensile - 25 pt
+    const sr = dati503020.percRisparmio || 0;
+    if (sr >= 20) {
+      score += 25;
+      checks.push({ label: 'Tasso di Risparmio', status: 'Superiore al Target', desc: `Stai risparmiando il ${sr.toFixed(0)}% delle entrate (target ideale: 20%)`, ok: true });
+    } else if (sr >= 10) {
+      score += 15;
+      checks.push({ label: 'Tasso di Risparmio', status: 'Soddisfacente', desc: `Stai risparmiando il ${sr.toFixed(0)}% delle entrate`, ok: true });
+    } else {
+      score += 5;
+      checks.push({ label: 'Tasso di Risparmio', status: 'Basso', desc: `Risparmio attuale al ${sr.toFixed(0)}%`, ok: false });
+    }
+
+    // 4. Diversificazione Patrimonio (Quota investita vs liquida) - 25 pt
+    const totPat = Math.max(1, patrimonioNetto);
+    const quotaInvestita = ((Number(valoreFisici || 0) + Number(valoreETF || 0)) / totPat) * 100;
+    if (quotaInvestita >= 20 && quotaInvestita <= 75) {
+      score += 25;
+      checks.push({ label: 'Diversificazione Patrimonio', status: 'Bilanciato', desc: `${quotaInvestita.toFixed(0)}% allocato in investimenti e collezioni`, ok: true });
+    } else if (quotaInvestita > 75) {
+      score += 18;
+      checks.push({ label: 'Diversificazione Patrimonio', status: 'Molto Esposto', desc: `${quotaInvestita.toFixed(0)}% investito (alta esposizione)`, ok: true });
+    } else {
+      score += 12;
+      checks.push({ label: 'Diversificazione Patrimonio', status: 'Alta Liquidità', desc: `${quotaInvestita.toFixed(0)}% investito, molta liquidità ferma`, ok: false });
+    }
+
+    const giudizio = score >= 85 ? 'Eccellente (A+)' : score >= 70 ? 'Molto Solido (A)' : score >= 55 ? 'Buono (B)' : 'Migliorabile (C)';
+    return { score, giudizio, checks };
+  }, [dati503020, conti, patrimonioNetto, valoreFisici, valoreETF]);
+
   // Ricostruzione storica andamento patrimonio netto (ultimi 6 mesi)
   const timelinePatrimonio = useMemo(() => {
     const oggi = new Date();
@@ -318,6 +384,47 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
           <Printer className="w-3.5 h-3.5 text-blue-400" />
           <span>Stampa / PDF</span>
         </button>
+      </div>
+
+      {/* CARD FINANCIAL HEALTH SCORE (INDICE SALUTE FINANZIARIA 0-100) */}
+      <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+              <HeartPulse className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-white">Indice di Salute Finanziaria</h3>
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold">
+                  {healthScore.giudizio}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-400 mt-0.5">Valutazione oggettiva su sostenibilità mutuo, fondo emergenza e risparmio</p>
+            </div>
+          </div>
+
+          <div className="text-left sm:text-right shrink-0">
+            <span className="text-3xl font-black text-emerald-400">{healthScore.score}</span>
+            <span className="text-zinc-500 font-bold text-sm"> / 100</span>
+          </div>
+        </div>
+
+        {/* 4 PILASTRI DI CONTROLLO */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+          {healthScore.checks.map(c => (
+            <div key={c.label} className="p-3 bg-zinc-950 border border-zinc-800/80 rounded-2xl flex items-start gap-2.5">
+              <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${c.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="font-semibold text-zinc-200">{c.label}</p>
+                  <span className={`text-[10px] font-bold ${c.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{c.status}</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{c.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* SELETTORE VISTA PRINCIPALE */}

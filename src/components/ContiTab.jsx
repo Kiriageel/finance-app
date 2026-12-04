@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
@@ -8,8 +8,88 @@ import { assertOk, parseDecimal } from '../utils/db';
 export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
-  const [vistaCalendario, setVistaCalendario] = useState(false);
+  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null);
+
+  // Configurazione Mutuo Personale (salvata in localStorage)
+  const [mutuoConfig, setMutuoConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('finance_app_mutuo_config');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {
+      debitoResiduo: '115000',
+      tan: '2.85',
+      rataAttuale: '567.50'
+    };
+  });
+
+  const [abbattimento, setAbbattimento] = useState('5000');
+  const [opzioneRiduzione, setOpzioneRiduzione] = useState('durata'); // 'durata' | 'rata'
+
+  function salvaConfigMutuo(field, value) {
+    setMutuoConfig(prev => {
+      const next = { ...prev, [field]: value };
+      localStorage.setItem('finance_app_mutuo_config', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  // Calcolo matematico piano di ammortamento alla francese
+  const calcoloMutuo = useMemo(() => {
+    const D = parseFloat(mutuoConfig.debitoResiduo) || 0;
+    const tan = parseFloat(mutuoConfig.tan) || 0;
+    const R = parseFloat(mutuoConfig.rataAttuale) || 0;
+    const E = parseFloat(abbattimento) || 0;
+
+    if (D <= 0 || tan <= 0 || R <= 0) return null;
+
+    const i = (tan / 100) / 12;
+    if (R <= D * i) {
+      return { errore: `La rata attuale (${R}€) deve superare la quota interessi mensile (${(D * i).toFixed(2)}€).` };
+    }
+
+    const n = -Math.log(1 - (i * D) / R) / Math.log(1 + i);
+    const anniResidui = n / 12;
+    const interessiTotaliAttuali = (n * R) - D;
+
+    if (E <= 0 || E >= D) {
+      return {
+        n: Math.round(n),
+        anniResidui: anniResidui.toFixed(1),
+        interessiTotaliAttuali: Math.round(interessiTotaliAttuali),
+        simulazioneAttiva: false
+      };
+    }
+
+    const D_nuovo = D - E;
+
+    // Opzione 1: Riduci Durata
+    const n_nuovo = -Math.log(1 - (i * D_nuovo) / R) / Math.log(1 + i);
+    const mesiRisparmiati = Math.round(n - n_nuovo);
+    const anniRisparmiati = (mesiRisparmiati / 12).toFixed(1);
+    const interessiTotaliNuoviDurata = (n_nuovo * R) - D_nuovo;
+    const interessiRisparmiatiDurata = Math.round(interessiTotaliAttuali - interessiTotaliNuoviDurata);
+
+    // Opzione 2: Riduci Rata Mensile
+    const R_nuova = D_nuovo * (i / (1 - Math.pow(1 + i, -n)));
+    const risparmioRataMensile = Math.round((R - R_nuova) * 100) / 100;
+    const interessiTotaliNuoviRata = (n * R_nuova) - D_nuovo;
+    const interessiRisparmiatiRata = Math.round(interessiTotaliAttuali - interessiTotaliNuoviRata);
+
+    return {
+      n: Math.round(n),
+      anniResidui: anniResidui.toFixed(1),
+      interessiTotaliAttuali: Math.round(interessiTotaliAttuali),
+      simulazioneAttiva: true,
+      mesiRisparmiati,
+      anniRisparmiati,
+      interessiRisparmiatiDurata,
+      R_nuova: R_nuova.toFixed(2),
+      risparmioRataMensile,
+      interessiRisparmiatiRata
+    };
+  }, [mutuoConfig, abbattimento]);
 
   // Mappa delle scadenze raggruppate per giorno del mese corrente
   const calendarioScadenze = useMemo(() => {
@@ -203,23 +283,30 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
         <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
           <button
             type="button"
-            onClick={() => setVistaCalendario(false)}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition ${!vistaCalendario ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+            onClick={() => setSezioneConti('saldi')}
+            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'saldi' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
           >
             <ListFilter className="w-3.5 h-3.5" /> Saldi
           </button>
           <button
             type="button"
-            onClick={() => setVistaCalendario(true)}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition ${vistaCalendario ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+            onClick={() => setSezioneConti('scadenze')}
+            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'scadenze' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
           >
             <CalendarDays className="w-3.5 h-3.5" /> Scadenze
+          </button>
+          <button
+            type="button"
+            onClick={() => setSezioneConti('mutuo')}
+            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'mutuo' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <Home className="w-3.5 h-3.5" /> Calcolo Mutuo
           </button>
         </div>
       </div>
 
       {/* VISTA CALENDARIO MENSILE SCADENZE */}
-      {vistaCalendario && (
+      {sezioneConti === 'scadenze' && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl animate-in fade-in duration-200">
           <div className="flex items-center justify-between">
             <div>
@@ -321,7 +408,167 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
         </div>
       )}
 
+      {/* SIMULATORE RIMBORSO ANTICIPATO MUTUO */}
+      {sezioneConti === 'mutuo' && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-5 shadow-xl animate-in fade-in duration-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+            <div>
+              <h3 className="font-bold text-lg text-white flex items-center gap-2">
+                <Home className="w-5 h-5 text-amber-400" />
+                Calcolatore Rimborso Anticipato Mutuo
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Valuta il risparmio reale in interessi bancari e anni di debito con un abbattimento straordinario
+              </p>
+            </div>
+            {calcoloMutuo && !calcoloMutuo.errore && (
+              <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 font-bold shrink-0">
+                Durata residua: ~{calcoloMutuo.anniResidui} anni
+              </span>
+            )}
+          </div>
+
+          {/* PARAMETRI MUTUO CONFIGURABILI DALL'UTENTE */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Debito Residuo (€)</label>
+              <input
+                type="text"
+                value={mutuoConfig.debitoResiduo}
+                onChange={e => salvaConfigMutuo('debitoResiduo', e.target.value)}
+                placeholder="es. 115000"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Tasso Annuo (TAN %)</label>
+              <input
+                type="text"
+                value={mutuoConfig.tan}
+                onChange={e => salvaConfigMutuo('tan', e.target.value)}
+                placeholder="es. 2.85"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Rata Mensile Attuale (€)</label>
+              <input
+                type="text"
+                value={mutuoConfig.rataAttuale}
+                onChange={e => salvaConfigMutuo('rataAttuale', e.target.value)}
+                placeholder="es. 567.50"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          {/* SIMULAZIONE ABBATTIMENTO STRAORDINARIO */}
+          <div className="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-4 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Calculator className="w-4 h-4 text-blue-400" />
+                  Quota Straordinaria da Versare
+                </span>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Seleziona o digita quanto vorresti estinguere</p>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {[1000, 3000, 5000, 10000].map(val => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setAbbattimento(String(val))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                      abbattimento === String(val) ? 'bg-blue-600 text-white' : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    +{val / 1000}k€
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <input
+                type="text"
+                value={abbattimento}
+                onChange={e => setAbbattimento(e.target.value)}
+                placeholder="es. 5000"
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-blue-500"
+              />
+
+              {/* Selettore Opzione: Riduci Durata vs Riduci Rata */}
+              <div className="grid grid-cols-2 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setOpzioneRiduzione('durata')}
+                  className={`py-1.5 rounded-lg transition ${opzioneRiduzione === 'durata' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+                >
+                  Riduci Anni (Durata)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpzioneRiduzione('rata')}
+                  className={`py-1.5 rounded-lg transition ${opzioneRiduzione === 'rata' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+                >
+                  Riduci Rata Mensile
+                </button>
+              </div>
+            </div>
+
+            {/* RISULTATO SIMULAZIONE */}
+            {calcoloMutuo && calcoloMutuo.simulazioneAttiva && (
+              <div className="pt-2 border-t border-zinc-800/80 space-y-3">
+                {opzioneRiduzione === 'durata' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
+                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Interessi Risparmiati alla Banca</span>
+                      <p className="text-2xl font-black text-emerald-300 mt-0.5">
+                        {formatCurrency(calcoloMutuo.interessiRisparmiatiDurata, nascondiDati)}
+                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-1">Interessi che non dovrai mai più pagare</p>
+                    </div>
+
+                    <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
+                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Tempo Risparmiato</span>
+                      <p className="text-2xl font-black text-blue-300 mt-0.5">
+                        {calcoloMutuo.anniRisparmiati} Anni
+                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-1">
+                        Estinzione anticipata di ben {calcoloMutuo.mesiRisparmiati} mesi di rate!
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
+                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Nuova Rata Mensile Più Leggera</span>
+                      <p className="text-2xl font-black text-emerald-300 mt-0.5">
+                        {calcoloMutuo.R_nuova} € / mese
+                      </p>
+                      <p className="text-[10px] text-emerald-400 font-semibold mt-1">
+                        Risparmi {calcoloMutuo.risparmioRataMensile} € ogni singolo mese!
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
+                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Interessi Totali Risparmiati</span>
+                      <p className="text-2xl font-black text-blue-300 mt-0.5">
+                        {formatCurrency(calcoloMutuo.interessiRisparmiatiRata, nascondiDati)}
+                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-1">Mantenendo la scadenza invariata</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* CARD PROIEZIONE SALDO FUTURO A 30/60 GIORNI */}
+      {sezioneConti === 'saldi' && (<>
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
         <div className="space-y-3">
           <div className="flex justify-between items-start gap-2">
@@ -495,6 +742,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
           ))}
         </div>
       )}
+      </>)}
     </div>
   );
 }
