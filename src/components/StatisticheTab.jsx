@@ -23,6 +23,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   const [dettaglioCat, setDettaglioCat] = useState(null);
   const [aiCheckup, setAiCheckup] = useState(() => getUltimoCheckupAI());
   const [loadingAI, setLoadingAI] = useState(false);
+  const [pilastroDettaglio, setPilastroDettaglio] = useState(null);
 
   async function eseguiCheckupAI() {
     setLoadingAI(true);
@@ -442,7 +443,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-16">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Statistiche & Report</h2>
         <button
@@ -510,20 +511,35 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           </div>
         )}
 
-        {/* 4 PILASTRI DI CONTROLLO (AI o Algoritmo Strutturale) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-          {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
-            <div key={idx} className="p-3 bg-zinc-950 border border-zinc-800/80 rounded-2xl flex items-start gap-2.5">
-              <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${c.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-              <div className="min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="font-semibold text-zinc-200">{c.label}</p>
-                  <span className={`text-[10px] font-bold ${c.ok ? 'text-emerald-400' : 'text-amber-400'}`}>{c.status}</span>
+        {/* 4 PILASTRI DI CONTROLLO INTERATTIVI (Clicca per leggere l'analisi completa) */}
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+            {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
+              <div
+                key={idx}
+                onClick={() => setPilastroDettaglio(c)}
+                className="p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
+              >
+                <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <p className="font-bold text-zinc-200 group-hover:text-blue-300 transition text-xs">{c.label}</p>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                      c.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
+                    }`}>
+                      {c.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">
+                    {c.dettaglio || c.desc}
+                  </p>
+                  <span className="text-[10px] text-blue-400 font-semibold mt-1 inline-block opacity-80 group-hover:opacity-100">
+                    Tocca per leggere l'analisi completa ➔
+                  </span>
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">{c.dettaglio || c.desc}</p>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {/* 3 CONSIGLI PRATICI PERSONALIZZATI DALL'AI */}
@@ -1221,6 +1237,51 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 ? 'Stai visualizzando il filtro mensile riferito solo al mese corrente.'
                 : `Calcolo basato su un periodo analizzato di ${dettaglioCat.mesiAnalizzati.toFixed(1)} mesi.`}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE POP-UP TESTO COMPLETO PILASTRO AI */}
+      {pilastroDettaglio && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${pilastroDettaglio.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
+                <div>
+                  <h3 className="font-bold text-base text-white">{pilastroDettaglio.label}</h3>
+                  <span className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-0.5 ${
+                    pilastroDettaglio.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
+                  }`}>
+                    {pilastroDettaglio.status}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPilastroDettaglio(null)}
+                className="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 bg-zinc-950 rounded-2xl border border-zinc-800/80 space-y-2">
+              <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+                Analisi Completa dell'Analista:
+              </span>
+              <p className="text-sm leading-relaxed text-zinc-200 whitespace-pre-wrap">
+                {pilastroDettaglio.dettaglio || pilastroDettaglio.desc}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPilastroDettaglio(null)}
+              className="w-full py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs rounded-xl transition"
+            >
+              Chiudi
+            </button>
           </div>
         </div>
       )}

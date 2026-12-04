@@ -537,7 +537,7 @@ export default function ImpostazioniTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-16">
       <h2 className="text-2xl font-bold">Impostazioni & Backup</h2>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
@@ -724,18 +724,18 @@ export default function ImpostazioniTab({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-zinc-800/60">
             <a
               href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
             >
-              Ottieni chiave gratuita su aistudio.google.com ↗
+              🔑 Ottieni chiave gratuita su Google AI Studio ↗
             </a>
             <button
               type="submit"
-              className="py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow transition"
+              className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition active:scale-95"
             >
               Salva Chiave API
             </button>
@@ -745,19 +745,19 @@ export default function ImpostazioniTab({
 
       {/* IMPORTAZIONE ESTRATTO CONTO BANCARIO (CSV) */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-bold flex items-center gap-2 text-base">
+            <h3 className="font-bold flex items-center gap-2 text-base text-white">
               <FileUp className="w-5 h-5 text-blue-400" />
               Importazione Estratto Conto (CSV)
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
-              Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, Banco BPM, Fineco, Intesa, PostePay).
+              Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, BPM, Fineco, Intesa).
             </p>
           </div>
           <button
             onClick={() => setShowImportCSV(true)}
-            className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition"
+            className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition shrink-0 active:scale-95"
           >
             <Upload className="w-4 h-4" /> Importa CSV Banca
           </button>
