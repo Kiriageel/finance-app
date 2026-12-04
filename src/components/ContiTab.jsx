@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter } from 'lucide-react';
 import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
@@ -8,6 +8,40 @@ import { assertOk, parseDecimal } from '../utils/db';
 export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
+  const [vistaCalendario, setVistaCalendario] = useState(false);
+  const [giornoDettaglio, setGiornoDettaglio] = useState(null);
+
+  // Mappa delle scadenze raggruppate per giorno del mese corrente
+  const calendarioScadenze = useMemo(() => {
+    const oggi = new Date();
+    const meseCorrente = oggi.getMonth();
+    const annoCorrente = oggi.getFullYear();
+    const giorniNelMese = new Date(annoCorrente, meseCorrente + 1, 0).getDate();
+    const primoGiornoSettimana = new Date(annoCorrente, meseCorrente, 1).getDay();
+    const offsetLunedi = primoGiornoSettimana === 0 ? 6 : primoGiornoSettimana - 1;
+
+    const mappaGiorni = {};
+    for (let g = 1; g <= giorniNelMese; g++) {
+      mappaGiorni[g] = [];
+    }
+
+    (speseRicorrenti || []).forEach(s => {
+      const imp = Number(s.importo || 0);
+      if (imp <= 0 || !s.data_prossima_scadenza) return;
+      const dt = new Date(s.data_prossima_scadenza);
+      const gm = dt.getDate();
+      if (mappaGiorni[gm]) {
+        mappaGiorni[gm].push(s);
+      }
+    });
+
+    return {
+      giorniNelMese,
+      offsetLunedi,
+      mappaGiorni,
+      nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    };
+  }, [speseRicorrenti]);
   const [nome, setNome] = useState('');
   const [saldo, setSaldo] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -166,7 +200,126 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
     <div className="space-y-6 pb-24 md:pb-10">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">I Miei Conti</h2>
+        <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setVistaCalendario(false)}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition ${!vistaCalendario ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <ListFilter className="w-3.5 h-3.5" /> Saldi
+          </button>
+          <button
+            type="button"
+            onClick={() => setVistaCalendario(true)}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition ${vistaCalendario ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" /> Scadenze
+          </button>
+        </div>
       </div>
+
+      {/* VISTA CALENDARIO MENSILE SCADENZE */}
+      {vistaCalendario && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl animate-in fade-in duration-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-base text-white flex items-center gap-2">
+                <CalendarDays className="w-5 h-5 text-blue-400" />
+                Scadenzario Pagamenti Mensile
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5 capitalize">{calendarioScadenze.nomeMese}</p>
+            </div>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
+              {speseRicorrenti.length} addebiti censiti
+            </span>
+          </div>
+
+          {/* INTESTAZIONE GIORNI SETTIMANA */}
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+            {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(d => (
+              <div key={d} className="py-1">{d}</div>
+            ))}
+          </div>
+
+          {/* GRIGLIA GIORNI DEL MESE */}
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: calendarioScadenze.offsetLunedi }).map((_, idx) => (
+              <div key={`empty-${idx}`} className="h-14 rounded-xl bg-zinc-950/20 border border-transparent" />
+            ))}
+
+            {Array.from({ length: calendarioScadenze.giorniNelMese }).map((_, idx) => {
+              const g = idx + 1;
+              const addebiti = calendarioScadenze.mappaGiorni[g] || [];
+              const hasAddebiti = addebiti.length > 0;
+              const isOggi = new Date().getDate() === g;
+              const totaleGiorno = addebiti.reduce((s, a) => s + Number(a.importo || 0), 0);
+              const isSelezionato = giornoDettaglio?.giorno === g;
+
+              return (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setGiornoDettaglio(hasAddebiti ? (isSelezionato ? null : { giorno: g, addebiti, totaleGiorno }) : null)}
+                  className={`h-14 rounded-xl p-1 flex flex-col justify-between items-center transition relative border ${
+                    isSelezionato
+                      ? 'bg-blue-600/25 border-blue-500 ring-2 ring-blue-500/30'
+                      : isOggi
+                      ? 'bg-zinc-800/90 border-blue-500/60 text-white'
+                      : hasAddebiti
+                      ? 'bg-zinc-950 border-amber-500/40 hover:border-amber-500/80 cursor-pointer'
+                      : 'bg-zinc-950/60 border-zinc-800/60 text-zinc-400'
+                  }`}
+                >
+                  <span className={`text-[11px] font-bold ${isOggi ? 'text-blue-400' : 'text-zinc-300'}`}>{g}</span>
+                  {hasAddebiti && (
+                    <div className="w-full text-center">
+                      <span className="block text-[9px] font-extrabold text-amber-400 truncate">
+                        -{Math.round(totaleGiorno)}€
+                      </span>
+                      <div className="flex justify-center gap-0.5 mt-0.5">
+                        {addebiti.slice(0, 3).map((a, i) => (
+                          <span
+                            key={i}
+                            className={`w-1.5 h-1.5 rounded-full ${a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* DETTAGLIO ADDEBITI DEL GIORNO SELEZIONATO */}
+          {giornoDettaglio && (
+            <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-blue-400" />
+                  Pagamenti del giorno {giornoDettaglio.giorno} ({giornoDettaglio.addebiti.length})
+                </span>
+                <span className="text-xs font-bold text-amber-400">
+                  Totale: -{formatCurrency(giornoDettaglio.totaleGiorno, nascondiDati)}
+                </span>
+              </div>
+              <div className="divide-y divide-zinc-800/60 text-xs">
+                {giornoDettaglio.addebiti.map((a, i) => (
+                  <div key={i} className="py-2 flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-zinc-200">{a.nome}</p>
+                      <p className="text-[10px] text-zinc-500">
+                        {a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
+                      </p>
+                    </div>
+                    <span className="font-bold text-white">-{formatCurrency(a.importo, nascondiDati)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* CARD PROIEZIONE SALDO FUTURO A 30/60 GIORNI */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">

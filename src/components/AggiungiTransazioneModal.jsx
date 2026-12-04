@@ -9,7 +9,7 @@ import { Users } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { assertOk, parseDecimal } from '../utils/db';
 
-export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], onClose, onSaved, notify }) {
+export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
   const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
   const [importo, setImporto] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
@@ -80,6 +80,36 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
     return Math.round((num / tasso) * 100) / 100;
   }, [importo, valuta]);
+
+  // Autocompletamento intelligente delle note basato sulla cronologia delle transazioni
+  const suggerimentiNote = useMemo(() => {
+    if (!nota || nota.trim().length < 2) return [];
+    const query = nota.toLowerCase().trim();
+    const conteggi = new Map();
+
+    (transazioni || []).forEach(t => {
+      const n = (t.nota || '').trim();
+      if (!n || n.length < 2) return;
+      if (n.toLowerCase().includes(query) && n.toLowerCase() !== query) {
+        if (!conteggi.has(n)) {
+          conteggi.set(n, { nota: n, count: 1, categoria_id: t.categoria_id, conto_id: t.conto_id });
+        } else {
+          conteggi.get(n).count += 1;
+        }
+      }
+    });
+
+    return Array.from(conteggi.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3);
+  }, [transazioni, nota]);
+
+  function applicaSuggerimento(suggerito) {
+    setNota(suggerito.nota);
+    if (suggerito.categoria_id && !isSplit && tipo === 0) {
+      setCategoriaId(suggerito.categoria_id);
+    }
+  }
 
   const catSelezionata = useMemo(() => {
     return categorie.find(c => c.id === categoriaId) || null;
@@ -590,16 +620,35 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               </div>
             )}
 
-            {/* CELLA 3: NOTA / DESCRIZIONE ESTESA */}
-            <div className="p-3.5 flex items-center gap-2.5">
-              <Pencil className="w-4 h-4 text-zinc-500 shrink-0" />
-              <input
-                type="text"
-                placeholder="Aggiungi una nota o #tag (opzionale)..."
-                value={nota}
-                onChange={e => setNota(e.target.value)}
-                className="w-full bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
-              />
+            {/* CELLA 3: NOTA / DESCRIZIONE ESTESA CON AUTOCOMPLETAMENTO */}
+            <div className="p-3.5 space-y-2">
+              <div className="flex items-center gap-2.5">
+                <Pencil className="w-4 h-4 text-zinc-500 shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Aggiungi una nota o #tag (opzionale)..."
+                  value={nota}
+                  onChange={e => setNota(e.target.value)}
+                  className="w-full bg-transparent text-sm text-white placeholder-zinc-600 focus:outline-none"
+                />
+              </div>
+
+              {/* CHIP AUTOCOMPLETAMENTO INTELLIGENTE */}
+              {suggerimentiNote.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 border-t border-zinc-800/60">
+                  <span className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider shrink-0">Suggeriti:</span>
+                  {suggerimentiNote.map(sug => (
+                    <button
+                      key={sug.nota}
+                      type="button"
+                      onClick={() => applicaSuggerimento(sug)}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-blue-300 hover:text-white shrink-0 active:scale-95 transition"
+                    >
+                      {sug.nota}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

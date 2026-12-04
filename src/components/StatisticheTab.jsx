@@ -642,21 +642,62 @@ export default function StatisticheTab({ transazioni, conti, categorie, patrimon
               </ResponsiveContainer>
             </div>
 
-            {/* DETTAGLIO RIPARTIZIONE ASSET ATTUALI */}
-            <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-              <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-zinc-500 text-[11px]">Liquidità Conti</span>
-                <p className="text-base font-bold text-white mt-0.5">
-                  {formatCurrency(conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0), nascondiDati)}
-                </p>
-              </div>
-              <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-zinc-500 text-[11px]">Investimenti (ETF + Collezione)</span>
-                <p className="text-base font-bold text-blue-400 mt-0.5">
-                  {formatCurrency(Number(valoreFisici || 0) + Number(valoreETF || 0), nascondiDati)}
-                </p>
-              </div>
-            </div>
+            {/* ASSET ALLOCATION MULTI-SEGMENT BAR & 3-WAY BREAKDOWN */}
+            {(() => {
+              const totLiquidita = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
+              const totETF = Number(valoreETF || 0);
+              const totFisici = Number(valoreFisici || 0);
+              const totPat = Math.max(1, totLiquidita + totETF + totFisici);
+
+              const percLiq = Math.max(0, ((totLiquidita / totPat) * 100));
+              const percETF = Math.max(0, ((totETF / totPat) * 100));
+              const percFisici = Math.max(0, ((totFisici / totPat) * 100));
+
+              return (
+                <div className="space-y-3 pt-3 border-t border-zinc-800/80">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-white uppercase tracking-wider text-[11px]">
+                      Asset Allocation del Portafoglio
+                    </span>
+                    <span className="text-zinc-500 text-[11px]">Diversificazione Capitale</span>
+                  </div>
+
+                  {/* BARRA MULTI-SEGMENTO */}
+                  <div className="h-3 w-full bg-zinc-950 rounded-full overflow-hidden flex border border-zinc-800">
+                    <div style={{ width: `${percLiq}%` }} className="bg-blue-500 h-full transition-all duration-500" title={`Liquidità: ${percLiq.toFixed(1)}%`} />
+                    <div style={{ width: `${percETF}%` }} className="bg-emerald-500 h-full transition-all duration-500" title={`ETF: ${percETF.toFixed(1)}%`} />
+                    <div style={{ width: `${percFisici}%` }} className="bg-purple-500 h-full transition-all duration-500" title={`Collezione: ${percFisici.toFixed(1)}%`} />
+                  </div>
+
+                  {/* 3 CARD COMPARATIVE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                      <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
+                        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Liquidità Conti</span>
+                        <span className="font-bold text-blue-400">{percLiq.toFixed(1)}%</span>
+                      </div>
+                      <p className="text-sm font-bold text-white">{formatCurrency(totLiquidita, nascondiDati)}</p>
+                    </div>
+
+                    <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                      <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
+                        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Finanza (ETF)</span>
+                        <span className="font-bold text-emerald-400">{percETF.toFixed(1)}%</span>
+                      </div>
+                      <p className="text-sm font-bold text-white">{formatCurrency(totETF, nascondiDati)}</p>
+                    </div>
+
+                    <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+                      <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
+                        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-500"></span> Collezionismo</span>
+                        <span className="font-bold text-purple-400">{percFisici.toFixed(1)}%</span>
+                      </div>
+                      <p className="text-sm font-bold text-white">{formatCurrency(totFisici, nascondiDati)}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

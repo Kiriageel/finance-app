@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -130,6 +130,39 @@ export default function DashboardTab({
       isSurplus: budgetResiduoMese >= 0
     };
   }, [transazioni, speseRicorrenti, liquiditaLibera]);
+
+  // Riepilogo settimanale rapido (ultimi 7 giorni vs 7 giorni precedenti)
+  const digestSettimanale = useMemo(() => {
+    const oggi = new Date();
+    const setteGiorniFa = new Date(oggi);
+    setteGiorniFa.setDate(oggi.getDate() - 7);
+    const quattordiciGiorniFa = new Date(oggi);
+    quattordiciGiorniFa.setDate(oggi.getDate() - 14);
+
+    let spesa7gg = 0;
+    let spesa14gg = 0;
+
+    transazioni.forEach(t => {
+      if (!t.data || !t.categoria_id) return;
+      const imp = Number(t.importo || 0);
+      if (imp >= 0) return;
+      const dt = new Date(t.data);
+      if (dt >= setteGiorniFa && dt <= oggi) {
+        spesa7gg += Math.abs(imp);
+      } else if (dt >= quattordiciGiorniFa && dt < setteGiorniFa) {
+        spesa14gg += Math.abs(imp);
+      }
+    });
+
+    const deltaPerc = spesa14gg > 0 ? ((spesa7gg - spesa14gg) / spesa14gg) * 100 : null;
+    return { spesa7gg, spesa14gg, deltaPerc };
+  }, [transazioni]);
+
+  // Calcolo mesi autonomia Fondo di Emergenza
+  const mesiFondoEmergenza = useMemo(() => {
+    const costoMensileStimato = Math.max(500, stimaBudgetOperativo.costiFissiMese + stimaBudgetOperativo.speseOrdinarieCorrenti);
+    return (saldoConti / costoMensileStimato).toFixed(1);
+  }, [saldoConti, stimaBudgetOperativo]);
 
   // Spese anticipate da farsi rimborsare (#rimborsabile)
   const creditiDaRiscuotere = useMemo(() => {
@@ -422,6 +455,9 @@ export default function DashboardTab({
                 ? `${formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}/gg (${stimaBudgetOperativo.giorniRimanenti}gg)`
                 : `Budget esaurito (${stimaBudgetOperativo.giorniRimanenti}gg)`}
             </p>
+            <p className="text-[9px] text-emerald-400/80 mt-0.5 font-medium" title="Copertura spese impreviste in assenza di entrate">
+              🛡️ {mesiFondoEmergenza} mesi cuscinetto
+            </p>
           </div>
           <div className="text-center">
             <p className="text-zinc-400">Collezioni</p>
@@ -486,6 +522,21 @@ export default function DashboardTab({
               {riepilogoMese.risparmio >= 0 ? '+' : ''}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
             </p>
           </div>
+        </div>
+
+        {/* RIEPILOGO SETTIMANALE RAPIDO (WEEKLY DIGEST) */}
+        <div className="p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/60 flex items-center justify-between text-xs">
+          <span className="text-zinc-400 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-blue-400" />
+            Ultimi 7 giorni: <strong className="text-white">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
+          </span>
+          {digestSettimanale.deltaPerc !== null ? (
+            <span className={`text-[11px] font-bold ${digestSettimanale.deltaPerc <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {digestSettimanale.deltaPerc > 0 ? '+' : ''}{digestSettimanale.deltaPerc.toFixed(0)}% vs settimana prec.
+            </span>
+          ) : (
+            <span className="text-[11px] text-zinc-500">Prima settimana</span>
+          )}
         </div>
 
         {/* Barra di avanzamento Risparmio vs Uscite */}

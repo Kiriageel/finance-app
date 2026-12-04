@@ -517,6 +517,7 @@ export default function App() {
           conti={conti}
           categorie={categorie}
           obiettivi={obiettivi}
+          transazioni={transazioni}
           onClose={() => setShowAddTx(false)}
           onSaved={() => {
             setShowAddTx(false);
