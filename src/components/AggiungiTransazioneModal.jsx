@@ -37,6 +37,28 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     }
   }
 
+  function aggiungiOperatore(op) {
+    if (!importo.trim()) return;
+    // Se l'espressione contiene già un operatore, prima risolvi
+    if (/[+\-*\/]/.test(importo.trim().slice(1))) {
+      const res = evaluateSimpleMath(importo);
+      if (res !== null) {
+        setImporto(`${res} ${op} `);
+        return;
+      }
+    }
+    setImporto(prev => `${prev.trim()} ${op} `);
+  }
+
+  function calcolaRisultato() {
+    if (/[+\-*\/]/.test(importo)) {
+      const res = evaluateSimpleMath(importo);
+      if (res !== null) {
+        setImporto(String(res));
+      }
+    }
+  }
+
   function aggiungiChip(valore) {
     const cur = parseFloat(importo.replace(',', '.')) || 0;
     const nuovo = Math.max(0, Math.round((cur + valore) * 100) / 100);
@@ -278,6 +300,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
 
               <input
                 type="text"
+                inputMode="decimal"
                 required
                 autoFocus
                 placeholder="0,00"
@@ -301,25 +324,63 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               </p>
             )}
 
-            {/* CHIP RAPIDI (+5€, +10€, +20€, +50€, Arrotonda) */}
-            <div className="flex items-center justify-center gap-1.5 pt-3 overflow-x-auto scrollbar-none">
-              {[5, 10, 20, 50].map(val => (
+            {/* TASTI CALCOLATRICE & OPERATORI MATEMATICI (+, -, ×, ÷, =) */}
+            <div className="flex flex-col items-center gap-2 pt-3">
+              <div className="flex items-center justify-center gap-1.5">
+                {[
+                  { label: '+', op: '+' },
+                  { label: '−', op: '-' },
+                  { label: '×', op: '*' },
+                  { label: '÷', op: '/' }
+                ].map(({ label, op }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => aggiungiOperatore(op)}
+                    className="w-10 h-8 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-400 font-bold text-sm flex items-center justify-center active:scale-95 transition"
+                    title={`Operazione ${label}`}
+                  >
+                    {label}
+                  </button>
+                ))}
                 <button
-                  key={val}
                   type="button"
-                  onClick={() => aggiungiChip(val)}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 active:scale-95 transition"
+                  onClick={calcolaRisultato}
+                  className="px-3.5 h-8 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center justify-center active:scale-95 transition"
+                  title="Calcola risultato"
                 >
-                  +{val} {TASSI_VALUTE[valuta].simbolo}
+                  =
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={arrotondaImporto}
-                className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 active:scale-95 transition"
-              >
-                Arrotonda
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setImporto('')}
+                  className="px-2.5 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center active:scale-95 transition"
+                  title="Azzera importo"
+                >
+                  C
+                </button>
+              </div>
+
+              {/* CHIP RAPIDI (+5€, +10€, +20€, +50€, Arrotonda) */}
+              <div className="flex items-center justify-center gap-1.5 overflow-x-auto scrollbar-none">
+                {[5, 10, 20, 50].map(val => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => aggiungiChip(val)}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 active:scale-95 transition"
+                  >
+                    +{val} {TASSI_VALUTE[valuta].simbolo}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={arrotondaImporto}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 active:scale-95 transition"
+                >
+                  Arrotonda
+                </button>
+              </div>
             </div>
           </div>
 
