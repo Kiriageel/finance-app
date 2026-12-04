@@ -60,14 +60,76 @@ export default function DashboardTab({
 
   const liquiditaLibera = saldoConti - speseRimanentiMese;
 
-  // Giorni rimanenti nel mese corrente e Budget Giornaliero Sostenibile
-  const { giorniRimanentiMese, budgetGiornalieroSostenibile } = useMemo(() => {
+  // Modello di Cash Flow Operativo e Budget Giornaliero Sostenibile (esclude outlier come auto da 22.000€)
+  const stimaBudgetOperativo = useMemo(() => {
     const oggi = new Date();
+    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
     const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
-    const ggRim = Math.max(1, fineMese - oggi.getDate() + 1);
-    const bg = Math.max(0, liquiditaLibera / ggRim);
-    return { giorniRimanentiMese: ggRim, budgetGiornalieroSostenibile: bg };
-  }, [liquiditaLibera]);
+    const giorniRimanenti = Math.max(1, fineMese - oggi.getDate() + 1);
+
+    // 1. Costi fissi totali (mutuo, bollette, fibra, pac ETF) escludendo giroconti tra propri conti
+    const impegniFissi = (speseRicorrenti || []).filter(s => !s.conto_destinazione_id);
+    const costiFissiMese = impegniFissi.reduce((tot, s) => tot + Number(s.importo || 0), 0);
+
+    // 2. Entrate correnti e media storica per stimare stipendio/entrate attese
+    const entrateCorrenti = transazioni
+      .filter(t => t.data && t.data.startsWith(meseCorrenteYM) && t.categoria_id && Number(t.importo || 0) > 0)
+      .reduce((s, t) => s + Number(t.importo || 0), 0);
+
+    const entrateMesiPassati = {};
+    transazioni.forEach(t => {
+      if (!t.data || !t.categoria_id || Number(t.importo || 0) <= 0) return;
+      const ym = t.data.substring(0, 7);
+      if (ym !== meseCorrenteYM) {
+        entrateMesiPassati[ym] = (entrateMesiPassati[ym] || 0) + Number(t.importo || 0);
+      }
+    });
+    const listaEntrate = Object.values(entrateMesiPassati);
+    const entrateMedie = listaEntrate.length > 0
+      ? listaEntrate.reduce((a, b) => a + b, 0) / listaEntrate.length
+      : 0;
+
+    // Stima entrate complessive del mese (incassate o attese)
+    const entrateMesePreviste = Math.max(entrateCorrenti, entrateMedie || entrateCorrenti);
+
+    // 3. Spese ordinarie correnti del mese ESCLUDENDO outlier eccezionali (es. acquisto auto da 22.000€)
+    const SOGLIA_OUTLIER_EXTRA = 1500;
+    let speseOrdinarieCorrenti = 0;
+    let speseExtraUnaTantum = 0;
+
+    transazioni.forEach(t => {
+      if (!t.data || !t.data.startsWith(meseCorrenteYM) || !t.categoria_id) return;
+      const imp = Number(t.importo || 0);
+      if (imp < 0) {
+        const absVal = Math.abs(imp);
+        if (absVal >= SOGLIA_OUTLIER_EXTRA) {
+          speseExtraUnaTantum += absVal;
+        } else {
+          speseOrdinarieCorrenti += absVal;
+        }
+      }
+    });
+
+    // 4. Budget operativo residuo e quota giornaliera sostenibile
+    const budgetResiduoMese = entrateMesePreviste > 0
+      ? (entrateMesePreviste - costiFissiMese - speseOrdinarieCorrenti)
+      : Math.max(0, liquiditaLibera - speseOrdinarieCorrenti);
+
+    const budgetGiornaliero = budgetResiduoMese > 0
+      ? budgetResiduoMese / giorniRimanenti
+      : 0;
+
+    return {
+      entrateMesePreviste,
+      costiFissiMese,
+      speseOrdinarieCorrenti,
+      speseExtraUnaTantum,
+      budgetResiduoMese,
+      budgetGiornaliero,
+      giorniRimanenti,
+      isSurplus: budgetResiduoMese >= 0
+    };
+  }, [transazioni, speseRicorrenti, liquiditaLibera]);
 
   // Spese anticipate da farsi rimborsare (#rimborsabile)
   const creditiDaRiscuotere = useMemo(() => {
@@ -355,8 +417,10 @@ export default function DashboardTab({
                 Safe: <span className="text-emerald-400 font-medium">{formatCurrency(liquiditaLibera, nascondiDati)}</span>
               </p>
             )}
-            <p className="text-[9px] text-blue-400/80 mt-0.5 font-medium">
-              {formatCurrency(budgetGiornalieroSostenibile, nascondiDati)}/gg ({giorniRimanentiMese}gg)
+            <p className="text-[9px] text-blue-400/90 mt-0.5 font-semibold" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
+              {stimaBudgetOperativo.isSurplus
+                ? `${formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}/gg (${stimaBudgetOperativo.giorniRimanenti}gg)`
+                : `Budget esaurito (${stimaBudgetOperativo.giorniRimanenti}gg)`}
             </p>
           </div>
           <div className="text-center">

@@ -280,7 +280,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                 type="text"
                 required
                 autoFocus
-                placeholder="0,00 o calcolo..."
+                placeholder="0,00"
                 value={importo}
                 onChange={e => setImporto(e.target.value)}
                 onBlur={handleImportoBlur}
