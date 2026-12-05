@@ -1,5 +1,12 @@
 // Backup completo dei dati (JSON). Unica fonte per download, condivisione (Google Drive) e promemoria mensile.
 import { salvaImpostazione } from './impostazioni';
+import { driveConfigurato, caricaSuDrive } from './googleDrive';
+
+/** iPhone, iPad (anche in modalità "desktop") e Android: hanno il foglio di condivisione con l'app Drive. */
+export function isDispositivoMobile() {
+  if (typeof navigator === 'undefined') return false;
+  return /iphone|ipad|ipod|android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
 
 const CHIAVE_ULTIMO = 'finance_app_ultimo_backup'; // sincronizzata: un backup fatto dal PC vale anche per l'iPhone
 
@@ -94,25 +101,38 @@ export function scaricaBackup(dati, nomeFile = nomeFileBackup()) {
 }
 
 /**
- * Salva il backup dove sceglie l'utente: foglio di condivisione su mobile (→ Google Drive / File),
- * selettore di cartella sul PC (→ cartella Google Drive sincronizzata), altrimenti download.
- * Va chiamata dentro un tocco/click (requisito del browser per la condivisione).
- * @returns 'condiviso' | 'salvato' | 'scaricato' | 'annullato'
+ * Salva il backup su Google Drive nel modo migliore per il dispositivo:
+ *  - iPhone/iPad/Android: foglio di condivisione → scegli Drive (o File);
+ *  - PC con VITE_GOOGLE_CLIENT_ID: caricamento diretto nella cartella "FinanceApp Backup" del Drive;
+ *  - altrimenti: finestra "Salva con nome" (Chrome/Edge) o download.
+ * Va chiamata dentro un tocco/click (requisito del browser per condivisione e accesso Google).
+ * @returns {Promise<{ esito: 'condiviso'|'drive'|'salvato'|'scaricato'|'annullato', link?: string }>}
  */
 export async function salvaBackup(dati) {
   const jsonStr = JSON.stringify(costruisciBackup(dati), null, 2);
   const fileName = nomeFileBackup();
 
-  if (typeof navigator !== 'undefined' && navigator.canShare) {
+  if (!isDispositivoMobile() && driveConfigurato()) {
+    try {
+      const { link } = await caricaSuDrive(fileName, jsonStr);
+      segnaBackupFatto();
+      return { esito: 'drive', link };
+    } catch (err) {
+      if (err.message === 'annullato') return { esito: 'annullato' };
+      throw err;
+    }
+  }
+
+  if (isDispositivoMobile() && navigator.canShare) {
     try {
       const file = new File([jsonStr], fileName, { type: 'application/json' });
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({ title: 'Backup FinanceApp', text: 'Backup dati personali FinanceApp', files: [file] });
         segnaBackupFatto();
-        return 'condiviso';
+        return { esito: 'condiviso' };
       }
     } catch (err) {
-      if (err.name === 'AbortError') return 'annullato';
+      if (err.name === 'AbortError') return { esito: 'annullato' };
     }
   }
 
@@ -126,11 +146,11 @@ export async function salvaBackup(dati) {
       await writable.write(jsonStr);
       await writable.close();
       segnaBackupFatto();
-      return 'salvato';
+      return { esito: 'salvato' };
     } catch (err) {
-      if (err.name === 'AbortError') return 'annullato';
+      if (err.name === 'AbortError') return { esito: 'annullato' };
     }
   }
 
-  return scaricaBackup(dati);
+  return { esito: scaricaBackup(dati) };
 }

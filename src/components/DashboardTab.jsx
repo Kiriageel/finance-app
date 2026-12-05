@@ -11,6 +11,7 @@ import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspe
 import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
+import { preparaDrive } from '../utils/googleDrive';
 import ManigliaFoglio from './ManigliaFoglio';
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
@@ -56,14 +57,18 @@ export default function DashboardTab({
     window.addEventListener('finance-impostazioni-aggiornate', aggiorna);
     return () => window.removeEventListener('finance-impostazioni-aggiornate', aggiorna);
   }, []);
+  // Precarica la libreria Google: al tocco la finestra di accesso deve aprirsi subito
+  useEffect(() => { if (backupDaFare) preparaDrive(); }, [backupDaFare]);
   async function eseguiBackup() {
     setBackupInCorso(true);
     try {
-      const esito = await onBackup();
+      const { esito } = await onBackup();
       if (esito !== 'annullato') {
         setBackupDaFare(backupDelMeseDaFare());
-        notify('Backup del mese salvato ✓');
+        notify(esito === 'drive' ? 'Backup del mese caricato su Google Drive ✓' : 'Backup del mese salvato ✓');
       }
+    } catch (err) {
+      notify(err.message || 'Backup non riuscito', 'error');
     } finally {
       setBackupInCorso(false);
     }

@@ -13,7 +13,8 @@ import { ultimoPrezzoEseguito } from '../utils/etf';
 import { salvaImpostazione, riprovaSincronizzazione, getStatoSincronizzazione } from '../utils/impostazioni';
 import { leggiStatoNotifiche, attivaNotifiche, disattivaNotifiche, aggiornaPreferenzeNotifiche, inviaNotificaProva } from '../utils/notifiche';
 import ManigliaFoglio from './ManigliaFoglio';
-import { salvaBackup, scaricaBackup, ultimoBackup } from '../utils/backup';
+import { salvaBackup, scaricaBackup, ultimoBackup, isDispositivoMobile } from '../utils/backup';
+import { driveConfigurato, preparaDrive } from '../utils/googleDrive';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -187,12 +188,20 @@ export default function ImpostazioniTab({
     if (messaggio) notify(messaggio);
   }
 
+  const backupSuDriveDiretto = !isDispositivoMobile() && driveConfigurato();
+  useEffect(() => { if (backupSuDriveDiretto) preparaDrive(); }, [backupSuDriveDiretto]);
+
   async function salvaBackupSuDrive() {
-    const esito = await salvaBackup(datiBackup);
-    setUltimoBackupFatto(ultimoBackup());
-    if (esito === 'condiviso') notify('Backup condiviso con successo!');
-    else if (esito === 'salvato') notify('File salvato nella cartella scelta!');
-    else if (esito === 'scaricato') notify('Backup JSON esportato!');
+    try {
+      const { esito } = await salvaBackup(datiBackup);
+      setUltimoBackupFatto(ultimoBackup());
+      if (esito === 'drive') notify('Backup caricato su Google Drive, cartella "FinanceApp Backup" ✓');
+      else if (esito === 'condiviso') notify('Backup condiviso con successo!');
+      else if (esito === 'salvato') notify('File salvato nella cartella scelta!');
+      else if (esito === 'scaricato') notify('Il browser ha scaricato il file: per caricarlo direttamente su Drive serve la configurazione Google (vedi sotto).', 'error');
+    } catch (err) {
+      notify(err.message || 'Backup non riuscito', 'error');
+    }
   }
 
   function esportaTransazioniCSV() {
@@ -532,6 +541,12 @@ export default function ImpostazioniTab({
           >
             <Cloud className="w-4 h-4 text-blue-400" /> Salva Backup su Google Drive
           </button>
+          {!isDispositivoMobile() && !driveConfigurato() && (
+            <p className="sm:col-span-2 text-[11px] text-zinc-500 -mt-1">
+              Da PC il caricamento diretto su Drive richiede la variabile <code className="bg-zinc-950 px-1 rounded">VITE_GOOGLE_CLIENT_ID</code> su Vercel;
+              senza, puoi scegliere la cartella (Chrome/Edge) o il file viene scaricato.
+            </p>
+          )}
 
           <button
             onClick={esportaBackupJSON}

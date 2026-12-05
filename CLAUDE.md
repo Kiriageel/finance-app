@@ -35,6 +35,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/notifiche.js` + `api/notifiche.js` | Web Push: iscrizione per dispositivo (tabella `push_iscrizioni`); cron Vercel giornaliero 17:00 UTC; logica pura in `api/_pianifica.js`. Env Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` |
 | `src/utils/budget.js` | `avvisiBudget`: soglie 80%/100% superate dai movimenti appena aggiunti (chiamata in `onPatch`) |
 | `src/utils/backup.js` | Backup JSON completo, `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata) |
+| `src/utils/googleDrive.js` | Caricamento diretto su Drive da PC (Google Identity Services, scope `drive.file`, cartella "FinanceApp Backup"). Env Vercel `VITE_GOOGLE_CLIENT_ID`; su iPhone/iPad si usa il foglio di condivisione |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
