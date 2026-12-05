@@ -13,6 +13,8 @@ export default function PullToRefreshIndicator({ onRefresh, isRefreshing = false
     if (typeof window === 'undefined') return;
 
     function handleTouchStart(e) {
+      // Non attivare il refresh mentre si scorre dentro un modale / pannello in sovrimpressione
+      if (e.target instanceof Element && e.target.closest('.fixed')) return;
       if (window.scrollY === 0 && e.touches.length === 1) {
         startYRef.current = e.touches[0].clientY;
         isPullingRef.current = true;

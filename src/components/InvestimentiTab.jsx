@@ -6,6 +6,7 @@ import {
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
+import { riepilogoETF } from '../utils/etf';
 
 export default function InvestimentiTab({
   conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
@@ -51,17 +52,18 @@ export default function InvestimentiTab({
     return Math.min(Math.max(cagr, 1.0), 20.0);
   }, [fisiciAttivi, totaleSpesoFisici, valoreAttualeFisici]);
 
-  const totaleInvestitoETF = invFinanziari.reduce((tot, etf) => {
-    return tot + (etf.movimenti_etf || []).reduce((s, m) => s + Number(m.importo_investito || 0), 0);
-  }, 0);
+  // Riepilogo per ETF calcolato una sola volta e riusato da totali, lista e rebalancing
+  const riepiloghiETF = useMemo(
+    () => new Map(invFinanziari.map(etf => [etf.id, riepilogoETF(etf, prezziLive)])),
+    [invFinanziari, prezziLive]
+  );
 
-  const valoreAttualeETF = invFinanziari.reduce((tot, etf) => {
-    const movs = etf.movimenti_etf || [];
-    const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
-    const fallback = movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito || 0) : 0;
-    const p = prezziLive[etf.simbolo] ?? fallback;
-    return tot + quote * p;
-  }, 0);
+  let totaleInvestitoETF = 0;
+  let valoreAttualeETF = 0;
+  for (const r of riepiloghiETF.values()) {
+    totaleInvestitoETF += r.investito;
+    valoreAttualeETF += r.valore;
+  }
 
   const profittoETF = valoreAttualeETF - totaleInvestitoETF;
   const rendimentoPercETF = totaleInvestitoETF > 0 ? (profittoETF / totaleInvestitoETF) * 100 : 0;
@@ -104,11 +106,7 @@ export default function InvestimentiTab({
 
     // Controvalori attuali di ciascun ETF
     const datiETF = invFinanziari.map(etf => {
-      const movs = etf.movimenti_etf || [];
-      const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
-      const fallback = movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito || 0) : 0;
-      const p = prezziLive[etf.simbolo] ?? fallback;
-      const valore = quote * p;
+      const valore = riepiloghiETF.get(etf.id)?.valore || 0;
       // Default: se non configurato, ripartizione uniforme
       const pesoTarget = targetWeights[etf.simbolo] ?? Math.round(100 / invFinanziari.length);
       return {
@@ -146,7 +144,7 @@ export default function InvestimentiTab({
       pacMese,
       allocazioni
     };
-  }, [invFinanziari, prezziLive, targetWeights, speseRicorrenti]);
+  }, [invFinanziari, riepiloghiETF, targetWeights, speseRicorrenti]);
 
   const pacMensileAutomatico = useMemo(() => {
     return speseRicorrenti
@@ -440,12 +438,7 @@ export default function InvestimentiTab({
           ) : (
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
               {invFinanziari.map(etf => {
-                const movs = etf.movimenti_etf || [];
-                const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
-                const speso = movs.reduce((s, m) => s + Number(m.importo_investito || 0), 0);
-                const pmc = quote > 0 ? speso / quote : 0;
-                const live = prezziLive[etf.simbolo] ?? (movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito) : 0);
-                const attuale = quote * live;
+                const { quote, investito: speso, pmc, prezzo: live, valore: attuale } = riepiloghiETF.get(etf.id) || riepilogoETF(etf, prezziLive);
                 const prof = attuale - speso;
 
                 return (
@@ -509,8 +502,16 @@ export default function InvestimentiTab({
                         + 50€
                       </button>
                       <button
+                        onClick={() => setEditObiettivo(ob)}
+                        className="p-1 text-zinc-500 hover:text-blue-400"
+                        aria-label="Modifica obiettivo"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        aria-label="Elimina obiettivo"
                         onClick={async () => {
-                          if (!confirm('Eliminare obiettivo?')) return;
+                          if (!confirm(`Eliminare l'obiettivo "${ob.nome}"?`)) return;
                           try {
                             assertOk(await supabase.from('obiettivi').delete().eq('id', ob.id));
                             onRefresh();
@@ -1064,12 +1065,16 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
     if (prz <= 0) return notify('Inserisci un prezzo di vendita valido', 'error');
 
     const ricavo = qVendute * prz;
+    // Il capitale versato si riduce del COSTO delle quote vendute (al PMC), non del ricavo:
+    // altrimenti dopo una vendita in guadagno PMC e plusvalenza latente risultano falsati.
+    const pmc = quoteTotali > 0 ? spesoTotale / quoteTotali : prz;
+    const costoQuoteVendute = Math.round(qVendute * pmc * 100) / 100;
 
     try {
       assertOk(await supabase.from('movimenti_etf').insert({
         etf_id: etf.id,
         data: new Date(data).toISOString(),
-        importo_investito: -ricavo,
+        importo_investito: -costoQuoteVendute,
         prezzo_eseguito: prz,
         quantita_comprata: -qVendute
       }));
@@ -1249,10 +1254,19 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
                       <p className={`font-bold ${isVendita ? 'text-red-400' : 'text-emerald-400'}`}>
                         {nascondiDati ? '****' : `${isVendita ? '' : '+'}${Number(lotto.quantita_comprata).toFixed(4)}`}
                       </p>
-                      <p className="text-zinc-400">{formatCurrency(Math.abs(Number(lotto.importo_investito)), nascondiDati)}</p>
+                      <p className="text-zinc-400">
+                        {formatCurrency(
+                          isVendita
+                            ? Math.abs(Number(lotto.quantita_comprata) * Number(lotto.prezzo_eseguito))
+                            : Math.abs(Number(lotto.importo_investito)),
+                          nascondiDati
+                        )}
+                      </p>
                     </div>
                     <button
+                      aria-label="Elimina movimento"
                       onClick={async () => {
+                        if (!confirm(`Eliminare il movimento del ${formatDateIT(lotto.data)}?`)) return;
                         try {
                           assertOk(await supabase.from('movimenti_etf').delete().eq('id', lotto.id));
                           onRefresh();
@@ -1441,7 +1455,7 @@ function AddObiettivoModal({ onClose, onSaved, notify }) {
 function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
   const [nome, setNome] = useState(ob.nome);
   const [target, setTarget] = useState(String(ob.importo_target));
-  const [scadenza, setScadenza] = useState(ob.data_scadenza ? ob.data_scadenza.split('T')[0] : '');
+  const [attuale, setAttuale] = useState(String(ob.importo_attuale ?? 0));
   const [saving, setSaving] = useState(false);
 
   async function salva(e) {
@@ -1450,10 +1464,11 @@ function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
     if (!nome.trim() || t <= 0) return notify('Inserisci nome e target validi', 'error');
     setSaving(true);
     try {
+      // (la tabella obiettivi non ha una colonna data_scadenza: inviarla faceva fallire l'update)
       assertOk(await supabase.from('obiettivi').update({
         nome: nome.trim(),
         importo_target: t,
-        data_scadenza: scadenza ? new Date(scadenza).toISOString() : null
+        importo_attuale: Math.max(0, parseDecimal(attuale, Number(ob.importo_attuale) || 0))
       }).eq('id', ob.id));
       onSaved();
     } catch (err) {
@@ -1482,8 +1497,8 @@ function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
         </div>
 
         <div>
-          <label className="text-xs text-zinc-400 block mb-1">Data Scadenza (opzionale)</label>
-          <input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-xs" />
+          <label className="text-xs text-zinc-400 block mb-1">Importo già accantonato (€)</label>
+          <input inputMode="decimal" value={attuale} onChange={e => setAttuale(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         </div>
 
         <div className="flex gap-2 pt-2">

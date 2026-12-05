@@ -30,6 +30,17 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
     }
   }, [pin]);
 
+  // Supporto tastiera fisica (PC / tablet con tastiera): cifre, Backspace, Escape
+  useEffect(() => {
+    function onKey(e) {
+      if (/^\d$/.test(e.key)) handleDigit(e.key);
+      else if (e.key === 'Backspace') handleDelete();
+      else if (e.key === 'Escape' && !checking) setPin('');
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   async function provaSbloccoBiometrico() {
     setChecking(true);
     const ok = await authenticateWithBiometrics();
@@ -80,7 +91,7 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-between p-6 select-none animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col items-center justify-between p-6 select-none animate-in fade-in duration-200">
       <div className="w-full flex justify-between items-center max-w-sm pt-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">

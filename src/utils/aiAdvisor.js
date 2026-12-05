@@ -1,4 +1,33 @@
 // Servizio di Consulenza Finanziaria Avanzata basato su Google Gemini AI
+import { importoMensile } from './date';
+
+const num = (v, fallback) => {
+  const n = parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+// Stato reale dell'ammortamento alla francese ad oggi (stessa logica del calcolatore nel tab Conti)
+function statoMutuo(cfg = {}) {
+  const capitale = num(cfg.capitaleIniziale, 140000);
+  const tan = num(cfg.tan, 2.83);
+  const rata = num(cfg.rataAttuale, 567.5);
+  const anni = num(cfg.durataAnni, 30);
+  const dataStipula = cfg.dataStipula || '2025-04-28';
+  const inizio = new Date(dataStipula);
+  const oggi = new Date();
+  const ratePagate = Math.max(0, (oggi.getFullYear() - inizio.getFullYear()) * 12 + (oggi.getMonth() - inizio.getMonth()));
+  const i = tan / 100 / 12;
+  let debito = capitale;
+  for (let m = 0; m < ratePagate && debito > 0; m++) debito -= Math.max(0, rata - debito * i);
+  const rateResidue = Math.max(0, Math.round(anni * 12) - ratePagate);
+  return {
+    capitale, tan, rata, anni,
+    dataStipula: inizio.toLocaleDateString('it-IT'),
+    ratePagate,
+    debitoResiduo: Math.max(0, Math.round(debito)),
+    rateResidue
+  };
+}
 
 export async function generaCheckupFinanziarioAI({
   transazioni = [],
@@ -24,10 +53,16 @@ export async function generaCheckupFinanziarioAI({
 
   // 2. Impegni Fissi e PAC
   const impegniFissi = (speseRicorrenti || []).filter(s => !s.conto_destinazione_id);
-  const totaleCostiFissi = impegniFissi.reduce((s, x) => s + Number(x.importo || 0), 0);
+  const totaleCostiFissi = impegniFissi.reduce((s, x) => s + importoMensile(x), 0);
   const pacMensile = (speseRicorrenti || [])
     .filter(s => s.etf_collegato_id || (s.nome || '').toLowerCase().includes('pac') || (s.nome || '').toLowerCase().includes('trade republic'))
-    .reduce((s, x) => s + Number(x.importo || 0), 0) || 425;
+    .reduce((s, x) => s + importoMensile(x), 0) || 425;
+  const mutuo = statoMutuo(mutuoConfig);
+  const dti = stipendioNetto > 0 ? (mutuo.rata / stipendioNetto) * 100 : 0;
+  const fabbisognoMensile = Math.max(500, totaleCostiFissi);
+  const mesiAutonomia = saldoLiquidoTotale / fabbisognoMensile;
+  const savingRatePac = stipendioNetto > 0 ? (pacMensile / stipendioNetto) * 100 : 0;
+  const fmt = (v) => Math.round(v).toLocaleString('it-IT');
 
   // 3. Compilazione Knowledge Base Storica dei Mesi Passati
   const mesiPassatiMap = {};
@@ -91,12 +126,12 @@ Analizza con estrema intelligenza e precisione finanziaria la seguente KNOWLEDGE
 --- PROFILO CONTRATTUALE E LAVORATIVO DELL'UTENTE ---
 - Inquadramento: Lavoratore dipendente bancario (CCNL Credito Bancario Area 3 Livello 2 con indennità pattuita).
 - Stipendio Netto Contrattuale Ordinario: ${stipendioNetto} € / mese (orario 37,5 ore settimanali / ~160 ore mensili).
-- Data del checkup: ${oggi.toLocaleDateString('it-IT')} (primi giorni di dicembre; nota che lo stipendio contrattuale viene regolarmente accreditato verso il 27 del mese).
+- Data del checkup: ${oggi.toLocaleDateString('it-IT')} (giorno ${oggi.getDate()} del mese; nota che lo stipendio contrattuale viene regolarmente accreditato verso il 27 del mese).
 
 --- MUTUO PRIMA CASA & AMMORTAMENTO FRANCESE ---
-- Capitale iniziale finanziato: ${mutuoConfig.capitaleIniziale || '140.000'} € (stipulato il ${mutuoConfig.dataStipula || '28/04/2025'}, durata iniziale 30 anni / 360 rate).
-- Condizioni: Tasso ${mutuoConfig.tan || '2.83'}% TAEG/TAN, Rata mensile fissa: ${mutuoConfig.rataAttuale || '567.50'} € / mese.
-- Stato ammortamento reale: 20 rate già regolarmente versate, debito residuo attuale: ~135.145 €, rate residue: 340 (~28.3 anni).
+- Capitale iniziale finanziato: ${fmt(mutuo.capitale)} € (stipulato il ${mutuo.dataStipula}, durata iniziale ${mutuo.anni} anni / ${Math.round(mutuo.anni * 12)} rate).
+- Condizioni: Tasso ${mutuo.tan}% TAEG/TAN, Rata mensile fissa: ${mutuo.rata.toFixed(2)} € / mese.
+- Stato ammortamento reale: ${mutuo.ratePagate} rate già versate, debito residuo attuale: ~${fmt(mutuo.debitoResiduo)} €, rate residue: ${mutuo.rateResidue} (~${(mutuo.rateResidue / 12).toFixed(1)} anni).
 
 --- PATRIMONIO ATTUALE & ASSET ALLOCATION ---
 - Liquidità disponibile nei conti correnti: ${saldoLiquidoTotale.toFixed(2)} € (in banche stabili).
@@ -105,7 +140,7 @@ Analizza con estrema intelligenza e precisione finanziaria la seguente KNOWLEDGE
 - Patrimonio Netto complessivo: ${patrimonioNetto.toFixed(2)} €.
 
 --- IMPEGNI RICORRENTI FISSI ---
-- Totale uscite fisse mensili: ~${totaleCostiFissi.toFixed(2)} € / mese (inclusa rata mutuo 567.50€, utenze/fibra, abbonamenti e 425€ di accumulo ETF).
+- Totale uscite fisse mensili (normalizzate al mese): ~${totaleCostiFissi.toFixed(2)} € / mese (inclusi rata mutuo, utenze/fibra, abbonamenti e ${fmt(pacMensile)} € di accumulo ETF).
 
 --- KNOWLEDGE BASE STORICA TRANSAZIONI (MESI RECENTI) ---
 ${storicoMesiTesto || 'Dati storici ordinari stabili con entrate regolari e risparmio costante.'}
@@ -115,10 +150,10 @@ ${outliersEventi.length > 0 ? outliersEventi.join('\n') : 'Nessuna spesa o entra
 
 ISTRUZIONI DI VALUTAZIONE:
 1. Valuta oggettivamente la situazione finanziaria:
-   - Sostenibilità Mutuo (DTI): Rata di 567.50€ su 2.180€ di stipendio è ~26%, altamente virtuosa (soglia bancaria prudenziale < 33%).
-   - Fondo di Emergenza: La liquidità di oltre 15.000€ copre circa 9-10 mesi di fabbisogno ordinario (~1.600€/mese), eccellente rispetto ai 6 mesi canonici.
-   - Disciplina di Risparmio & PAC: 425€/mese di PAC su 2.180€ garantisce un saving rate strutturale superiore al 20%.
-   - Diversificazione Patrimonio: Equilibrata con buona liquidità e progressiva accumulazione in ETF.
+   - Sostenibilità Mutuo (DTI): rata di ${mutuo.rata.toFixed(2)}€ su ${fmt(stipendioNetto)}€ di stipendio = ~${dti.toFixed(0)}% (soglia bancaria prudenziale < 33%).
+   - Fondo di Emergenza: liquidità di ${fmt(saldoLiquidoTotale)}€ contro un fabbisogno fisso di ~${fmt(fabbisognoMensile)}€/mese = ~${mesiAutonomia.toFixed(1)} mesi (riferimento canonico: 6 mesi; integra con la spesa ordinaria storica sopra).
+   - Disciplina di Risparmio & PAC: ${fmt(pacMensile)}€/mese di PAC su ${fmt(stipendioNetto)}€ = saving rate strutturale ~${savingRatePac.toFixed(0)}%.
+   - Diversificazione Patrimonio: valuta il peso di liquidità, ETF e collezionismo sul patrimonio netto.
 2. Considera che i primi giorni del mese mostrano solo entrate provvisorie; basati sul reddito contrattuale consolidato.
 3. Riconosci le entrate o uscite eccezionali come una tantum senza distorcere la gestione ordinaria.
 
@@ -148,10 +183,11 @@ RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, se
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        // Chiave nell'header (non nell'URL): non finisce in cronologia, log di rete o proxy
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptKnowledgeBase }] }],
             generationConfig: {

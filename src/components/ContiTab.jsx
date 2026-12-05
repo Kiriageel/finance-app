@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
+import { avanzaScadenza } from '../utils/date';
 
 export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
@@ -91,6 +92,21 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
     const D_nuovo = debitoResiduoOggi - E;
 
     // Opzione 1: Riduci Durata (rata invariata R)
+    // Se la rata non copre nemmeno gli interessi la formula darebbe NaN: niente simulazione
+    if (R <= i * D_nuovo) {
+      return {
+        capIniziale,
+        mesiTrascorsi,
+        rateRimanentiAttuali,
+        anniRimanentiAttuali,
+        capitaleGiaRimborsato: Math.round(capitaleGiaRimborsato),
+        interessiGiaPagati: Math.round(interessiGiaPagati),
+        debitoResiduoOggi: Math.round(debitoResiduoOggi),
+        interessiFuturiAttuali: Math.round(interessiFuturiAttuali),
+        simulazioneAttiva: false,
+        rataInsufficiente: true
+      };
+    }
     const n_nuovo = -Math.log(1 - (i * D_nuovo) / R) / Math.log(1 + i);
     const rateRisparmiate = Math.max(0, Math.round(rateRimanentiAttuali - n_nuovo));
     const anniRisparmiati = (rateRisparmiate / 12).toFixed(1);
@@ -140,6 +156,8 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       const imp = Number(s.importo || 0);
       if (imp <= 0 || !s.data_prossima_scadenza) return;
       const dt = new Date(s.data_prossima_scadenza);
+      // Le spese non mensili (trimestrali, annuali...) compaiono solo nel mese in cui scadono davvero
+      if (s.frequenza !== 'Mensile' && (dt.getMonth() !== meseCorrente || dt.getFullYear() !== annoCorrente)) return;
       const gm = dt.getDate();
       if (mappaGiorni[gm]) {
         mappaGiorni[gm].push(s);
@@ -173,12 +191,6 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
       saldoPartenza = c ? Number(c.saldo_iniziale || 0) : 0;
     }
 
-    // Filtra spese ricorrenti pertinenti al conto selezionato
-    const spesePertinenti = (speseRicorrenti || []).filter(s => {
-      if (contoSelezionatoId !== 'tutti' && s.conto_id && s.conto_id !== contoSelezionatoId) return false;
-      return true;
-    });
-
     const fineOrizzonte = new Date(oggi);
     fineOrizzonte.setDate(oggi.getDate() + orizzonteGiorni);
 
@@ -210,15 +222,10 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
         }
       }
 
+      const freq = s.frequenza || 'Mensile';
+      const prossima = (d) => avanzaScadenza(d, freq) || avanzaScadenza(d, 'Mensile');
       let curDate = s.data_prossima_scadenza ? new Date(s.data_prossima_scadenza) : new Date(oggi);
-      while (curDate < oggi) {
-        const m = curDate.getMonth();
-        const y = curDate.getFullYear();
-        if (s.frequenza === 'Trimestrale') curDate.setMonth(m + 3);
-        else if (s.frequenza === 'Semestrale') curDate.setMonth(m + 6);
-        else if (s.frequenza === 'Annuale') curDate.setFullYear(y + 1);
-        else curDate.setMonth(m + 1);
-      }
+      while (curDate < oggi) curDate = prossima(curDate);
 
       while (curDate <= fineOrizzonte) {
         eventiFuturi.push({
@@ -227,13 +234,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
           delta: deltaConto,
           isGiroconto
         });
-
-        const m = curDate.getMonth();
-        const y = curDate.getFullYear();
-        if (s.frequenza === 'Trimestrale') curDate.setMonth(m + 3);
-        else if (s.frequenza === 'Semestrale') curDate.setMonth(m + 6);
-        else if (s.frequenza === 'Annuale') curDate.setFullYear(y + 1);
-        else curDate.setMonth(m + 1);
+        curDate = prossima(curDate);
       }
     });
 
@@ -308,8 +309,8 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
   }
 
   return (
-    <div className="space-y-6 pb-36 md:pb-16">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">I Miei Conti</h2>
         <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
           <button
@@ -597,6 +598,12 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
               </div>
             </div>
 
+            {calcoloMutuo?.rataInsufficiente && (
+              <p className="text-xs text-amber-400">
+                La rata indicata non copre gli interessi mensili: controlla rata e tasso nei dati del contratto.
+              </p>
+            )}
+
             {/* RISULTATO SIMULAZIONE */}
             {calcoloMutuo && calcoloMutuo.simulazioneAttiva && (
               <div className="pt-2 border-t border-zinc-800/80 space-y-3">
@@ -616,7 +623,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
                         {calcoloMutuo.anniRisparmiati} Anni
                       </p>
                       <p className="text-[10px] text-zinc-400 mt-1">
-                        Estinzione anticipata di ben {calcoloMutuo.mesiRisparmiati} mesi di rate!
+                        Estinzione anticipata di ben {calcoloMutuo.rateRisparmiate} mesi di rate!
                       </p>
                     </div>
                   </div>

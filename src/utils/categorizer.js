@@ -1,33 +1,39 @@
 // Motore di categorizzazione semantica ad alte prestazioni per import bancari e Revolut
 
+// Le parole chiave devono comparire come parola intera (o inizio parola):
+// senza confini "bar" catturava "barbiere", "tim" → "timberland", "ip" → "shipping", "eni" → "venice".
+function parole(...termini) {
+  return new RegExp(`(?:^|[^a-z0-9])(?:${termini.join('|')})(?![a-z])`, 'i');
+}
+
 const REGOLE_CATEGORIE = [
   {
     targetNames: ['spesa', 'alimentari', 'supermercato', 'cibo'],
-    pattern: /esselunga|conad|coop|carrefour|lidl|pam|penny|aldi|despar|tigros|eurospin|crai|iper|ristorante|pizzeria|mcdonald|burger king|kfc|poke|trattoria|bar|pasticceria|caff[eè]/i
+    pattern: parole('esselunga', 'conad', 'coop', 'ipercoop', 'carrefour', 'lidl', 'pam', 'penny', 'aldi', 'despar', 'tigros', 'eurospin', 'crai', 'iper', 'ristorante', 'pizzeria', 'mcdonald\'?s?', 'burger king', 'kfc', 'poke', 'trattoria', 'bar', 'pasticceria', 'caff[eè]')
   },
   {
     targetNames: ['trasporti', 'carburante', 'auto', 'veicoli', 'viaggi'],
-    pattern: /eni|q8|ip|tamoil|esso|distributore|autostrade|telepass|tangenziale|trenitalia|italo|atm|atac|ryanair|easyjet|uber|taxi|parcheggio|garage/i
+    pattern: parole('eni', 'enilive', 'q8', 'ip', 'tamoil', 'esso', 'distributore', 'autostrade', 'telepass', 'tangenziale', 'trenitalia', 'italo', 'atm', 'atac', 'ryanair', 'easyjet', 'uber', 'taxi', 'parcheggio', 'garage')
   },
   {
     targetNames: ['shopping', 'acquisti', 'abbigliamento', 'casa'],
-    pattern: /amazon|amzn|zalando|shein|zara|h&m|ikea|leroy merlin|brico|mediaworld|unieuro|apple store|decathlon|asin/i
+    pattern: parole('amazon', 'amzn', 'zalando', 'shein', 'zara', 'h&m', 'ikea', 'leroy merlin', 'brico', 'mediaworld', 'unieuro', 'apple store', 'decathlon')
   },
   {
     targetNames: ['abbonamenti', 'servizi', 'svago', 'intrattenimento'],
-    pattern: /netflix|spotify|disney|prime video|youtube|dazn|playstation|xbox|nintendo|steam|audible|chatgpt|openai/i
+    pattern: parole('netflix', 'spotify', 'disney', 'prime video', 'youtube', 'dazn', 'playstation', 'xbox', 'nintendo', 'steam', 'audible', 'chatgpt', 'openai')
   },
   {
     targetNames: ['utenze', 'bollette', 'telefonia'],
-    pattern: /iliad|vodafone|tim|wind|fastweb|enel|eni plenitude|a2a|acea|iren|hera|servizio elettrico|luce|gas|acquedotto/i
+    pattern: parole('iliad', 'vodafone', 'tim', 'wind', 'windtre', 'fastweb', 'enel', 'eni plenitude', 'plenitude', 'a2a', 'acea', 'iren', 'hera', 'servizio elettrico', 'luce', 'gas', 'acquedotto')
   },
   {
     targetNames: ['salute', 'farmacia', 'medico', 'benessere'],
-    pattern: /farmacia|parafarmacia|dottore|ospedale|asl|dentista|ottico|sanitari[ao]|policlinico/i
+    pattern: parole('farmacia', 'parafarmacia', 'dottore', 'ospedale', 'asl', 'dentista', 'ottico', 'sanitari[ao]', 'policlinico')
   },
   {
     targetNames: ['stipendio', 'entrate', 'lavoro', 'reddito'],
-    pattern: /stipendio|emolumenti|retribuzione|bonifico da|accredito bonifico|fattura/i
+    pattern: parole('stipendio', 'emolumenti', 'retribuzione', 'bonifico da', 'accredito bonifico', 'fattura')
   }
 ];
 

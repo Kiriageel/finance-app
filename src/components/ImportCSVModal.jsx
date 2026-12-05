@@ -1,11 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle, Sparkles } from 'lucide-react';
 import { autoCategorizeTransaction } from '../utils/categorizer';
 import { supabase } from '../supabaseClient';
 import { assertOk } from '../utils/db';
 import { formatCurrency, formatDateIT } from '../utils/format';
 
-export default function ImportCSVModal({ conti = [], categorie = [], onClose, onImported, notify }) {
+const chiaveDuplicato = (data, importo, nota) =>
+  `${String(data || '').substring(0, 10)}|${Number(importo).toFixed(2)}|${String(nota || '').trim().toLowerCase()}`;
+
+export default function ImportCSVModal({ conti = [], categorie = [], transazioni = [], onClose, onImported, notify }) {
+  const categorieEntrata = useMemo(() => categorie.filter(c => c.is_entrata), [categorie]);
+  const categorieUscita = useMemo(() => categorie.filter(c => !c.is_entrata), [categorie]);
+  // Categoria "jolly" (Altro / Varie) per i movimenti non riconosciuti: senza categoria verrebbero
+  // trattati come giroconti ed esclusi da entrate, uscite e statistiche.
+  const reJolly = /^(altr|vari|generic|extra|non categ)/i;
+  const fallbackEntrata = categorieEntrata.find(c => reJolly.test(c.nome)) || null;
+  const fallbackUscita = categorieUscita.find(c => reJolly.test(c.nome)) || null;
+
   const [contoId, setContoId] = useState(conti[0]?.id || '');
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState('');
@@ -128,7 +139,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
 
       if (dateIdx === -1) dateIdx = 0;
       if (descIdx === -1) descIdx = 1;
-      if (amountIdx === -1 && dareIdx === -1) amountIdx = 2;
+      if (amountIdx === -1 && (dareIdx === -1 || avereIdx === -1)) amountIdx = 2;
 
       const rows = [];
       for (let i = 1; i < lines.length; i++) {
@@ -147,10 +158,13 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
           amount = parseAmount(cols[amountIdx] || '0');
         }
 
-        if (amount === 0 && !desc) continue;
+        // Righe a importo zero (saldi, movimenti annullati, intestazioni ripetute) non sono transazioni
+        if (!amount) continue;
 
         const isoDate = parseDateString(dateStr);
-        const autoCat = autoCategorizeTransaction(desc, categorie);
+        // Solo categorie del segno giusto: una spesa non può finire in "Stipendio" e viceversa
+        const catDelSegno = amount > 0 ? categorieEntrata : categorieUscita;
+        const autoCat = autoCategorizeTransaction(desc, catDelSegno) || (amount > 0 ? fallbackEntrata : fallbackUscita);
         rows.push({
           data: isoDate,
           nota: desc,
@@ -176,11 +190,15 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
 
   async function eseguiImportazione() {
     if (!contoId) return notify('Seleziona un conto di destinazione', 'error');
-    if (parsedRows.length === 0) return notify('Nessuna riga da importare', 'error');
+    if (righeDaImportare.length === 0) {
+      return notify(parsedRows.length > 0 ? 'Tutti i movimenti risultano già importati su questo conto' : 'Nessuna riga da importare', 'error');
+    }
 
     setImporting(true);
+    let deltaInserito = 0;
+    let inserite = 0;
     try {
-      const records = parsedRows.map(r => ({
+      const records = righeDaImportare.map(r => ({
         conto_id: contoId,
         data: r.data,
         importo: r.importo,
@@ -188,35 +206,52 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
         categoria_id: r.categoria_id || null
       }));
 
-      // Inserimento a lotti di 50
-      const CHUNK_SIZE = 50;
+      // Inserimento a lotti
+      const CHUNK_SIZE = 200;
       for (let i = 0; i < records.length; i += CHUNK_SIZE) {
         const chunk = records.slice(i, i + CHUNK_SIZE);
         assertOk(await supabase.from('transazioni').insert(chunk));
+        inserite += chunk.length;
+        deltaInserito += chunk.reduce((s, r) => s + r.importo, 0);
       }
 
-      // Se richiesto, aggiorna il saldo del conto
-      if (aggiornaSaldo) {
-        const deltaTotale = parsedRows.reduce((s, r) => s + r.importo, 0);
-        const targetConto = conti.find(c => c.id === contoId);
-        if (targetConto) {
-          const nuovoSaldo = Number(targetConto.saldo_iniziale || 0) + deltaTotale;
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', contoId));
-        }
-      }
-
-      notify(`Importate con successo ${parsedRows.length} transazioni!`);
+      notify(`Importate ${inserite} transazioni${duplicati > 0 ? ` (${duplicati} già presenti, saltate)` : ''}!`);
       onImported();
       onClose();
     } catch (err) {
       console.error(err);
-      notify(err.message || 'Errore durante il salvataggio delle transazioni', 'error');
+      notify(
+        `${err.message || 'Errore durante il salvataggio delle transazioni'}${inserite > 0 ? ` — importate ${inserite} di ${righeDaImportare.length}` : ''}`,
+        'error'
+      );
+      if (inserite > 0) onImported();
     } finally {
+      // Il saldo viene allineato a ciò che è stato EFFETTIVAMENTE inserito, anche se l'import si è interrotto
+      if (aggiornaSaldo && inserite > 0) {
+        const targetConto = conti.find(c => c.id === contoId);
+        if (targetConto) {
+          const nuovoSaldo = Number(targetConto.saldo_iniziale || 0) + deltaInserito;
+          const res = await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', contoId);
+          if (res.error) notify(`Saldo non aggiornato: ${res.error.message}`, 'error');
+        }
+      }
       setImporting(false);
     }
   }
 
-  const totaleImporto = parsedRows.reduce((s, r) => s + r.importo, 0);
+  // Scarta i movimenti già presenti sul conto scelto (stessa data, importo e descrizione):
+  // reimportare lo stesso estratto conto non crea più doppioni.
+  const { righeDaImportare, duplicati } = useMemo(() => {
+    if (parsedRows.length === 0) return { righeDaImportare: [], duplicati: 0 };
+    const esistenti = new Set(
+      transazioni.filter(t => t.conto_id === contoId).map(t => chiaveDuplicato(t.data, t.importo, t.nota))
+    );
+    const righe = parsedRows.filter(r => !esistenti.has(chiaveDuplicato(r.data, r.importo, r.nota)));
+    return { righeDaImportare: righe, duplicati: parsedRows.length - righe.length };
+  }, [parsedRows, transazioni, contoId]);
+
+  const totaleImporto = righeDaImportare.reduce((s, r) => s + r.importo, 0);
+  const senzaCategoria = righeDaImportare.filter(r => !r.categoria_id).length;
   const targetContoNome = conti.find(c => c.id === contoId)?.nome || 'Conto';
 
   return (
@@ -293,7 +328,9 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
             <div className="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between">
               <div>
                 <p className="text-xs text-zinc-400 font-medium">Rilevate con successo</p>
-                <p className="text-base font-bold text-white">{parsedRows.length} Transazioni</p>
+                <p className="text-base font-bold text-white">{righeDaImportare.length} Transazioni</p>
+                {duplicati > 0 && <p className="text-[10px] text-amber-400 mt-0.5">{duplicati} già presenti sul conto: verranno saltate</p>}
+                {senzaCategoria > 0 && <p className="text-[10px] text-zinc-500 mt-0.5">{senzaCategoria} senza categoria riconosciuta (modificabili dopo)</p>}
               </div>
               <div className="text-right">
                 <p className="text-xs text-zinc-400 font-medium">Delta Totale</p>
@@ -307,7 +344,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
             <div className="space-y-1">
               <p className="text-[11px] font-bold text-zinc-400">Anteprima prime 5 transazioni:</p>
               <div className="bg-zinc-950 border border-zinc-800/80 rounded-xl divide-y divide-zinc-800/80 text-xs overflow-hidden">
-                {parsedRows.slice(0, 5).map((r, idx) => (
+                {righeDaImportare.slice(0, 5).map((r, idx) => (
                   <div key={idx} className="p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -348,7 +385,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], onClose, on
               className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition"
             >
               <CheckCircle className="w-4 h-4" />
-              {importing ? 'Importazione in corso...' : `Conferma e Importa ${parsedRows.length} Movimenti`}
+              {importing ? 'Importazione in corso...' : `Conferma e Importa ${righeDaImportare.length} Movimenti`}
             </button>
           </div>
         )}

@@ -9,6 +9,7 @@ import {
 } from 'recharts';
 import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
+import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvisor';
 import { Bot } from 'lucide-react';
 
@@ -307,7 +308,13 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
     const stipendioConfigurato = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
     const redditoNetto = stipendioConfigurato > 0 ? stipendioConfigurato : 2180;
-    const mutuoRata = 567.50; // rata nota contrattuale del mutuo
+    // Rata letta dal calcolatore mutuo (tab Conti), così resta allineata se cambia
+    let mutuoRata = 567.50;
+    try {
+      const cfg = JSON.parse(localStorage.getItem('finance_app_mutuo_config') || '{}');
+      const r = parseFloat(String(cfg.rataAttuale ?? '').replace(',', '.'));
+      if (r > 0) mutuoRata = r;
+    } catch {}
     const saldoLiquidoTotale = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
 
     // 1. Sostenibilità Debito (Debt-to-Income): Rata mutuo / Reddito netto contrattuale (2.180 €)
@@ -325,7 +332,20 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
     // 2. Fondo di Emergenza: Liquidità bancaria / Spesa mensile ordinaria stimata (~1.600 €)
     // Formula certa: costi fissi contrattuali (1.153 €) + spese ordinarie (~450 €) = 1.600 €
-    const spesaMensileStimata = 1600;
+    // Stima dai dati reali: media delle uscite degli ultimi 3 mesi completi (fallback 1.600 €)
+    const oggiHS = new Date();
+    const ultimi3 = [1, 2, 3].map(k => meseCorrenteYM(new Date(oggiHS.getFullYear(), oggiHS.getMonth() - k, 1)));
+    const uscitePerMese = Object.fromEntries(ultimi3.map(ym => [ym, 0]));
+    for (const t of transazioni) {
+      if (!t.categoria_id || !t.data) continue;
+      const ym = t.data.substring(0, 7);
+      const imp = Number(t.importo || 0);
+      if (imp < 0 && ym in uscitePerMese) uscitePerMese[ym] += -imp;
+    }
+    const mesiConDati = Object.values(uscitePerMese).filter(v => v > 0);
+    const spesaMensileStimata = mesiConDati.length > 0
+      ? mesiConDati.reduce((a, b) => a + b, 0) / mesiConDati.length
+      : 1600;
     const mesiCuscinetto = Math.max(1, saldoLiquidoTotale / spesaMensileStimata);
     if (mesiCuscinetto >= 6) {
       score += 25;
@@ -340,7 +360,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
     // 3. Tasso di Risparmio Strutturale: Quota PAC ETF mensile (425 €) + Risparmio medio
     // Versare 425€ su 2.180€ garantisce un saving rate strutturale minimo del 19.5%
-    const pacMensile = 425;
+    const pacMensile = (speseRicorrenti || [])
+      .filter(s => s.etf_collegato_id)
+      .reduce((tot, s) => tot + importoMensile(s), 0) || 425;
     const savingRateStrutturale = Math.round(((pacMensile + 100) / redditoNetto) * 100);
     if (savingRateStrutturale >= 20) {
       score += 25;
@@ -366,7 +388,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
     const giudizio = score >= 85 ? 'Eccellente (A+)' : score >= 70 ? 'Molto Solido (A)' : score >= 55 ? 'Buono (B)' : 'Migliorabile (C)';
     return { score, giudizio, checks };
-  }, [conti, patrimonioNetto, valoreFisici, valoreETF]);
+  }, [conti, transazioni, speseRicorrenti, patrimonioNetto, valoreFisici, valoreETF]);
 
   // Ricostruzione storica andamento patrimonio netto (ultimi 6 mesi)
   const timelinePatrimonio = useMemo(() => {
@@ -443,7 +465,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   }
 
   return (
-    <div className="space-y-6 pb-36 md:pb-16">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Statistiche & Report</h2>
         <button
@@ -956,7 +978,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   Budget Globale Mensile
                 </span>
                 <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                  budgetTotali.isSuperato
+                  budgetTotali.percTot > 100
                     ? 'bg-red-500/20 text-red-400'
                     : budgetTotali.percTot >= 80
                     ? 'bg-amber-500/20 text-amber-400'

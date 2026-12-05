@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
   ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock
@@ -6,10 +6,11 @@ import {
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
+import { importoMensile } from '../utils/date';
 
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
-  nascondiDati, setNascondiDati, onRefresh, loading, notify, onOpenSettings
+  nascondiDati, setNascondiDati, onRefresh, loading, primoCaricamento = false, notify, onOpenSettings
 }) {
   const [ricerca, setRicerca] = useState('');
   const [editTx, setEditTx] = useState(null);
@@ -69,7 +70,8 @@ export default function DashboardTab({
 
     // 1. Costi fissi totali (mutuo, bollette, fibra, pac ETF) escludendo giroconti tra propri conti
     const impegniFissi = (speseRicorrenti || []).filter(s => !s.conto_destinazione_id);
-    const costiFissiMese = impegniFissi.reduce((tot, s) => tot + Number(s.importo || 0), 0);
+    // Normalizzati al mese: una spesa annuale da 600€ pesa 50€/mese, non 600€
+    const costiFissiMese = impegniFissi.reduce((tot, s) => tot + importoMensile(s), 0);
 
     // 2. Entrate ordinarie correnti e media storica knowledge base (escludendo entrate straordinarie)
     const stipendioBase = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
@@ -274,20 +276,32 @@ export default function DashboardTab({
     };
   }, [transazioni]);
 
+  // La lista si aggiorna con priorità bassa: la digitazione nella ricerca resta fluida anche con migliaia di movimenti
+  const ricercaDeferred = useDeferredValue(ricerca);
+  const ricercaAttiva = ricercaDeferred.trim().length > 0;
+
+  // Indice testuale costruito una sola volta (non ad ogni tasto premuto)
+  const indiceRicerca = useMemo(() => {
+    if (!ricercaAttiva) return null;
+    const idx = new Map();
+    for (const t of transazioni) {
+      const catNome = mappaCat[t.categoria_id]?.nome || 'giroconto';
+      const contoNome = mappaConti[t.conto_id]?.nome || '';
+      idx.set(t.id, `${catNome}\u0000${contoNome}\u0000${t.nota || ''}\u0000${formatDateIT(t.data)}`.toLowerCase());
+    }
+    return idx;
+  }, [ricercaAttiva, transazioni, mappaCat, mappaConti]);
+
   // Filtro transazioni
   const transazioniFiltrateTutte = useMemo(() => {
-    const q = ricerca.trim().toLowerCase();
+    const q = ricercaDeferred.trim().toLowerCase();
+    const tagRegex = filtroTagAttivo
+      ? new RegExp(`${filtroTagAttivo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w\\u00C0-\\u017F])`, 'i')
+      : null;
 
     return transazioni.filter(t => {
       // Ricerca testo
-      if (q) {
-        const catNome = mappaCat[t.categoria_id]?.nome?.toLowerCase() || 'giroconto';
-        const contoNome = mappaConti[t.conto_id]?.nome?.toLowerCase() || '';
-        const nota = (t.nota || '').toLowerCase();
-        const dataStr = formatDateIT(t.data).toLowerCase();
-        const matchQ = catNome.includes(q) || contoNome.includes(q) || nota.includes(q) || dataStr.includes(q);
-        if (!matchQ) return false;
-      }
+      if (q && indiceRicerca && !indiceRicerca.get(t.id)?.includes(q)) return false;
 
       // Filtro Conto
       if (filtroConto !== 'tutti' && t.conto_id !== filtroConto) return false;
@@ -310,14 +324,12 @@ export default function DashboardTab({
       if (filtroMese !== 'tutti' && (!t.data || !t.data.startsWith(filtroMese))) return false;
 
       // Filtro per #Tag
-      if (filtroTagAttivo) {
-        const notaLower = (t.nota || '').toLowerCase();
-        if (!notaLower.includes(filtroTagAttivo.toLowerCase())) return false;
-      }
+      // (match esatto: "#casa" non deve includere "#casalinghi")
+      if (tagRegex && !tagRegex.test(t.nota || '')) return false;
 
       return true;
     });
-  }, [transazioni, ricerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, mappaCat, mappaConti]);
+  }, [transazioni, ricercaDeferred, indiceRicerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, filtroTagAttivo]);
 
   const txVisibili = useMemo(() => {
     return transazioniFiltrateTutte.slice(0, limiteVisibili);
@@ -451,9 +463,13 @@ export default function DashboardTab({
             {nascondiDati ? <EyeOff className="w-5 h-5 text-zinc-400" /> : <Eye className="w-5 h-5" />}
           </button>
         </div>
-        <div className={`text-4xl md:text-5xl font-extrabold tracking-tight my-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
-          {formatCurrency(patrimonioNetto, nascondiDati)}
-        </div>
+        {primoCaricamento ? (
+          <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-zinc-800/80 animate-pulse" aria-label="Caricamento" />
+        ) : (
+          <div className={`text-4xl md:text-5xl font-extrabold tracking-tight my-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
+            {formatCurrency(patrimonioNetto, nascondiDati)}
+          </div>
+        )}
         <div className="border-t border-zinc-800 my-4" />
         <div className="grid grid-cols-3 gap-2 text-xs md:text-sm">
           <div>
@@ -539,7 +555,7 @@ export default function DashboardTab({
         </div>
 
         {/* RIEPILOGO SETTIMANALE RAPIDO (WEEKLY DIGEST) */}
-        <div className="p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/60 flex items-center justify-between text-xs">
+        <div className="mt-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/60 flex items-center justify-between gap-2 text-xs">
           <span className="text-zinc-400 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-blue-400" />
             Ultimi 7 giorni: <strong className="text-white">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
@@ -702,7 +718,7 @@ export default function DashboardTab({
                 <button
                   key={tag}
                   type="button"
-                  onClick={() => setFiltroTagAttivo(active ? null : tag)}
+                  onClick={() => { setFiltroTagAttivo(active ? null : tag); setLimiteVisibili(15); }}
                   className={`px-2.5 py-1 rounded-xl shrink-0 text-[11px] font-semibold flex items-center gap-1.5 transition ${
                     active
                       ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
@@ -824,7 +840,7 @@ export default function DashboardTab({
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-lg font-bold flex items-center gap-2">
             <ArrowLeftRight className="w-5 h-5 text-blue-500" />
-            {ricerca.trim() || filtriAttiviCount > 0 ? 'Movimenti Filtrati' : 'Ultime Transazioni'}
+            {ricerca.trim() || filtriAttiviCount > 0 || filtroTagAttivo ? 'Movimenti Filtrati' : 'Ultime Transazioni'}
           </h3>
           <span className="text-xs text-zinc-400">
             {transazioniFiltrateTutte.length} {transazioniFiltrateTutte.length === 1 ? 'operazione' : 'operazioni'}
@@ -833,8 +849,8 @@ export default function DashboardTab({
 
         {transazioniFiltrateTutte.length === 0 ? (
           <div className="text-center py-12 bg-zinc-900/40 border border-zinc-800/60 rounded-2xl text-zinc-500 text-sm space-y-2">
-            <p>{ricerca.trim() || filtriAttiviCount > 0 ? 'Nessun risultato con i filtri correnti.' : 'Nessuna transazione registrata.'}</p>
-            {(ricerca.trim() || filtriAttiviCount > 0) && (
+            <p>{ricerca.trim() || filtriAttiviCount > 0 || filtroTagAttivo ? 'Nessun risultato con i filtri correnti.' : 'Nessuna transazione registrata.'}</p>
+            {(ricerca.trim() || filtriAttiviCount > 0 || filtroTagAttivo) && (
               <button
                 onClick={resetFiltri}
                 className="text-xs text-blue-400 hover:underline font-semibold"
@@ -951,11 +967,18 @@ export default function DashboardTab({
 
 function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }) {
   const [importo, setImporto] = useState(String(Math.abs(Number(tx.importo) || 0)));
-  const [data, setData] = useState(() => new Date(tx.data).toISOString().split('T')[0]);
+  const dataOriginale = new Date(tx.data).toISOString().split('T')[0];
+  const [data, setData] = useState(dataOriginale);
   const [nota, setNota] = useState(tx.nota || '');
   const [contoId, setContoId] = useState(tx.conto_id || '');
   const [categoriaId, setCategoriaId] = useState(tx.categoria_id || '');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   async function handleSave(e) {
     e.preventDefault();
@@ -973,7 +996,8 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
     try {
       assertOk(await supabase.from('transazioni').update({
         importo: nuovoImporto,
-        data: new Date(data).toISOString(),
+        // Se la data non è stata toccata manteniamo l'orario originale (ordine dei movimenti invariato)
+        data: data === dataOriginale ? tx.data : new Date(data).toISOString(),
         nota,
         conto_id: nuovoConto.id,
         categoria_id: cat.id
@@ -1004,8 +1028,8 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in fade-in duration-200">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in zoom-in-95">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="font-bold text-lg">Modifica Transazione</h3>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">

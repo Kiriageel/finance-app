@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
   Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
@@ -14,10 +14,16 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   const [importo, setImporto] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
   const [nota, setNota] = useState('');
-  const [contoId, setContoId] = useState(conti[0]?.id || '');
-  const [categoriaId, setCategoriaId] = useState(categorie[0]?.id || '');
-  const [contoOrigineId, setContoOrigineId] = useState(conti[0]?.id || '');
-  const [contoDestId, setContoDestId] = useState(conti[1]?.id || conti[0]?.id || '');
+  // Preselezioni intelligenti: ultimo conto usato e prima categoria di USCITA (l'operazione più frequente)
+  const contoPreferito = (() => {
+    const last = localStorage.getItem('finance_app_last_conto');
+    return conti.some(c => c.id === last) ? last : (conti[0]?.id || '');
+  })();
+  const categoriaPreferita = (categorie.find(c => !c.is_entrata) || categorie[0])?.id || '';
+  const [contoId, setContoId] = useState(contoPreferito);
+  const [categoriaId, setCategoriaId] = useState(categoriaPreferita);
+  const [contoOrigineId, setContoOrigineId] = useState(contoPreferito);
+  const [contoDestId, setContoDestId] = useState((conti.find(c => c.id !== contoPreferito) || conti[0])?.id || '');
   const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
   const [saving, setSaving] = useState(false);
   const [isSplit, setIsSplit] = useState(false);
@@ -28,9 +34,16 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     return !isNaN(v) && v > 0 ? v : null;
   });
   const [splitRows, setSplitRows] = useState([
-    { id: 1, categoriaId: categorie[0]?.id || '', importo: '', nota: '' },
-    { id: 2, categoriaId: categorie[1]?.id || categorie[0]?.id || '', importo: '', nota: '' }
+    { id: 1, categoriaId: categoriaPreferita, importo: '', nota: '' },
+    { id: 2, categoriaId: categoriaPreferita, importo: '', nota: '' }
   ]);
+
+  // Esc chiude il modale (desktop)
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   function handleImportoBlur() {
     if (/[+\-*\/]/.test(importo)) {
@@ -126,7 +139,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   function addSplitRow() {
     setSplitRows(prev => [
       ...prev,
-      { id: Date.now(), categoriaId: categorie[0]?.id || '', importo: '', nota: '' }
+      { id: Date.now(), categoriaId: categoriaPreferita, importo: '', nota: '' }
     ]);
   }
 
@@ -141,12 +154,18 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
 
   async function handleSave(e) {
     e.preventDefault();
-    // Calcolo del valore effettivo in EUR
-    const rawVal = Math.abs(parseDecimal(importo, 0));
+    if (saving) return; // evita doppio salvataggio con doppio tap
+
+    // Se l'utente ha scritto un'espressione (es. "12,50+8") e preme subito Salva, la risolviamo qui:
+    // prima veniva salvato solo il primo numero.
+    const espressione = /[+\-*\/]/.test(importo.trim().slice(1)) ? evaluateSimpleMath(importo) : null;
+    const rawVal = Math.abs(espressione ?? parseDecimal(importo, 0));
     if (rawVal <= 0) return notify('Inserisci un importo valido', 'error');
+    if (espressione !== null) setImporto(String(espressione));
 
     const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
-    const val = valuta === 'EUR' ? rawVal : Math.round((rawVal / tasso) * 100) / 100;
+    const inEUR = (v) => (valuta === 'EUR' ? v : Math.round((v / tasso) * 100) / 100);
+    const val = inEUR(rawVal);
 
     setSaving(true);
     const dataISO = new Date(data).toISOString();
@@ -156,7 +175,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     if (valuta !== 'EUR') {
       notaFinale = `[${rawVal.toFixed(2)} ${valuta}] ${notaFinale}`.trim();
     }
-    if (isRimborsabile && !notaFinale.includes('#rimborsabile')) {
+    if (tipo === 0 && isRimborsabile && !notaFinale.includes('#rimborsabile')) {
       notaFinale = `${notaFinale} #rimborsabile`.trim();
     }
 
@@ -166,21 +185,23 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
         if (!conto) return notify('Seleziona un conto', 'error');
 
         if (isSplit) {
-          const diff = Math.abs(val - sommaSplit);
+          // Il confronto avviene nella valuta inserita; la conversione in EUR si fa riga per riga
+          const simbolo = TASSI_VALUTE[valuta]?.simbolo || '€';
+          const diff = Math.abs(rawVal - sommaSplit);
           if (diff > 0.01) {
-            return notify(`La somma delle quote split (${sommaSplit.toFixed(2)}€) non coincide con il totale (${val.toFixed(2)}€)`, 'error');
+            return notify(`La somma delle quote (${sommaSplit.toFixed(2)} ${simbolo}) non coincide con il totale (${rawVal.toFixed(2)} ${simbolo})`, 'error');
           }
 
           let deltaConto = 0;
           const records = [];
 
           for (const row of splitRows) {
-            const rowVal = Math.abs(parseDecimal(row.importo, 0));
+            const rowVal = inEUR(Math.abs(parseDecimal(row.importo, 0)));
             if (rowVal <= 0) continue;
             const cat = categorie.find(c => c.id === row.categoriaId);
             const impFinale = cat?.is_entrata ? rowVal : -rowVal;
             deltaConto += impFinale;
-            const rNota = row.nota ? (nota ? `${nota} (${row.nota})` : row.nota) : nota;
+            const rNota = row.nota ? (notaFinale ? `${notaFinale} (${row.nota})` : row.nota) : notaFinale;
             records.push({
               importo: impFinale,
               data: dataISO,
@@ -237,6 +258,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
         }).eq('id', ob.id));
       }
 
+      localStorage.setItem('finance_app_last_conto', tipo === 1 ? contoOrigineId : contoId);
       onSaved();
     } catch (err) {
       notify(err.message || 'Errore durante il salvataggio', 'error');
@@ -246,8 +268,8 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-200">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 max-h-[92vh] overflow-y-auto shadow-2xl shadow-black/90 space-y-5">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in">
+      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 max-h-[92vh] overflow-y-auto overscroll-contain shadow-2xl shadow-black/90 space-y-5 animate-in slide-in-from-bottom">
         
         {/* iOS GRABBER BAR & HEADER */}
         <div>
@@ -463,8 +485,8 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               </div>
             </div>
 
-            {/* TOGGLE SPESA ANTICIPATA / DA RIMBORSARE */}
-            <div className="p-3.5 flex items-center justify-between">
+            {/* TOGGLE SPESA ANTICIPATA / DA RIMBORSARE (ha senso solo per spese normali) */}
+            {tipo === 0 && <div className="p-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-amber-400" />
                 <div>
@@ -481,7 +503,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                 />
                 <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
               </label>
-            </div>
+            </div>}
 
             {/* CELLA 2: CASO NORMALE -> CATEGORIA & OPZIONE SPLIT */}
             {tipo === 0 && (
@@ -584,7 +606,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                       >
                         <Plus className="w-3.5 h-3.5" /> Aggiungi quota
                       </button>
-                      {Number(importo) > 0 && (
+                      {parseDecimal(importo, 0) > 0 && (
                         <span className={`font-bold ${Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01 ? 'text-emerald-400' : 'text-amber-400'}`}>
                           {Math.abs(Math.abs(parseDecimal(importo, 0)) - sommaSplit) < 0.01
                             ? '✓ Pareggiato'

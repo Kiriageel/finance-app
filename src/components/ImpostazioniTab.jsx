@@ -7,6 +7,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTo
 import { supabase } from '../supabaseClient';
 import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
+import { ultimoPrezzoEseguito } from '../utils/etf';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -118,13 +119,15 @@ export default function ImpostazioniTab({
     localStorage.setItem('finance_app_autolock', checked ? 'true' : 'false');
   }
 
-  function esportaBackupJSON() {
+  // Unica fonte per il contenuto del backup (download locale e Google Drive usano lo stesso formato completo)
+  function costruisciBackup() {
     const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
     const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
     const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
     const mappaObId = Object.fromEntries(obiettivi.map(o => [o.id, o.nome]));
 
-    const backup = {
+    return {
+      dataEsportazione: new Date().toISOString(),
       categorie: categorie.map(c => ({ nome: c.nome, isEntrata: c.is_entrata, icona: c.icona, coloreHex: c.colore_hex })),
       conti: conti.map(c => ({ nome: c.nome, saldoIniziale: c.saldo_iniziale })),
       transazioni: transazioni.map(t => ({
@@ -172,64 +175,21 @@ export default function ImpostazioniTab({
         obiettivoNome: mappaObId[s.obiettivo_collegato_id] || null
       }))
     };
+  }
 
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  function esportaBackupJSON(nomeFile, messaggio = 'Backup JSON esportato!') {
+    const blob = new Blob([JSON.stringify(costruisciBackup(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = typeof nomeFile === 'string' ? nomeFile : `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
-    notify('Backup JSON esportato!');
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (messaggio) notify(messaggio);
   }
 
   async function salvaBackupSuDrive() {
-    const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
-    const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
-    const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
-    const mappaObId = Object.fromEntries(obiettivi.map(o => [o.id, o.nome]));
-
-    const backup = {
-      dataEsportazione: new Date().toISOString(),
-      categorie: categorie.map(c => ({ nome: c.nome, isEntrata: c.is_entrata, icona: c.icona, coloreHex: c.colore_hex })),
-      conti: conti.map(c => ({ nome: c.nome, saldoIniziale: c.saldo_iniziale })),
-      transazioni: transazioni.map(t => ({
-        importo: t.importo,
-        data: t.data,
-        nota: t.nota || '',
-        contoNome: mappaContiId[t.conto_id] || null,
-        categoriaNome: mappaCatId[t.categoria_id] || null
-      })),
-      investimentiFisici: invFisici.map(f => ({
-        nome: f.nome,
-        categoria: f.categoria,
-        prezzoAcquisto: f.prezzo_acquisto,
-        valoreStimato: f.valore_stimato,
-        isVenduto: f.is_venduto
-      })),
-      investimentiFinanziari: invFinanziari.map(e => ({
-        simbolo: e.simbolo,
-        nome: e.nome,
-        movimenti: (e.movimenti_etf || []).map(m => ({
-          data: m.data,
-          importoInvestito: m.importo_investito,
-          prezzoEseguito: m.prezzo_eseguito,
-          quantitaComprata: m.quantita_comprata
-        }))
-      })),
-      obiettivi: obiettivi.map(o => ({
-        nome: o.nome,
-        importoTarget: o.importo_target,
-        importoAttuale: o.importo_attuale
-      })),
-      speseRicorrenti: speseRicorrenti.map(s => ({
-        nome: s.nome,
-        importo: s.importo,
-        frequenza: s.frequenza
-      }))
-    };
-
-    const jsonStr = JSON.stringify(backup, null, 2);
+    const jsonStr = JSON.stringify(costruisciBackup(), null, 2);
     const fileName = `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
 
     // 1. Su mobile (iOS/Android): apre il foglio di condivisione nativo (dove selezionare Google Drive)
@@ -304,7 +264,7 @@ export default function ImpostazioniTab({
     a.href = url;
     a.download = `Transazioni_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify('Transazioni esportate in CSV per Excel!');
   }
 
@@ -318,7 +278,7 @@ export default function ImpostazioniTab({
       const quote = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
       const speso = movs.reduce((s, m) => s + Number(m.importo_investito || 0), 0);
       const pmc = quote > 0 ? (speso / quote).toFixed(2).replace('.', ',') : '0,00';
-      const fallback = movs.length > 0 ? Number(movs[movs.length - 1].prezzo_eseguito || 0) : 0;
+      const fallback = ultimoPrezzoEseguito(movs);
       const valAtt = (quote * fallback).toFixed(2).replace('.', ',');
 
       rows.push([
@@ -352,7 +312,7 @@ export default function ImpostazioniTab({
     a.href = url;
     a.download = `Portafoglio_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify('Portafoglio esportato in CSV per Excel!');
   }
 
@@ -373,13 +333,19 @@ export default function ImpostazioniTab({
       return;
     }
 
-    if (!confirm('Importare il file JSON? I dati attuali verranno sostituiti con quelli del backup.')) {
+    if (!confirm('Importare il file JSON? I dati attuali verranno sostituiti con quelli del backup.\n\nPrima del ripristino verrà scaricata automaticamente una copia di sicurezza dei dati attuali.')) {
       e.target.value = '';
       return;
     }
 
     setImporting(true);
     try {
+      // Rete di sicurezza: il ripristino cancella tutto e reinserisce riga per riga;
+      // se si interrompe a metà (rete, file parziale) i dati attuali restano recuperabili.
+      if (conti.length > 0 || transazioni.length > 0) {
+        esportaBackupJSON(`FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, null);
+      }
+
       const emptyUuid = '00000000-0000-0000-0000-000000000000';
       assertOk(await supabase.from('transazioni').delete().neq('id', emptyUuid));
       assertOk(await supabase.from('spese_ricorrenti').delete().neq('id', emptyUuid));
@@ -516,7 +482,7 @@ export default function ImpostazioniTab({
   }
 
   if (sezione === 'categorie') {
-    return <GestioneCategorieView categorie={categorie} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
+    return <GestioneCategorieView categorie={categorie} transazioni={transazioni} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
   }
   if (sezione === 'catInv') {
     return <GestioneCatInvView categorieInv={categorieInv} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
@@ -537,7 +503,7 @@ export default function ImpostazioniTab({
   }
 
   return (
-    <div className="space-y-6 pb-36 md:pb-16">
+    <div className="space-y-6">
       <h2 className="text-2xl font-bold">Impostazioni & Backup</h2>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
@@ -919,6 +885,7 @@ export default function ImpostazioniTab({
         <ImportCSVModal
           conti={conti}
           categorie={categorie}
+          transazioni={transazioni}
           onClose={() => setShowImportCSV(false)}
           onImported={() => {
             setShowImportCSV(false);
@@ -977,7 +944,7 @@ export default function ImpostazioniTab({
   );
 }
 
-function GestioneCategorieView({ categorie, onBack, onRefresh, notify }) {
+function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh, notify }) {
   const [nome, setNome] = useState('');
   const [isEntrata, setIsEntrata] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -1068,6 +1035,10 @@ function GestioneCategorieView({ categorie, onBack, onRefresh, notify }) {
                   <button
                     onClick={async () => {
                       try {
+                        const collegate = transazioni.filter(t => t.categoria_id === cat.id).length;
+                        if (!confirm(collegate > 0
+                          ? `Eliminare la categoria "${cat.nome}"?\n\n${collegate} transazioni resteranno senza categoria e verranno escluse da entrate/uscite e statistiche.`
+                          : `Eliminare la categoria "${cat.nome}"?`)) return;
                         assertOk(await supabase.from('categorie').delete().eq('id', cat.id));
                         onRefresh();
                       } catch (err) {
@@ -1124,6 +1095,7 @@ function GestioneCatInvView({ categorieInv, onBack, onRefresh, notify }) {
             <button
               onClick={async () => {
                 try {
+                  if (!confirm(`Eliminare la categoria "${cat.nome}"?`)) return;
                   assertOk(await supabase.from('categorie_investimento').delete().eq('id', cat.id));
                   onRefresh();
                 } catch (err) {
@@ -1362,6 +1334,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
                   <button
                     onClick={async () => {
                       try {
+                        if (!confirm(`Eliminare l'automazione "${s.nome}"?`)) return;
                         assertOk(await supabase.from('spese_ricorrenti').delete().eq('id', s.id));
                         onRefresh();
                       } catch (err) {
