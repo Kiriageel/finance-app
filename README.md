@@ -41,7 +41,7 @@ finance-app/
 
 ## Setup locale e Deploy su Vercel
 
-1. **Database Supabase:** crea un progetto su Supabase ed esegui `supabase_schema.sql` nel SQL Editor.
+1. **Database Supabase:** crea un progetto su Supabase ed esegui `supabase_schema.sql` nel SQL Editor, poi in ordine gli script in `supabase/migrations/` (operazioni atomiche sui saldi e impostazioni sincronizzate). Senza migrazioni l'app funziona comunque in modalità compatibile.
 2. **Configurazione chiavi:** imposta `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (oppure aggiorna i fallback in `src/supabaseClient.js`).
 3. **Sviluppo locale:**
    ```bash

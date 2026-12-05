@@ -1,0 +1,69 @@
+# FinanceApp — guida per Claude
+
+PWA di finanza personale in italiano. React 18 + Vite 5 + Tailwind 3, backend Supabase (Postgres + RLS),
+deploy su Vercel (funzione serverless `api/quote.js` = proxy Yahoo Finance). Utente singolo, uso
+principale da iPhone (PWA) + PC. Priorità assolute: **fluidità, velocità, stabilità**.
+Testi UI, commenti e messaggi di commit **in italiano**.
+
+## Comandi
+- `npm run dev` — sviluppo (le funzioni `/api` non girano: yahoo.js ripiega su allorigins)
+- `npm run build` — **unica verifica automatica disponibile**: va eseguita dopo ogni modifica
+- Non ci sono test né linter configurati. Per verificare logica pura vedi la skill `finance-app`.
+
+## Mappa
+| File | Ruolo |
+|---|---|
+| `src/App.jsx` | Shell: stato globale, caricamento dati, `onPatch`/`applicaPatch`, coda offline, automazioni ricorrenti, navigazione |
+| `src/components/DashboardTab.jsx` | Patrimonio, lista movimenti (ricerca/filtri/tag), modifica/eliminazione |
+| `src/components/AggiungiTransazioneModal.jsx` | Nuova operazione: normale/split/valuta estera, giroconto, versamento obiettivo |
+| `src/components/ContiTab.jsx` | Conti, calcolatore mutuo, calendario scadenze |
+| `src/components/StatisticheTab.jsx` | Grafici (lazy), budget, indice di salute |
+| `src/components/InvestimentiTab.jsx` | Collezionismo, ETF (+ `GraficoStoricoETF.jsx` lazy), obiettivi |
+| `src/components/ImpostazioniTab.jsx` | Categorie, automazioni, backup JSON/Drive, import CSV, sicurezza (lazy) |
+| `src/utils/operazioni.js` | **Unico punto di scrittura di denaro** (RPC atomiche + fallback + coda offline) |
+| `src/utils/impostazioni.js` | Preferenze sincronizzate tra dispositivi |
+| `src/utils/cacheLocale.js` | Copia dati in IndexedDB (avvio istantaneo / offline) |
+| `src/utils/valute.js` | Tassi di cambio live, `convertiInEUR` (gestisce anche pence `GBp`) |
+| `src/utils/date.js` | `avanzaScadenza`, `importoMensile`, `meseCorrenteYM` |
+| `src/utils/etf.js` | `riepilogoETF`, `ultimoPrezzoEseguito` |
+| `supabase_schema.sql` + `supabase/migrations/*.sql` | Schema; le migrazioni vanno eseguite a mano nel SQL Editor di Supabase |
+| `public/sw.js` | Service worker (shell + `/assets` in cache; Supabase e `/api` mai in cache) |
+
+## Regole del dominio (non ovvie)
+- `conti.saldo_iniziale` è in realtà il **saldo attuale**: ogni movimento lo modifica.
+- **Giroconto** = due transazioni con `categoria_id = null` (stessa data, importi opposti, conti diversi).
+  **Versamento obiettivo** = una transazione senza categoria con nota `Versamento: <nome obiettivo>`
+  (l'eliminazione dalla Dashboard usa quella nota per stornare l'obiettivo). Le transazioni senza
+  categoria sono escluse dalle statistiche di spesa.
+- Importi: negativi = uscite, positivi = entrate. Sempre in **EUR** nel DB (valuta estera → nota `[12.00 USD] …`).
+- Prezzi ETF in `prezziLive` sono **già convertiti in EUR**; `valuteLive` contiene la valuta originale (solo per badge).
+- Vendita ETF: lotto con `quantita_comprata` e `importo_investito` negativi; il capitale si riduce al **costo (PMC)**, non al ricavo.
+- Frequenze ricorrenti: `Mensile | Trimestrale | Semestrale | Annuale`. Mai `setMonth` diretto: usa `avanzaScadenza`.
+  Per confronti mensili usa `importoMensile(spesa)`.
+- Supabase restituisce max 1000 righe: per le transazioni usa `fetchTutteTransazioni()` (App.jsx, paginato).
+- Righe annidate (`movimenti_etf`, `storico_valori_fisici`) arrivano **non ordinate**.
+
+## Regole tecniche obbligatorie
+1. **Scritture di denaro** (transazioni, saldi, obiettivi, lotti ETF) solo tramite `utils/operazioni.js`:
+   `registraMovimenti`, `registraOAccoda` (nuove operazioni utente, supporta offline), `eliminaMovimenti`,
+   `modificaTransazione`, `processaScadenza`. Mai `update({ saldo_iniziale: saldoInMemoria + x })`.
+   Le funzioni ritornano una patch: passala a `onPatch(patch)` (prop da App) invece di ricaricare tutto.
+2. **Preferenze sincronizzabili** (elenco `CHIAVI_SINCRONIZZATE`): scrivere con `salvaImpostazione(chiave, valore)`,
+   mai `localStorage.setItem`. Non sincronizzare segreti o dati del dispositivo (PIN, biometria, chiave Gemini, ultimo conto).
+3. **Recharts** (~430 KB) solo in componenti caricati con `React.lazy`. Verifica dopo la build che
+   `dist/index.html` precarichi solo `vendor-react`, `vendor-supabase`, `vendor-icons`.
+4. Nuove funzioni SQL: in un **nuovo** file `supabase/migrations/AAAAMMGG_descrizione.sql`, idempotente
+   (`create or replace`, `if not exists`), `security invoker`, `grant … to authenticated`. Il client deve
+   continuare a funzionare se la migrazione non è ancora stata eseguita (fallback come in `operazioni.js`).
+5. Modali: `fixed inset-0 z-50`, chiusura con Esc, `animate-in fade-in` / `zoom-in-95` / `slide-in-from-bottom`
+   (definite in `src/index.css`, il plugin tailwindcss-animate NON è installato). Toast `z-[70]`, PIN `z-[100]`.
+   Mai `transform` sul wrapper dei tab (romperebbe i `position: fixed`).
+6. Ogni `useMemo`/`useCallback` deve avere dipendenze complete: un bug storico era un filtro non reattivo.
+7. **Fine riga**: il repository usa CRLF nei file sorgente (`git ls-files --eol`). Dopo modifiche con
+   `sed`/script controlla che il diff non mostri file interi cambiati.
+8. Lavora su un branch, mai direttamente su `main` (Vercel pubblica `main` in produzione).
+
+## Chiavi localStorage
+`finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_gemini_api_key`, `_last_conto` (locali) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets` (sincronizzate) ·
+`_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `nascondiDati`.
