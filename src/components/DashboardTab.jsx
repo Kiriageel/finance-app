@@ -1,17 +1,51 @@
-import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
+import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
 import {
   RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock
+  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock,
+  ChevronRight, Hand, Target
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { importoMensile } from '../utils/date';
 import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
+import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
+import RigaTransazione from './RigaTransazione';
+
+const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+
+function chiaveGiorno(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Mini-grafico SVG (niente Recharts: resta nel bundle di avvio senza pesare)
+function Sparkline({ valori, colore = '#3B82F6' }) {
+  if (!valori || valori.length < 2) return null;
+  const min = Math.min(...valori);
+  const max = Math.max(...valori);
+  const span = max - min || 1;
+  const punti = valori.map((v, i) => [(i / (valori.length - 1)) * 100, 30 - ((v - min) / span) * 26]);
+  const linea = punti.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+  const [ux, uy] = punti[punti.length - 1];
+  return (
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="w-full h-12 overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id="sparkPatrimonio" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={colore} stopOpacity="0.35" />
+          <stop offset="100%" stopColor={colore} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${linea} L100,32 L0,32 Z`} fill="url(#sparkPatrimonio)" />
+      <path d={linea} fill="none" stroke={colore} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={ux} cy={uy} r="2.2" fill={colore} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
 
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
-  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings
+  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
+  onApriStatistiche
 }) {
   const [ricerca, setRicerca] = useState('');
   const [editTx, setEditTx] = useState(null);
@@ -346,6 +380,110 @@ export default function DashboardTab({
     return count;
   }, [filtroConto, filtroCategoria, filtroTipo, filtroMese]);
 
+  const coloriConti = useMemo(() => mappaColoriConti(conti), [conti]);
+
+  // Movimenti visibili raggruppati per giorno (intestazione + totale del giorno, giroconti esclusi)
+  const gruppiGiorno = useMemo(() => {
+    const oggi = new Date();
+    const ieri = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - 1);
+    const kOggi = chiaveGiorno(oggi);
+    const kIeri = chiaveGiorno(ieri);
+    const gruppi = [];
+    let corrente = null;
+    for (const tx of txVisibili) {
+      const d = new Date(tx.data);
+      const k = chiaveGiorno(d);
+      if (!corrente || corrente.chiave !== k) {
+        const etichetta = k === kOggi ? 'Oggi' : k === kIeri ? 'Ieri'
+          : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== oggi.getFullYear() ? { year: 'numeric' } : {}) });
+        corrente = { chiave: k, etichetta, totale: 0, items: [] };
+        gruppi.push(corrente);
+      }
+      corrente.items.push(tx);
+      if (tx.categoria_id) corrente.totale += Number(tx.importo) || 0;
+    }
+    return gruppi;
+  }, [txVisibili]);
+
+  // Andamento ultimi 6 mesi (stesso metodo di Statistiche: flussi categorizzati, asset al valore attuale)
+  const andamento = useMemo(() => {
+    const oggi = new Date();
+    const flussi = {};
+    for (const t of transazioni) {
+      if (!t.data || !t.categoria_id) continue;
+      const ym = t.data.substring(0, 7);
+      flussi[ym] = (flussi[ym] || 0) + (Number(t.importo) || 0);
+    }
+    let valore = Number(saldoConti || 0) + Number(valoreFisici || 0) + Number(valoreETF || 0);
+    const valori = [valore];
+    const etichette = ['Oggi'];
+    for (let i = 0; i < 5; i++) {
+      const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
+      valore -= flussi[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`] || 0;
+      const fineMesePrec = new Date(d.getFullYear(), d.getMonth(), 0);
+      valori.unshift(valore);
+      etichette.unshift(`fine ${MESI_BREVI[fineMesePrec.getMonth()]}`);
+    }
+    return { valori, etichette, deltaMese: valori[valori.length - 1] - valori[valori.length - 2] };
+  }, [transazioni, saldoConti, valoreFisici, valoreETF]);
+
+  // Budget del mese (impostati in Statistiche): totale, proiezione a fine mese e categorie a rischio
+  const budgetMese = useMemo(() => {
+    let budgetMap = {};
+    try { budgetMap = JSON.parse(localStorage.getItem('finance_app_budget_categorie') || '{}') || {}; } catch { budgetMap = {}; }
+    const ids = Object.keys(budgetMap).filter(id => Number(budgetMap[id]) > 0);
+    if (ids.length === 0) return null;
+    const oggi = new Date();
+    const ym = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+    const spesaPerCat = {};
+    for (const t of transazioni) {
+      if (!t.categoria_id || !t.data?.startsWith(ym)) continue;
+      const imp = Number(t.importo) || 0;
+      if (imp < 0) spesaPerCat[t.categoria_id] = (spesaPerCat[t.categoria_id] || 0) - imp;
+    }
+    const giorniMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
+    let budget = 0;
+    let spesa = 0;
+    const perCategoria = [];
+    for (const id of ids) {
+      const cat = categorie.find(c => c.id === id);
+      if (!cat) continue;
+      const b = Number(budgetMap[id]);
+      const sp = spesaPerCat[id] || 0;
+      budget += b;
+      spesa += sp;
+      perCategoria.push({ cat, budget: b, spesa: sp, perc: (sp / b) * 100 });
+    }
+    if (budget <= 0) return null;
+    const perc = (spesa / budget) * 100;
+    const proiezione = (spesa / Math.max(1, oggi.getDate())) * giorniMese;
+    return {
+      budget, spesa, perc, proiezione,
+      giorniRimasti: giorniMese - oggi.getDate(),
+      aRischio: perCategoria.filter(c => c.perc >= 80).sort((a, b) => b.perc - a.perc).slice(0, 3)
+    };
+  }, [transazioni, categorie]);
+
+  // Suggerimento gesti, mostrato una volta sui dispositivi touch
+  const [mostraSuggerimentoSwipe, setMostraSuggerimentoSwipe] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches && !localStorage.getItem('finance_app_hint_swipe')
+  );
+  function chiudiSuggerimentoSwipe() {
+    localStorage.setItem('finance_app_hint_swipe', '1');
+    setMostraSuggerimentoSwipe(false);
+  }
+
+  // Azioni passate alle righe: riferimenti stabili (le righe sono memo) che usano sempre lo stato aggiornato
+  const azioniRef = useRef(null);
+  azioniRef.current = {
+    modifica: (tx) => { if (!richiedeRete(tx)) setEditTx(tx); },
+    duplica: (tx) => duplicaTx(tx),
+    elimina: (tx) => eliminaTx(tx)
+  };
+  const onModificaRiga = useCallback(tx => azioniRef.current.modifica(tx), []);
+  const onDuplicaRiga = useCallback(tx => azioniRef.current.duplica(tx), []);
+  const onEliminaRiga = useCallback(tx => azioniRef.current.elimina(tx), []);
+
   function resetFiltri() {
     setRicerca('');
     setFiltroTagAttivo(null);
@@ -469,9 +607,24 @@ export default function DashboardTab({
         {primoCaricamento ? (
           <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-zinc-800/80 animate-pulse" aria-label="Caricamento" />
         ) : (
-          <div className={`text-4xl md:text-5xl font-extrabold tracking-tight my-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
-            {formatCurrency(patrimonioNetto, nascondiDati)}
-          </div>
+          <>
+            <div className={`text-4xl md:text-5xl font-extrabold tracking-tight mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
+              {formatCurrency(patrimonioNetto, nascondiDati)}
+            </div>
+            <div className="flex items-center gap-2 mt-1.5 text-xs">
+              <span className={`px-2 py-0.5 rounded-full font-bold ${andamento.deltaMese >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+                {andamento.deltaMese >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(andamento.deltaMese, nascondiDati)}
+              </span>
+              <span className="text-zinc-500">da inizio mese</span>
+            </div>
+            <div className="mt-3 -mx-1" title={nascondiDati ? undefined : andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
+              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#34d399' : '#f87171'} />
+              <div className="flex justify-between text-[10px] text-zinc-600 px-1 mt-0.5">
+                <span>{andamento.etichette[0]}</span>
+                <span>oggi</span>
+              </div>
+            </div>
+          </>
         )}
         <div className="border-t border-zinc-800 my-4" />
         <div className="grid grid-cols-3 gap-2 text-xs md:text-sm">
@@ -594,6 +747,59 @@ export default function DashboardTab({
           </div>
         )}
       </div>
+
+      {/* BUDGET DEL MESE */}
+      {budgetMese ? (
+        <button
+          type="button"
+          onClick={onApriStatistiche}
+          className="w-full text-left bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg hover:bg-zinc-900 transition"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-blue-400" /> Budget del mese
+            </span>
+            <span className="text-[11px] text-zinc-500 flex items-center gap-0.5">
+              {budgetMese.giorniRimasti} gg rimasti <ChevronRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+          <p className="text-sm">
+            <strong className="text-white text-base">{formatCurrency(budgetMese.spesa, nascondiDati)}</strong>
+            <span className="text-zinc-400"> di {formatCurrency(budgetMese.budget, nascondiDati)}</span>
+          </p>
+          <div className="w-full bg-zinc-800/80 h-2.5 rounded-full overflow-hidden mt-2" role="progressbar" aria-valuenow={Math.round(budgetMese.perc)} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className={`h-full rounded-full transition-all ${budgetMese.perc > 100 ? 'bg-red-500' : budgetMese.perc >= 80 ? 'bg-amber-400' : 'bg-emerald-500'}`}
+              style={{ width: `${Math.min(100, budgetMese.perc)}%` }}
+            />
+          </div>
+          <p className={`text-[11px] mt-1.5 ${budgetMese.proiezione > budgetMese.budget ? 'text-amber-400' : 'text-zinc-500'}`}>
+            {budgetMese.perc.toFixed(0)}% usato · a questo ritmo a fine mese: {formatCurrency(budgetMese.proiezione, nascondiDati)}
+          </p>
+          {budgetMese.aRischio.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {budgetMese.aRischio.map(({ cat, perc }) => {
+                const Icona = iconaCategoria(cat);
+                const colore = coloreCategoria(cat);
+                return (
+                  <span key={cat.id} className={`text-[11px] px-2 py-1 rounded-lg flex items-center gap-1 font-semibold ${perc > 100 ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-300'}`}>
+                    <Icona className="w-3 h-3" style={{ color: colore }} /> {cat.nome} {perc.toFixed(0)}%
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </button>
+      ) : onApriStatistiche && (
+        <button
+          type="button"
+          onClick={onApriStatistiche}
+          className="w-full text-left px-4 py-3 rounded-2xl border border-dashed border-zinc-800 text-xs text-zinc-500 hover:text-zinc-300 hover:border-zinc-700 transition flex items-center gap-2"
+        >
+          <Target className="w-4 h-4" /> Imposta dei budget mensili per tenerli d'occhio qui
+          <ChevronRight className="w-3.5 h-3.5 ml-auto" />
+        </button>
+      )}
 
       {/* WIDGET CREDITI DA RISCUOTERE (SPESE ANTICIPATE) */}
       {totaleCrediti > 0 && (
@@ -863,75 +1069,48 @@ export default function DashboardTab({
             )}
           </div>
         ) : (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/70 shadow-lg">
-            {txVisibili.map(tx => {
-              const cat = mappaCat[tx.categoria_id];
-              const conto = mappaConti[tx.conto_id];
-              const isGiroconto = !tx.categoria_id;
-              const isPositivo = Number(tx.importo) >= 0;
+          <div className="space-y-4">
+            {mostraSuggerimentoSwipe && (
+              <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200 animate-in fade-in">
+                <Hand className="w-4 h-4 shrink-0 text-blue-400" />
+                <span className="flex-1">Tocca un movimento per modificarlo. Scorri a <strong>destra</strong> per duplicarlo, a <strong>sinistra</strong> per eliminarlo.</span>
+                <button onClick={chiudiSuggerimentoSwipe} className="p-1 rounded-lg hover:bg-blue-500/20" aria-label="Chiudi suggerimento">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
-              return (
-                <div key={tx.id} className="p-4 flex items-center justify-between gap-3 hover:bg-zinc-800/40 transition">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                      isGiroconto ? 'bg-blue-500/15 text-blue-400' : isPositivo ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
-                    }`}>
-                      {isGiroconto ? <ArrowLeftRight className="w-5 h-5" /> : <TrendingUp className="w-5 h-5" />}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm truncate">
-                        {isGiroconto ? (tx.nota?.startsWith('Versamento:') ? 'Obiettivo' : 'Giroconto') : (cat?.nome || 'Senza Categoria')}
-                      </p>
-                      <p className="text-xs text-zinc-400 truncate">
-                        {formatDateIT(tx.data)} • {conto?.nome || 'Conto'}
-                        {tx._inAttesa && (
-                          <span className="ml-1.5 inline-flex items-center gap-1 text-amber-400" title="Salvata sul dispositivo, in attesa di rete">
-                            <Clock className="w-3 h-3" /> in attesa
-                          </span>
-                        )}
-                      </p>
-                      {tx.nota && <p className="text-xs text-zinc-500 truncate mt-0.5">{tx.nota}</p>}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`font-bold text-sm mr-1 ${
-                      isGiroconto ? 'text-zinc-200' : isPositivo ? 'text-emerald-400' : 'text-zinc-100'
-                    }`}>
-                      {isPositivo && !nascondiDati ? '+' : ''}{formatCurrency(tx.importo, nascondiDati)}
+            {gruppiGiorno.map(g => (
+              <section key={g.chiave}>
+                <div className="flex items-baseline justify-between px-1 mb-1.5">
+                  <h4 className="text-xs font-semibold text-zinc-300 first-letter:uppercase">{g.etichetta}</h4>
+                  {g.totale !== 0 && (
+                    <span className={`text-xs font-semibold tabular-nums ${g.totale > 0 ? 'text-emerald-400/90' : 'text-zinc-500'}`}>
+                      {g.totale > 0 && !nascondiDati ? '+' : ''}{formatCurrency(g.totale, nascondiDati)}
                     </span>
-                    {!isGiroconto && (
-                      <button
-                        onClick={() => duplicaTx(tx)}
-                        className="p-1.5 text-zinc-500 hover:text-emerald-400 transition"
-                        title="Duplica a oggi"
-                      >
-                        <Copy className="w-4 h-4" />
-                      </button>
-                    )}
-                    {!isGiroconto && (
-                      <button
-                        onClick={() => { if (!richiedeRete(tx)) setEditTx(tx); }}
-                        className="p-1.5 text-zinc-500 hover:text-blue-400 transition"
-                        title="Modifica"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => eliminaTx(tx)}
-                      className="p-1.5 text-zinc-500 hover:text-red-400 transition"
-                      title="Elimina"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  )}
                 </div>
-              );
-            })}
+                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/70 shadow-lg">
+                  {g.items.map(tx => (
+                    <RigaTransazione
+                      key={tx.id}
+                      tx={tx}
+                      cat={mappaCat[tx.categoria_id]}
+                      conto={mappaConti[tx.conto_id]}
+                      coloreConto={coloriConti[tx.conto_id] || '#52525b'}
+                      nascondiDati={nascondiDati}
+                      onEdit={onModificaRiga}
+                      onDuplica={onDuplicaRiga}
+                      onElimina={onEliminaRiga}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
 
             {/* BARRA PAGINAZIONE / MOSTRA ALTRE */}
             {transazioniFiltrateTutte.length > txVisibili.length && (
-              <div className="p-4 bg-zinc-950/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400 border-t border-zinc-800">
+              <div className="p-4 bg-zinc-900/60 border border-zinc-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400">
                 <span>
                   Visualizzate <strong className="text-zinc-200">{txVisibili.length}</strong> di <strong className="text-zinc-200">{transazioniFiltrateTutte.length}</strong>
                 </span>

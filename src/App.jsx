@@ -675,6 +675,7 @@ export default function App() {
                       datiDaCache={datiDaCache}
                       notify={notify}
                       onOpenSettings={() => setActiveTab('impostazioni')}
+                      onApriStatistiche={() => setActiveTab('statistiche')}
                     />
                   )}
 

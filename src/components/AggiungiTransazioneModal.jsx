@@ -9,6 +9,7 @@ import { Users } from 'lucide-react';
 import { parseDecimal } from '../utils/db';
 import { registraOAccoda } from '../utils/operazioni';
 import { getTasso, isTassoLive } from '../utils/valute';
+import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
   const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
@@ -128,6 +129,22 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
       setCategoriaId(suggerito.categoria_id);
     }
   }
+
+  // Le 6 categorie più usate negli ultimi 90 giorni: un tocco invece del menu a tendina
+  const categorieFrequenti = useMemo(() => {
+    const limite = Date.now() - 90 * 86400000;
+    const conteggi = new Map();
+    for (const t of transazioni || []) {
+      if (!t.categoria_id || new Date(t.data).getTime() < limite) continue;
+      conteggi.set(t.categoria_id, (conteggi.get(t.categoria_id) || 0) + 1);
+    }
+    const ordinate = categorie
+      .filter(c => conteggi.has(c.id))
+      .sort((a, b) => conteggi.get(b.id) - conteggi.get(a.id));
+    // Senza storico: le prime categorie di uscita
+    const lista = ordinate.length ? ordinate : categorie.filter(c => !c.is_entrata);
+    return lista.slice(0, 6);
+  }, [transazioni, categorie]);
 
   const catSelezionata = useMemo(() => {
     return categorie.find(c => c.id === categoriaId) || null;
@@ -504,9 +521,35 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                         <Split className="w-3 h-3" /> Dividi spesa
                       </button>
                     </div>
+                    {categorieFrequenti.length > 0 && (
+                      <div className="grid grid-cols-3 gap-1.5 mb-2" role="radiogroup" aria-label="Categorie più usate">
+                        {categorieFrequenti.map(c => {
+                          const Icona = iconaCategoria(c);
+                          const colore = coloreCategoria(c);
+                          const attiva = c.id === categoriaId;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={attiva}
+                              onClick={() => setCategoriaId(c.id)}
+                              className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-[11px] font-semibold transition active:scale-95 ${
+                                attiva ? 'border-transparent text-white' : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:bg-zinc-800'
+                              }`}
+                              style={attiva ? { backgroundColor: sfondoTenue(colore, 0.28), boxShadow: `inset 0 0 0 1.5px ${colore}` } : undefined}
+                            >
+                              <Icona className="w-5 h-5" style={{ color: colore }} />
+                              <span className="truncate max-w-full">{c.nome}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <select
                       value={categoriaId}
                       onChange={e => setCategoriaId(e.target.value)}
+                      aria-label="Tutte le categorie"
                       className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
                     >
                       <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona categoria...</option>

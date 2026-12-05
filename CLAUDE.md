@@ -24,6 +24,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/impostazioni.js` | Preferenze sincronizzate tra dispositivi |
 | `src/utils/cacheLocale.js` | Copia dati in IndexedDB (avvio istantaneo / offline) |
 | `src/utils/valute.js` | Tassi di cambio live, `convertiInEUR` (gestisce anche pence `GBp`) |
+| `src/components/RigaTransazione.jsx` | Riga movimento (memo): swipe destra = duplica, sinistra = elimina, tocco = modifica; pulsanti solo con mouse |
+| `src/utils/aspetto.js` | Icona/colore di categoria (dedotti dal nome) e colore dei conti: usali ovunque si mostrino categorie/conti |
 | `src/utils/date.js` | `avanzaScadenza`, `importoMensile`, `meseCorrenteYM` |
 | `src/utils/etf.js` | `riepilogoETF`, `ultimoPrezzoEseguito` |
 | `supabase_schema.sql` + `supabase/migrations/*.sql` | Schema; le migrazioni vanno eseguite a mano nel SQL Editor di Supabase |
@@ -65,6 +67,6 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 8. Lavora su un branch, mai direttamente su `main` (Vercel pubblica `main` in produzione).
 
 ## Chiavi localStorage
-`finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key` (sincronizzate) ·
+`finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `nascondiDati`.

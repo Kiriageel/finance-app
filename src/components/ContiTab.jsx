@@ -1,13 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles } from 'lucide-react';
-import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
+import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
 
 export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
+  // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
+  const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
+  const coloriConti = useMemo(() => mappaColoriConti(conti, coloriScelti), [conti, coloriScelti]);
+  function scegliColore(contoId, colore) {
+    const next = { ...coloriScelti, [contoId]: colore };
+    setColoriScelti(next);
+    salvaImpostazione(CHIAVE_COLORI_CONTI, JSON.stringify(next));
+  }
+
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
   const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo'
@@ -790,6 +799,20 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
                     onChange={e => setEditSaldo(e.target.value)}
                     className="sm:w-36 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
                   />
+                  <div className="flex items-center gap-1.5 flex-wrap" role="radiogroup" aria-label="Colore del conto">
+                    {PALETTE.slice(0, 8).map(col => (
+                      <button
+                        key={col}
+                        type="button"
+                        role="radio"
+                        aria-checked={coloriConti[conto.id] === col}
+                        aria-label={`Colore ${col}`}
+                        onClick={() => scegliColore(conto.id, col)}
+                        className={`w-6 h-6 rounded-full transition ${coloriConti[conto.id] === col ? 'ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-70 hover:opacity-100'}`}
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                  </div>
                   <div className="flex items-center gap-2">
                     <button onClick={() => salvaModifica(conto.id)} className="p-2 rounded-lg bg-emerald-600 text-white" title="Salva">
                       <Check className="w-4 h-4" />
@@ -802,7 +825,10 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
               ) : (
                 <>
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center"
+                      style={{ backgroundColor: sfondoTenue(coloriConti[conto.id]), color: coloriConti[conto.id] }}
+                    >
                       <Landmark className="w-5 h-5" />
                     </div>
                     <span className="font-semibold">{conto.nome}</span>
