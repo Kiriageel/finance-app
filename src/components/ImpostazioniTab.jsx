@@ -1298,7 +1298,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
-                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '10px' }} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
                 <Bar dataKey="totale" fill="#3B82F6" radius={[0, 8, 8, 0]} />
               </BarChart>
             </ResponsiveContainer>

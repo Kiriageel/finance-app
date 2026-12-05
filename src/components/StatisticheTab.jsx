@@ -719,6 +719,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       <RechartsTooltip
                         formatter={(v) => formatCurrency(v, nascondiDati)}
                         contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px' }}
+                        itemStyle={{ color: '#f4f4f5' }}
+                        labelStyle={{ color: '#a1a1aa' }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
@@ -802,6 +804,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       return ymObj?.labelCompleta || lbl;
                     }}
                     contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px', fontSize: '12px' }}
+                    itemStyle={{ color: '#f4f4f5' }}
+                    labelStyle={{ color: '#a1a1aa' }}
                   />
                   <Legend
                     formatter={(value) => (value === 'entrate' ? 'Entrate' : 'Uscite')}

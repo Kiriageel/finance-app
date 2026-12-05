@@ -11,6 +11,7 @@ import { avanzaScadenza } from './utils/date';
 import { processaScadenza, svuotaCoda, leggiCoda, patchCoda } from './utils/operazioni';
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
+import { assegnaColoriCategorie } from './utils/aspetto';
 import { sincronizzaImpostazioni } from './utils/impostazioni';
 import { aggiornaTassi, convertiInEUR } from './utils/valute';
 import AuthScreen from './components/AuthScreen';
@@ -128,6 +129,8 @@ export default function App() {
 
   const [conti, setConti] = useState([]);
   const [categorie, setCategorie] = useState([]);
+  // Colori delle categorie (famiglia per tema, tonalità distinte): calcolati prima di disegnare i figli
+  useMemo(() => assegnaColoriCategorie(categorie), [categorie]);
   const [transazioni, setTransazioni] = useState([]);
   const [categorieInv, setCategorieInv] = useState([]);
   const [invFisici, setInvFisici] = useState([]);

@@ -1,8 +1,9 @@
 // Aspetto di categorie e conti: icona e colore coerenti in tutta l'app.
 //
-// Categorie: l'icona si deduce dal nome (le categorie create dall'app hanno nomi SF Symbols dell'app iOS
-// o "tag"), il colore usa colore_hex solo se personalizzato; i colori predefiniti (rosso/verde/blu)
-// vengono sostituiti da una tinta stabile derivata dal nome, così ogni categoria è riconoscibile.
+// Categorie: l'icona si deduce dal nome; il colore dalla famiglia dell'icona, così il colore dice già il
+// tema anche nel grafico a torta: entrate sempre in verde, casa e bollette in rosso, cibo in arancio,
+// trasporti in blu, svago in viola, salute in rosa, persona/shopping in giallo, finanza in azzurro.
+// Dentro la famiglia la tonalità varia (stabile per nome), per distinguere categorie dello stesso tema.
 // Conti: colore scelto dall'utente (impostazione sincronizzata finance_app_colori_conti) o, in mancanza,
 // assegnato in base all'ordine di creazione.
 
@@ -62,13 +63,43 @@ const REGOLE_ICONE = [
   [/contant|prelev/, Wallet]
 ];
 
-// Tinte leggibili su sfondo scuro (Tailwind 400)
+// Famiglie di colore (tinte Tailwind 300-600, leggibili su sfondo scuro)
+const FAMIGLIE = {
+  entrate: ['#34d399', '#4ade80', '#a3e635', '#2dd4bf', '#10b981', '#86efac', '#22c55e', '#6ee7b7'],
+  casa: ['#f87171', '#ef4444', '#fb7185', '#f43f5e', '#fca5a5', '#e11d48'],
+  cibo: ['#fb923c', '#f97316', '#fbbf24', '#f59e0b', '#fdba74', '#ea580c'],
+  trasporti: ['#60a5fa', '#3b82f6', '#38bdf8', '#0ea5e9', '#93c5fd', '#818cf8'],
+  svago: ['#a78bfa', '#8b5cf6', '#c084fc', '#a855f7', '#c4b5fd', '#7c3aed'],
+  salute: ['#f472b6', '#ec4899', '#f9a8d4', '#db2777'],
+  persona: ['#facc15', '#eab308', '#fde047', '#ca8a04'],
+  finanza: ['#22d3ee', '#06b6d4', '#67e8f9', '#0891b2'],
+  altro: ['#94a3b8', '#a1a1aa', '#cbd5e1', '#a8a29e']
+};
+
+const FAMIGLIA_ICONA = new Map([
+  [Briefcase, 'finanza'], [Repeat, 'finanza'], [Percent, 'finanza'], [TrendingUp, 'finanza'], [PiggyBank, 'finanza'],
+  [Banknote, 'finanza'], [Landmark, 'finanza'], [ShieldCheck, 'finanza'], [Receipt, 'finanza'], [Wallet, 'finanza'],
+  [ShoppingCart, 'cibo'], [Utensils, 'cibo'], [Pizza, 'cibo'], [Coffee, 'cibo'], [Beer, 'cibo'],
+  [Fuel, 'trasporti'], [Car, 'trasporti'], [Train, 'trasporti'], [Bus, 'trasporti'], [Bike, 'trasporti'], [Plane, 'trasporti'],
+  [Home, 'casa'], [Zap, 'casa'], [Flame, 'casa'], [Droplets, 'casa'], [Wifi, 'casa'], [Smartphone, 'casa'], [Wrench, 'casa'], [Sparkles, 'casa'],
+  [Tv, 'svago'], [Film, 'svago'], [Music, 'svago'], [Gamepad2, 'svago'], [BookOpen, 'svago'], [GraduationCap, 'svago'],
+  [Stethoscope, 'salute'], [Pill, 'salute'], [HeartPulse, 'salute'], [Dumbbell, 'salute'],
+  [Shirt, 'persona'], [ShoppingBag, 'persona'], [Scissors, 'persona'], [PawPrint, 'persona'], [Baby, 'persona'], [Gift, 'persona']
+]);
+
+/** Famiglia di colore di una categoria (entrate sempre verdi). */
+export function famigliaCategoria(cat) {
+  if (!cat) return 'altro';
+  if (cat.is_entrata) return 'entrate';
+  return FAMIGLIA_ICONA.get(iconaCategoria(cat)) || 'altro';
+}
+
+// Tinte leggibili su sfondo scuro (Tailwind 400): colori dei conti
 export const PALETTE = [
   '#60a5fa', '#34d399', '#f472b6', '#fbbf24', '#a78bfa', '#f87171', '#22d3ee', '#fb923c',
   '#a3e635', '#e879f9', '#2dd4bf', '#facc15', '#818cf8', '#fb7185', '#4ade80', '#38bdf8'
 ];
 
-const COLORI_PREDEFINITI = new Set(['#3b82f6', '#ff3b30', '#34c759', '']);
 
 function hash(str) {
   let h = 0;
@@ -89,12 +120,29 @@ export function iconaCategoria(cat) {
   return icona;
 }
 
-/** Colore esadecimale di una categoria. */
+// Tonalità assegnate in ordine alfabetico dentro ogni famiglia: due categorie dello stesso tema non hanno
+// lo stesso colore (finché la famiglia ha tonalità a sufficienza). Le imposta App quando cambiano le categorie.
+const tonalitaAssegnate = new Map();
+
+export function assegnaColoriCategorie(categorie = []) {
+  tonalitaAssegnate.clear();
+  const perFamiglia = new Map();
+  for (const c of [...categorie].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'it'))) {
+    const f = famigliaCategoria(c);
+    if (!perFamiglia.has(f)) perFamiglia.set(f, []);
+    perFamiglia.get(f).push(c);
+  }
+  for (const [f, lista] of perFamiglia) {
+    lista.forEach((c, i) => tonalitaAssegnate.set(c.id, FAMIGLIE[f][i % FAMIGLIE[f].length]));
+  }
+}
+
+/** Colore esadecimale di una categoria: famiglia del tema, tonalità distinta per categoria. */
 export function coloreCategoria(cat) {
   if (!cat) return '#60a5fa';
-  const hex = String(cat.colore_hex || '').toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(hex) && !COLORI_PREDEFINITI.has(hex)) return hex;
-  return PALETTE[hash(cat.nome || cat.id || '') % PALETTE.length];
+  if (cat.id && tonalitaAssegnate.has(cat.id)) return tonalitaAssegnate.get(cat.id);
+  const famiglia = FAMIGLIE[famigliaCategoria(cat)];
+  return famiglia[hash((cat.nome || cat.id || '').trim().toLowerCase()) % famiglia.length];
 }
 
 // ---------------- Conti ----------------
