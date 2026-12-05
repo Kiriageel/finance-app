@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Sparkles, Loader2, TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Lightbulb } from 'lucide-react';
 import { formatCurrency, formatDateIT } from '../utils/format';
+import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
 import { coloreCategoria } from '../utils/aspetto';
 import {
   calcolaReportMensile, improntaReport, leggiCommentoSalvato, generaCommentoReport,
@@ -26,6 +27,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
   const [mese, setMese] = useState(meseIniziale || meseDaRiportare());
   const [salvato, setSalvato] = useState(() => leggiCommentoSalvato(meseIniziale || meseDaRiportare()));
   const [caricamento, setCaricamento] = useState(false);
+  const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
   const ultimoMese = meseDaRiportare();
   const haChiave = Boolean(localStorage.getItem('finance_app_gemini_api_key'));
 
@@ -67,6 +69,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center animate-in fade-in" onClick={onClose}>
       <div
+        ref={foglioRef}
         className="bg-zinc-950 border border-zinc-800 w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl shadow-2xl animate-in slide-in-from-bottom"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={e => e.stopPropagation()}
@@ -75,7 +78,9 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
         aria-label="Report mensile"
       >
         {/* Intestazione con selettore del mese */}
-        <div className="sticky top-0 z-10 bg-zinc-950/95 backdrop-blur border-b border-zinc-800/70 px-5 py-4 flex items-center justify-between gap-2">
+        <div {...maniglia} className="sticky top-0 z-10 bg-zinc-950/95 backdrop-blur border-b border-zinc-800/70 px-5 pt-2 pb-4">
+          <div className="w-10 h-1.5 rounded-full bg-zinc-600 mx-auto mb-2 sm:hidden" />
+          <div className="flex items-center justify-between gap-2">
           <button onClick={() => setMese(m => spostaMese(m, -1))} className="p-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Mese precedente">
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -95,6 +100,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
             <button onClick={onClose} className="p-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
               <X className="w-5 h-5" />
             </button>
+          </div>
           </div>
         </div>
 

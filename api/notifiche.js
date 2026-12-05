@@ -12,9 +12,24 @@ import { pianificaNotifiche } from './_pianifica.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://cynmbslrwiljsjinxqqd.supabase.co';
 
+/** Errore frequente di configurazione: al posto della chiave segreta è stata incollata quella pubblica (anon). */
+function controllaChiaveServizio(chiave) {
+  if (!chiave) throw new Error('Variabile SUPABASE_SERVICE_ROLE_KEY mancante su Vercel');
+  if (chiave.startsWith('sb_publishable_')) throw new Error('SUPABASE_SERVICE_ROLE_KEY contiene la chiave PUBBLICA (sb_publishable_…): serve quella segreta (sb_secret_… o service_role)');
+  const parti = chiave.split('.');
+  if (parti.length === 3) {
+    try {
+      const ruolo = JSON.parse(Buffer.from(parti[1], 'base64url').toString()).role;
+      if (ruolo !== 'service_role') throw new Error(`SUPABASE_SERVICE_ROLE_KEY ha ruolo "${ruolo}": serve la chiave service_role`);
+    } catch (err) {
+      if (/SUPABASE_SERVICE_ROLE_KEY/.test(err.message)) throw err;
+    }
+  }
+}
+
 function clientAdmin() {
   const chiave = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!chiave) throw new Error('SUPABASE_SERVICE_ROLE_KEY mancante');
+  controllaChiaveServizio(chiave);
   return createClient(SUPABASE_URL, chiave, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
@@ -28,6 +43,7 @@ function configuraVapid(req) {
 async function invia(db, invii) {
   let inviate = 0;
   const scadute = new Set();
+  const errori = [];
   await Promise.all(invii.map(async ({ iscrizione, messaggio }) => {
     try {
       await webpush.sendNotification(
@@ -39,10 +55,15 @@ async function invia(db, invii) {
     } catch (err) {
       if (err.statusCode === 404 || err.statusCode === 410) scadute.add(iscrizione.endpoint);
       else console.warn('[notifiche] invio non riuscito', err.statusCode, err.body || err.message);
+      errori.push({
+        dispositivo: iscrizione.dispositivo || 'dispositivo',
+        stato: err.statusCode || null,
+        dettaglio: String(err.body || err.message || '').slice(0, 200)
+      });
     }
   }));
   if (scadute.size) await db.from('push_iscrizioni').delete().in('endpoint', [...scadute]);
-  return { inviate, rimosse: scadute.size };
+  return { inviate, rimosse: scadute.size, errori };
 }
 
 export default async function handler(req, res) {
@@ -61,12 +82,16 @@ export default async function handler(req, res) {
       const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const { data: utente, error } = await db.auth.getUser(token);
       if (error || !utente?.user) return res.status(401).json({ error: 'Sessione non valida' });
-      const { data: iscrizioni = [] } = await db.from('push_iscrizioni').select('*').eq('user_id', utente.user.id);
-      const esito = await invia(db, (iscrizioni || []).map(iscrizione => ({
+      const { data: iscrizioni, error: errIscr } = await db.from('push_iscrizioni').select('*').eq('user_id', utente.user.id);
+      if (errIscr) throw new Error(`Lettura iscrizioni non riuscita: ${errIscr.message}`);
+      if (!iscrizioni?.length) {
+        return res.status(200).json({ inviate: 0, trovate: 0, errori: [], motivo: 'Nessun dispositivo iscritto trovato sul server (controlla che SUPABASE_SERVICE_ROLE_KEY sia la chiave segreta dello stesso progetto Supabase)' });
+      }
+      const esito = await invia(db, iscrizioni.map(iscrizione => ({
         iscrizione,
         messaggio: { titolo: 'Notifiche attive ✓', corpo: `Riceverai qui i promemoria di FinanceApp (${iscrizione.dispositivo || 'questo dispositivo'}).`, url: '/', tag: 'prova' }
       })));
-      return res.status(200).json(esito);
+      return res.status(200).json({ ...esito, trovate: iscrizioni.length });
     }
 
     // Controllo giornaliero: solo il cron di Vercel (o chi conosce CRON_SECRET)

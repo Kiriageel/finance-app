@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
 import {
   X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
   Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
@@ -12,6 +13,7 @@ import { getTasso, isTassoLive } from '../utils/valute';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
+  const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
   const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
   const [importo, setImporto] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
@@ -268,11 +270,11 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 max-h-[92vh] overflow-y-auto overscroll-contain shadow-2xl shadow-black/90 space-y-5 animate-in slide-in-from-bottom">
+      <div ref={foglioRef} className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 max-h-[92vh] overflow-y-auto overscroll-contain shadow-2xl shadow-black/90 space-y-5 animate-in slide-in-from-bottom">
         
-        {/* iOS GRABBER BAR & HEADER */}
-        <div>
-          <div className="w-10 h-1.5 rounded-full bg-zinc-700/60 mx-auto mb-3 md:hidden" />
+        {/* iOS GRABBER BAR & HEADER: trascinando verso il basso si chiude */}
+        <div {...maniglia} className="-mx-6 -mt-6 px-6 pt-3 pb-1 cursor-grab">
+          <div className="w-10 h-1.5 rounded-full bg-zinc-600 mx-auto mb-4 md:hidden" />
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xl font-bold text-white tracking-tight">Nuova Operazione</h3>

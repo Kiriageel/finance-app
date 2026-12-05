@@ -113,6 +113,14 @@ export async function disattivaNotifiche() {
   await sub.unsubscribe().catch(() => {});
 }
 
+function spiegaErrorePush({ stato, dettaglio = '' }) {
+  if (/BadJwtToken|VapidPkHashMismatch|unauthorized/i.test(dettaglio) || stato === 401 || stato === 403) {
+    return "le chiavi VAPID su Vercel non corrispondono a quella usata per l'iscrizione: disattiva e riattiva le notifiche su questo dispositivo dopo aver controllato VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY.";
+  }
+  if (stato === 404 || stato === 410) return 'iscrizione scaduta: riattiva le notifiche su questo dispositivo.';
+  return dettaglio || 'errore sconosciuto';
+}
+
 /** Invia subito una notifica di prova a tutti i dispositivi iscritti dell'utente. */
 export async function inviaNotificaProva() {
   const { data } = await supabase.auth.getSession();
@@ -121,5 +129,12 @@ export async function inviaNotificaProva() {
   const r = await fetch('/api/notifiche?azione=prova', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   const corpo = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(corpo.error || `Errore ${r.status}`);
-  return corpo.inviate || 0;
+  if (!corpo.inviate) {
+    // Spiega il perché invece di un generico "nessun dispositivo"
+    if (corpo.motivo) throw new Error(corpo.motivo);
+    const e = corpo.errori?.[0];
+    if (e) throw new Error(`Invio rifiutato per ${e.dispositivo} (${e.stato ?? 'errore'}): ${spiegaErrorePush(e)}`);
+    throw new Error('Nessun dispositivo raggiunto.');
+  }
+  return corpo.inviate;
 }
