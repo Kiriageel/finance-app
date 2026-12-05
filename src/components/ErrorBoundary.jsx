@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw, Home, ChevronDown } from 'lucide-react';
+import { registraErrore } from '../utils/registroErrori';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    registraErrore(error, { origine: 'schermata', dettagli: errorInfo?.componentStack || '' });
     console.error('ErrorBoundary caught error:', error, errorInfo);
     this.setState({ errorInfo });
   }

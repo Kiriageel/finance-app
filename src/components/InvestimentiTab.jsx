@@ -161,7 +161,7 @@ export default function InvestimentiTab({
     const pacCollegato = Object.values(pacPerEtf).reduce((t, v) => t + v, 0);
     // Automazioni "PAC" non collegate a un ETF: contano nel totale ma non hanno una ripartizione
     const pacNonCollegato = (speseRicorrenti || [])
-      .filter(sp => !sp.etf_collegato_id && /pac|trade republic/i.test(sp.nome || ''))
+      .filter(sp => !sp.etf_collegato_id && /\bpac\b|trade republic/i.test(sp.nome || ''))
       .reduce((t, x) => t + Math.abs(importoMensile(x)), 0);
     const pacReale = pacCollegato + pacNonCollegato;
     const pacStimato = !(pacReale > 0);

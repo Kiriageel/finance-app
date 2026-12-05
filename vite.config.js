@@ -16,6 +16,10 @@ function manualChunks(id) {
 
 export default defineConfig({
   plugins: [react()],
+  // Versione mostrata nel registro errori: commit di Vercel (o "locale" in sviluppo)
+  define: {
+    __VERSIONE_APP__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7))
+  },
   build: {
     rollupOptions: {
       output: { manualChunks }

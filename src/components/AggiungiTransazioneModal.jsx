@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
 import {
   X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
-  Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight
+  Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight, Sparkles
 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { evaluateSimpleMath, TASSI_VALUTE } from '../utils/mathParser';
@@ -11,6 +11,7 @@ import { parseDecimal } from '../utils/db';
 import { registraOAccoda } from '../utils/operazioni';
 import { getTasso, isTassoLive } from '../utils/valute';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
+import { creaSuggeritore } from '../utils/categorizer';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
   const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
@@ -26,6 +27,8 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   const categoriaPreferita = (categorie.find(c => !c.is_entrata) || categorie[0])?.id || '';
   const [contoId, setContoId] = useState(contoPreferito);
   const [categoriaId, setCategoriaId] = useState(categoriaPreferita);
+  // Finché l'utente non sceglie a mano, la categoria segue il suggerimento dato dalla nota
+  const [categoriaScelta, setCategoriaScelta] = useState(false);
   const [contoOrigineId, setContoOrigineId] = useState(contoPreferito);
   const [contoDestId, setContoDestId] = useState((conti.find(c => c.id !== contoPreferito) || conti[0])?.id || '');
   const [obiettivoId, setObiettivoId] = useState(obiettivi[0]?.id || '');
@@ -128,9 +131,25 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   function applicaSuggerimento(suggerito) {
     setNota(suggerito.nota);
     if (suggerito.categoria_id && !isSplit && tipo === 0) {
-      setCategoriaId(suggerito.categoria_id);
+      scegliCategoria(suggerito.categoria_id);
     }
   }
+
+  function scegliCategoria(id) {
+    setCategoriaId(id);
+    setCategoriaScelta(true);
+  }
+
+  // Categoria suggerita dalla nota, imparando dalle scelte passate (poi dalle regole fisse)
+  const suggerisciCategoria = useMemo(() => creaSuggeritore(transazioni, categorie), [transazioni, categorie]);
+  const suggerimentoCategoria = useMemo(() => {
+    if (tipo !== 0 || isSplit || nota.trim().length < 3) return null;
+    return suggerisciCategoria(nota);
+  }, [suggerisciCategoria, nota, tipo, isSplit]);
+
+  useEffect(() => {
+    if (!categoriaScelta && suggerimentoCategoria) setCategoriaId(suggerimentoCategoria.categoria.id);
+  }, [suggerimentoCategoria, categoriaScelta]);
 
   // Le 6 categorie più usate negli ultimi 90 giorni: un tocco invece del menu a tendina
   const categorieFrequenti = useMemo(() => {
@@ -535,7 +554,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                               type="button"
                               role="radio"
                               aria-checked={attiva}
-                              onClick={() => setCategoriaId(c.id)}
+                              onClick={() => scegliCategoria(c.id)}
                               className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-[11px] font-semibold transition active:scale-95 ${
                                 attiva ? 'border-transparent text-white' : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:bg-zinc-800'
                               }`}
@@ -550,7 +569,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                     )}
                     <select
                       value={categoriaId}
-                      onChange={e => setCategoriaId(e.target.value)}
+                      onChange={e => scegliCategoria(e.target.value)}
                       aria-label="Tutte le categorie"
                       className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
                     >
@@ -561,6 +580,24 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                         </option>
                       ))}
                     </select>
+                    {suggerimentoCategoria && (
+                      suggerimentoCategoria.categoria.id === categoriaId ? (
+                        !categoriaScelta && (
+                          <p className="mt-1.5 text-[11px] text-zinc-500 flex items-center gap-1">
+                            <Sparkles className="w-3 h-3 text-blue-400 shrink-0" />
+                            {suggerimentoCategoria.origine === 'storico' ? 'Scelta in base ai movimenti simili' : 'Scelta in base alla nota'}
+                          </p>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => scegliCategoria(suggerimentoCategoria.categoria.id)}
+                          className="mt-1.5 text-[11px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 transition"
+                        >
+                          <Sparkles className="w-3 h-3 shrink-0" /> Di solito: {suggerimentoCategoria.categoria.nome} — usa questa
+                        </button>
+                      )
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">

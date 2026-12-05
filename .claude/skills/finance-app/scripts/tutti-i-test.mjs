@@ -1,0 +1,26 @@
+// Esegue tutti i test dei moduli (senza browser). Uso dalla radice del progetto: npm test
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const cartella = path.dirname(fileURLToPath(import.meta.url));
+const radice = path.resolve(cartella, '../../../..');
+const url = p => pathToFileURL(path.join(radice, p)).href;
+
+const TEST = [
+  ['test-utils.mjs', url('src/utils')],
+  ['test-ai.mjs', url('src/utils/aiAdvisor.js')],
+  ['test-notifiche-report.mjs', url('.')],
+  ['test-budget-backup.mjs', url('src/utils')],
+  ['test-categorie.mjs', url('src/utils')],
+  ['test-registro-errori.mjs', url('src/utils')]
+];
+
+let falliti = 0;
+for (const [file, arg] of TEST) {
+  console.log(`\n▶ ${file}`);
+  const r = spawnSync(process.execPath, ['--no-deprecation', '--import', './register.mjs', file, arg], { cwd: cartella, stdio: 'inherit' });
+  if (r.status !== 0) { falliti++; console.log(`✗ ${file} non superato (codice ${r.status})`); }
+}
+console.log(falliti ? `\n✗ ${falliti} file di test non superati` : `\n✓ Tutti i ${TEST.length} file di test superati`);
+process.exit(falliti ? 1 : 0);

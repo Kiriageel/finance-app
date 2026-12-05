@@ -1,0 +1,33 @@
+name: Verifica
+
+# A ogni push su qualsiasi branch e su ogni pull request: controllo del codice, test dei moduli,
+# build di produzione e peso dell'avvio. Se qualcosa non va, il commit si segna con una ✗ rossa su GitHub
+# prima che il branch arrivi su main (e quindi in produzione).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verifica-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Controllo del codice (ESLint, solo errori)
+        run: npm run lint -- --quiet
+      - name: Test dei moduli
+        run: npm test
+      - name: Build di produzione
+        run: npm run build
+      - name: Peso dell'avvio (Recharts solo lazy)
+        run: npm run controlla-chunk

@@ -12,9 +12,9 @@ e i **banchi di prova** già pronti. Obiettivo costante: fluidità, velocità, s
 1. Lavora su un branch (`git checkout -b …`), mai su `main`.
 2. Leggi solo i file coinvolti (mappa in CLAUDE.md); i componenti sono grandi: usa `grep -n` e leggi a intervalli.
 3. Applica le ricette sotto per il tipo di modifica.
-4. `npm run build` deve passare.
-5. Se hai toccato import o componenti grafici → controllo chunk (sezione 4).
-6. Se hai toccato `src/utils/operazioni.js`, `valute.js`, `impostazioni.js` → test utils (sezione 5).
+4. `npm run verifica` deve passare (lint, tutti i test dei moduli, build, controllo chunk). Gira anche su GitHub Actions a ogni push.
+5. Se hai toccato import o componenti grafici → il controllo chunk è già in `npm run verifica` (sezione 4).
+6. Nuova logica pura → nuovo test in `scripts/` registrato in `scripts/tutti-i-test.mjs` (sezione 5).
 7. Se hai toccato SQL → test SQL (sezione 6) e ricorda all'utente di eseguire la migrazione su Supabase.
 8. Controlla i fine riga: `git diff --stat` non deve mostrare file interi riscritti
    (vedi `git ls-files --eol <file>`; i sorgenti in `src/` sono CRLF).
@@ -95,6 +95,7 @@ Atteso: solo `index-*.js`, `vendor-react`, `vendor-supabase`, `vendor-icons`, `i
 Se compare `vendor-charts`, qualcosa importa Recharts in modo statico dal percorso di avvio.
 
 ## 5. Test dei moduli utils (senza browser)
+Tutti insieme: `npm test` (`scripts/tutti-i-test.mjs`). Uno solo:
 ```bash
 cd .claude/skills/finance-app/scripts
 node --import ./register.mjs test-utils.mjs file:///C:/Progetti/finance-app/src/utils

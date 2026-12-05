@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
+import DiagnosticaCard from './DiagnosticaCard';
 import { hashPin } from './PinLockScreen';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { supabase } from '../supabaseClient';
@@ -764,6 +765,8 @@ export default function ImpostazioniTab({
           )}
         </div>
       </div>
+
+      <DiagnosticaCard notify={notify} />
 
       {/* INTELLIGENZA ARTIFICIALE (GOOGLE GEMINI AI WEALTH ADVISOR) */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">

@@ -7,8 +7,9 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Comandi
 - `npm run dev` — sviluppo (le funzioni `/api` non girano: yahoo.js ripiega su allorigins)
-- `npm run build` — **unica verifica automatica disponibile**: va eseguita dopo ogni modifica
-- Non ci sono test né linter configurati. Per verificare logica pura vedi la skill `finance-app`.
+- `npm run verifica` — **da eseguire dopo ogni modifica**: ESLint (solo errori) + `npm test` (test dei moduli, senza browser) + build + controllo dei chunk iniziali
+- Gli stessi controlli girano su GitHub Actions (`.github/workflows/verifica.yml`) a ogni push: un branch con la ✗ rossa non va unito.
+- Nuova logica pura → aggiungi un test in `.claude/skills/finance-app/scripts/` e registralo in `tutti-i-test.mjs`.
 
 ## Mappa
 | File | Ruolo |
@@ -35,6 +36,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/notifiche.js` + `api/notifiche.js` | Web Push: iscrizione per dispositivo (tabella `push_iscrizioni`); cron Vercel giornaliero 17:00 UTC; logica pura in `api/_pianifica.js`. Env Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` |
 | `src/utils/budget.js` | `avvisiBudget`: soglie 80%/100% superate dai movimenti appena aggiunti (chiamata in `onPatch`) |
 | `src/utils/backup.js` | Backup JSON completo, `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata) |
+| `src/utils/categorizer.js` | `creaSuggeritore(transazioni, categorie)`: categoria suggerita dalla nota imparando dallo storico (poi regole fisse). Usato dal pannello "+" e dall'import CSV |
+| `src/utils/registroErrori.js` + `DiagnosticaCard.jsx` | Errori imprevisti (ErrorBoundary, eccezioni, `console.error`) → tabella `errori_app`, coda locale se offline; letti in Impostazioni → Diagnostica |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
@@ -79,4 +82,4 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
 `_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup` (sincronizzate) ·
-`_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.
+`_coda_offline` (operazioni da inviare), `_errori_in_coda` (errori da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.

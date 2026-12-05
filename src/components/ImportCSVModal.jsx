@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle, Sparkles } from 'lucide-react';
-import { autoCategorizeTransaction } from '../utils/categorizer';
+import { creaSuggeritore } from '../utils/categorizer';
 import { registraMovimenti } from '../utils/operazioni';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import ManigliaFoglio from './ManigliaFoglio';
@@ -142,6 +142,8 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
       if (amountIdx === -1 && (dareIdx === -1 || avereIdx === -1)) amountIdx = 2;
 
       const rows = [];
+      // Impara dalle categorie che hai già scelto per descrizioni simili (poi regole fisse)
+      const suggerisci = creaSuggeritore(transazioni, categorie);
       for (let i = 1; i < lines.length; i++) {
         const cols = parseCSVLine(lines[i], delimiter);
         if (cols.length <= 1) continue;
@@ -163,8 +165,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
 
         const isoDate = parseDateString(dateStr);
         // Solo categorie del segno giusto: una spesa non può finire in "Stipendio" e viceversa
-        const catDelSegno = amount > 0 ? categorieEntrata : categorieUscita;
-        const autoCat = autoCategorizeTransaction(desc, catDelSegno) || (amount > 0 ? fallbackEntrata : fallbackUscita);
+        const autoCat = suggerisci(desc, { entrata: amount > 0 })?.categoria || (amount > 0 ? fallbackEntrata : fallbackUscita);
         rows.push({
           data: isoDate,
           nota: desc,
