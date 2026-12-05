@@ -78,4 +78,31 @@ db.impostazioni.dati.finance_app_monthly_salary = { v: '2700', t: Date.now() + 5
 assert.equal(await imp.sincronizzaImpostazioni(), true);
 assert.equal(localStorage.getItem('finance_app_monthly_salary'), '2700');
 console.log('✓ modifica da altro dispositivo più recente: applicata');
+// 8. salvataggio forzato di un valore invariato: parte comunque l'invio
+db.impostazioni.dati.finance_app_gemini_api_key = undefined;
+localStorage.setItem('finance_app_gemini_api_key', 'CHIAVE-TEL');           // già salvata prima (t=0)
+db.impostazioni = { dati: { ...db.impostazioni.dati } };
+delete db.impostazioni.dati.finance_app_gemini_api_key;
+let esito = await imp.salvaImpostazione('finance_app_gemini_api_key', 'CHIAVE-TEL', { forza: true });
+assert.equal(esito.stato, 'attiva');
+assert.equal(db.impostazioni.dati.finance_app_gemini_api_key.v, 'CHIAVE-TEL');
+console.log('✓ salvataggio esplicito di una chiave invariata: inviata al cloud');
+
+// 9. un salvataggio non cancella le modifiche più recenti fatte da un altro dispositivo
+db.impostazioni.dati.finance_app_budget_categorie = { v: '{"x":100}', t: Date.now() + 10000 };
+esito = await imp.salvaImpostazione('finance_app_hourly_rate', '15', { forza: true });
+assert.equal(db.impostazioni.dati.finance_app_budget_categorie.v, '{"x":100}', 'budget remoto preservato');
+assert.equal(db.impostazioni.dati.finance_app_hourly_rate.v, '15');
+assert.equal(localStorage.getItem('finance_app_budget_categorie'), '{"x":100}');
+console.log("✓ salvataggio con fusione: le modifiche dell'altro dispositivo restano");
+
+// 10. tabella mancante → stato "non-configurata"; dopo la migrazione, "Riprova" riattiva
+ctl.impMancante = true;
+esito = await imp.salvaImpostazione('finance_app_hourly_rate', '16', { forza: true });
+assert.equal(esito.stato, 'non-configurata');
+ctl.impMancante = false;
+await imp.riprovaSincronizzazione();
+assert.equal(imp.getStatoSincronizzazione().stato, 'attiva');
+assert.equal(db.impostazioni.dati.finance_app_hourly_rate.v, '16');
+console.log('✓ migrazione mancante segnalata; "Riprova" dopo la migrazione invia i dati');
 process.exit(0);

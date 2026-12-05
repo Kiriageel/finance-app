@@ -6,11 +6,11 @@
 // - Supabase, /api/* (quotazioni), Gemini e ogni altra origine: MAI in cache (dati finanziari sempre live;
 //   la copia offline dei dati la gestisce l'app in IndexedDB).
 
-const VERSIONE = 'v2';
+const VERSIONE = 'v3';
 const CACHE_SHELL = `finance-shell-${VERSIONE}`;
 const CACHE_ASSETS = `finance-assets-${VERSIONE}`;
 const MAX_ASSETS = 80;
-const SHELL = ['/', '/manifest.json', '/favicon.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+const SHELL = ['/', '/manifest.json', '/favicon.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.svg', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

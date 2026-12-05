@@ -10,6 +10,7 @@ import { registraMovimenti } from '../utils/operazioni';
 import { importoMensile } from '../utils/date';
 import { riepilogoETF } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
+import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalancing } from '../utils/aiAdvisor';
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
@@ -28,6 +29,8 @@ export default function InvestimentiTab({
   prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify
 }) {
   const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi
+  const [valutazioneAI, setValutazioneAI] = useState(getUltimaValutazioneRebalancing);
+  const [caricamentoAI, setCaricamentoAI] = useState(false);
 
   const [showAddFisico, setShowAddFisico] = useState(false);
   const [editFisico, setEditFisico] = useState(null);
@@ -108,6 +111,19 @@ export default function InvestimentiTab({
     return {};
   });
 
+  async function chiediValutazioneAI() {
+    if (!smartRebalancing || caricamentoAI) return;
+    if (!navigator.onLine) return notify('Serve la connessione per la valutazione AI.', 'error');
+    setCaricamentoAI(true);
+    try {
+      setValutazioneAI(await valutaRebalancingAI(smartRebalancing));
+    } catch (err) {
+      notify(err.message || 'Valutazione AI non riuscita', 'error');
+    } finally {
+      setCaricamentoAI(false);
+    }
+  }
+
   function updateTargetWeight(simbolo, peso) {
     setTargetWeights(prev => {
       const next = { ...prev, [simbolo]: Number(peso) };
@@ -130,7 +146,8 @@ export default function InvestimentiTab({
 
     // Controvalori attuali di ciascun ETF
     const datiETF = invFinanziari.map(etf => {
-      const valore = riepiloghiETF.get(etf.id)?.valore || 0;
+      const r = riepiloghiETF.get(etf.id);
+      const valore = r?.valore || 0;
       // Default: se non configurato, ripartizione uniforme
       const pesoTarget = targetWeights[etf.simbolo] ?? Math.round(100 / invFinanziari.length);
       return {
@@ -138,7 +155,10 @@ export default function InvestimentiTab({
         simbolo: etf.simbolo,
         nome: etf.nome,
         valore,
-        pesoTarget
+        pesoTarget,
+        pmc: r?.pmc || 0,
+        prezzo: r?.prezzo || 0,
+        rendimentoPerc: r?.investito > 0 ? (valore / r.investito - 1) * 100 : 0
       };
     });
 
@@ -489,6 +509,86 @@ export default function InvestimentiTab({
                   </div>
                 ))}
               </div>
+
+              {/* VALUTAZIONE AI (Gemini) */}
+              {(() => {
+                const haChiave = Boolean((localStorage.getItem('finance_app_gemini_api_key') || '').trim());
+                const v = valutazioneAI;
+                const superata = v && v.impronta !== improntaRebalancing(smartRebalancing);
+                return (
+                  <div className="pt-3 border-t border-zinc-800 space-y-3">
+                    <button
+                      type="button"
+                      onClick={chiediValutazioneAI}
+                      disabled={!haChiave || caricamentoAI}
+                      className="w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-violet-600/90 to-blue-600/90 text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+                    >
+                      {caricamentoAI ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                      {caricamentoAI ? 'Gemini sta analizzando il portafoglio…' : v ? 'Aggiorna valutazione AI' : 'Chiedi una valutazione a Gemini'}
+                    </button>
+                    {!haChiave && (
+                      <p className="text-[11px] text-zinc-500 text-center">Configura la chiave API Gemini in Impostazioni per attivarla.</p>
+                    )}
+
+                    {v && (
+                      <div className="p-3.5 rounded-2xl bg-violet-500/5 border border-violet-500/25 space-y-3 text-xs animate-in fade-in">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-violet-300 flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5" /> Valutazione AI{v.giudizio ? `: ${v.giudizio}` : ''}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 shrink-0">{new Date(v.data).toLocaleDateString('it-IT')}</span>
+                        </div>
+                        {superata && (
+                          <p className="text-[11px] text-amber-300">Pesi o PAC sono cambiati dopo questa valutazione: aggiornala.</p>
+                        )}
+                        {v.sintesi && <p className="text-zinc-300 leading-relaxed">{v.sintesi}</p>}
+
+                        {v.versamento.length > 0 && (
+                          <div className="space-y-1.5">
+                            <p className="text-[10px] uppercase font-bold tracking-wider text-zinc-500">Prossimo versamento suggerito</p>
+                            {v.versamento.map(x => {
+                              const algoritmo = smartRebalancing.allocazioni.find(a => a.simbolo === x.simbolo)?.quotaPac;
+                              return (
+                                <div key={x.simbolo} className="flex items-start justify-between gap-3 p-2 rounded-xl bg-zinc-950/70 border border-zinc-800">
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-white">{x.simbolo}</p>
+                                    {x.motivo && <p className="text-[11px] text-zinc-400 mt-0.5">{x.motivo}</p>}
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <p className="font-black text-violet-300">{formatCurrency(x.importo)}</p>
+                                    {algoritmo !== undefined && Math.abs(algoritmo - x.importo) >= 1 && (
+                                      <p className="text-[10px] text-zinc-500">algoritmo: {formatCurrency(algoritmo)}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {v.avvisi.length > 0 && (
+                          <ul className="space-y-1">
+                            {v.avvisi.map((a, i) => (
+                              <li key={i} className="flex gap-1.5 text-amber-300"><AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />{a}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {v.consigli.length > 0 && (
+                          <ul className="space-y-1">
+                            {v.consigli.map((c, i) => (
+                              <li key={i} className="flex gap-1.5 text-zinc-300"><CheckCircle className="w-3.5 h-3.5 shrink-0 mt-px text-emerald-400" />{c}</li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="text-[10px] text-zinc-500 leading-snug">
+                          Analisi generata da {v.modelloUsato || 'Gemini'} a scopo informativo, non è consulenza finanziaria.
+                          I PAC automatici non vengono modificati: se vuoi seguirla, aggiorna tu gli importi.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

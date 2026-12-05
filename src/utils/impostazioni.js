@@ -25,6 +25,28 @@ const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModif
 let tabellaMancante = false;
 let timerCaricamento = null;
 
+// Stato visibile all'utente: 'sconosciuto' | 'attiva' | 'non-configurata' (migrazione SQL mancante) | 'errore'
+let statoSync = { stato: 'sconosciuto', errore: null, ultimaSync: null };
+
+function impostaStato(stato, errore = null) {
+  statoSync = { stato, errore, ultimaSync: stato === 'attiva' ? new Date() : statoSync.ultimaSync };
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('finance-sync-stato', { detail: statoSync }));
+}
+
+export function getStatoSincronizzazione() {
+  return statoSync;
+}
+
+/** Nuovo tentativo esplicito (es. dopo aver eseguito la migrazione SQL): azzera il "tabella mancante". */
+export async function riprovaSincronizzazione() {
+  tabellaMancante = false;
+  try {
+    return await sincronizzaImpostazioni();
+  } catch {
+    return false;
+  }
+}
+
 function leggiMeta() {
   try {
     return JSON.parse(localStorage.getItem(CHIAVE_META) || '{}') || {};
@@ -40,24 +62,34 @@ function isTabellaMancante(error) {
 /**
  * Salva un'impostazione (stringa o null per cancellarla) e la invia al cloud in background.
  * Da usare AL POSTO di localStorage.setItem per le chiavi sincronizzate.
+ * Con { forza: true } (salvataggio esplicito dell'utente) l'invio è immediato anche se il valore
+ * non è cambiato, e la funzione ritorna una Promise con lo stato della sincronizzazione.
  */
-export function salvaImpostazione(chiave, valore) {
+export function salvaImpostazione(chiave, valore, { forza = false } = {}) {
   const nuovo = valore === null || valore === undefined ? null : String(valore);
   // Nessun cambiamento reale (es. salvataggio al montaggio di un componente): non aggiornare il
   // timestamp, altrimenti il valore locale "vincerebbe" sempre su quello arrivato dal cloud.
-  if (localStorage.getItem(chiave) === nuovo) return;
+  if (!forza && localStorage.getItem(chiave) === nuovo) return undefined;
 
   if (nuovo === null) localStorage.removeItem(chiave);
   else localStorage.setItem(chiave, nuovo);
 
   if (!CHIAVI_SINCRONIZZATE.includes(chiave)) return;
   const meta = leggiMeta();
-  meta[chiave] = Date.now();
+  // Strettamente crescente: due modifiche nello stesso millisecondo restano ordinate
+  meta[chiave] = Math.max(Date.now(), (meta[chiave] || 0) + 1);
   localStorage.setItem(CHIAVE_META, JSON.stringify(meta));
 
-  // Raggruppa modifiche ravvicinate (es. digitazione) in un solo invio
   clearTimeout(timerCaricamento);
-  timerCaricamento = setTimeout(() => { caricaImpostazioni().catch(() => {}); }, 1500);
+  if (forza) {
+    tabellaMancante = false; // la migrazione potrebbe essere stata eseguita nel frattempo: riprova
+    return sincronizzaImpostazioni().then(() => statoSync, () => statoSync);
+  }
+  // Raggruppa modifiche ravvicinate (es. digitazione) in un solo invio.
+  // Si passa SEMPRE dalla fusione con il cloud: un invio diretto dello stato locale cancellerebbe
+  // le modifiche più recenti fatte da un altro dispositivo.
+  timerCaricamento = setTimeout(() => { sincronizzaImpostazioni().catch(() => {}); }, 1500);
+  return undefined;
 }
 
 function statoLocale() {
@@ -76,8 +108,13 @@ export async function caricaImpostazioni() {
   const { error } = await supabase
     .from('impostazioni_utente')
     .upsert({ dati: statoLocale(), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-  if (isTabellaMancante(error)) tabellaMancante = true;
-  else if (error) throw error;
+  if (isTabellaMancante(error)) {
+    tabellaMancante = true;
+    impostaStato('non-configurata');
+  } else if (error) {
+    impostaStato('errore', error.message);
+    throw error;
+  }
 }
 
 /**
@@ -89,9 +126,13 @@ export async function sincronizzaImpostazioni() {
   const { data, error } = await supabase.from('impostazioni_utente').select('dati').maybeSingle();
   if (isTabellaMancante(error)) {
     tabellaMancante = true;
+    impostaStato('non-configurata');
     return false;
   }
-  if (error) throw error;
+  if (error) {
+    impostaStato('errore', error.message);
+    throw error;
+  }
 
   const remoto = data?.dati || {};
   const locale = statoLocale();
@@ -115,5 +156,8 @@ export async function sincronizzaImpostazioni() {
 
   localStorage.setItem(CHIAVE_META, JSON.stringify(meta));
   if (daInviare) await caricaImpostazioni();
+  if (!tabellaMancante) impostaStato('attiva');
+  // Avvisa l'app (anche per sincronizzazioni partite da un salvataggio) di rileggere le impostazioni
+  if (cambiatoLocale && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
   return cambiatoLocale;
 }

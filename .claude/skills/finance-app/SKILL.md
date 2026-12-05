@@ -113,7 +113,24 @@ Lo script crea ruoli `anon/authenticated` e `auth.uid()` finti, salta `pgcrypto`
 esegue la migrazione due volte (idempotenza) e verifica saldi, obiettivi, lotti, compare-and-swap,
 rollback su errore e re-invio idempotente.
 
-## 7. Limiti noti (non regressioni)
+## 7. Icona dell'app
+Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
+```bash
+T=<scratchpad>/icone && mkdir -p $T && cd $T && npm init -y >/dev/null && npm i @resvg/resvg-js@2
+cp <repo>/.claude/skills/finance-app/scripts/genera-icone.mjs $T/ && node genera-icone.mjs <repo>/public
+```
+Genera `icon-512/192.png`, `apple-touch-icon.png` (quadrate, senza trasparenza: iOS/Android le arrotondano da soli),
+`favicon.png/.svg` (arrotondate). Poi alza `VERSIONE` in `public/sw.js`. Su iPhone l'icona della PWA già installata
+si aggiorna solo rimuovendola e riaggiungendola alla schermata Home.
+
+## 8. AI (Gemini)
+- Ogni nuova funzione AI usa `chiamaGeminiJSON(prompt)` di `utils/aiAdvisor.js` (fallback tra modelli, retry 429/503,
+  chiave nell'header). Chiedi SEMPRE un JSON con struttura esplicita e **valida la risposta** (es. importi che
+  sommano al totale, solo ticker noti) prima di mostrarla.
+- Salva l'ultima risposta in localStorage con un'impronta degli input, per mostrarla offline e segnalare quando è superata.
+- Mostra sempre "non è consulenza finanziaria" e non modificare dati in automatico in base alla risposta.
+
+## 9. Limiti noti (non regressioni)
 - Lo storico ETF è convertito al cambio attuale (approssimazione dichiarata nel grafico).
 - Le scadenze dopo un "clamp" a fine mese restano sul giorno ridotto (31 → 28 → 28…).
 - Il PAC recuperato dopo giorni di assenza usa il prezzo del giorno di recupero.

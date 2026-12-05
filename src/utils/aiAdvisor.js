@@ -176,64 +176,156 @@ RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, se
 }
 `;
 
-  // 5. Chiamata alle API di Google Gemini (Modelli Flash 2026 attivi a costo zero)
-  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
-  let lastError = null;
+  // 5. Chiamata a Gemini; il risultato resta in cache per la consultazione offline immediata
+  const parsed = await chiamaGeminiJSON(promptKnowledgeBase, apiKey);
+  parsed.dataCheckup = new Date().toISOString();
+  localStorage.setItem('finance_app_ai_checkup', JSON.stringify(parsed));
+  return parsed;
+}
 
-  for (const model of models) {
+const MODELLI_GEMINI = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
+
+function leggiChiaveGemini() {
+  const apiKey = (localStorage.getItem('finance_app_gemini_api_key') || '').trim();
+  if (!apiKey) throw new Error('Chiave API Google Gemini non configurata. Inseriscila nelle Impostazioni.');
+  return apiKey;
+}
+
+/**
+ * Invia un prompt a Gemini e ritorna la risposta come oggetto JSON.
+ * Prova più modelli (con un nuovo tentativo sugli errori transitori 429/503).
+ * La chiave va nell'header, non nell'URL: non finisce in cronologia, log di rete o proxy.
+ */
+export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { temperature = 0.2 } = {}) {
+  let lastError = null;
+  for (const model of MODELLI_GEMINI) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        // Chiave nell'header (non nell'URL): non finisce in cronologia, log di rete o proxy
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        const res = await fetch(url, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: promptKnowledgeBase }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: 'application/json'
-            }
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature, responseMimeType: 'application/json' }
           })
         });
-
         if (!res.ok) {
           const errText = await res.text();
-          // Se 503 o 429 transitorio, riprova dopo breve pausa
           if ((res.status === 503 || res.status === 429) && attempt === 0) {
             await new Promise(r => setTimeout(r, 1200));
             continue;
           }
-          throw new Error(`Errore API Gemini (${res.status}): ${errText}`);
+          // Chiave errata o non autorizzata: inutile provare altri modelli
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            const e = new Error(`Chiave API Gemini non valida o non autorizzata (${res.status}).`);
+            e.definitivo = true;
+            throw e;
+          }
+          throw new Error(`Errore API Gemini (${res.status}): ${errText.slice(0, 200)}`);
         }
-
         const json = await res.json();
         const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!rawText) throw new Error('Risposta vuota da Gemini AI.');
-
-        // Pulizia eventuale markdown
-        const cleaned = rawText.replace(/```json|```/gi, '').trim();
-        const parsed = JSON.parse(cleaned);
-
-        // Aggiungi timestamp e modello
-        parsed.dataCheckup = new Date().toISOString();
+        const parsed = JSON.parse(rawText.replace(/```json|```/gi, '').trim());
         parsed.modelloUsato = model;
-
-        // Salva nel localStorage per accesso offline immediato a 0ms
-        localStorage.setItem('finance_app_ai_checkup', JSON.stringify(parsed));
-
         return parsed;
       } catch (err) {
+        if (err.definitivo) throw err;
         lastError = err;
         console.warn(`Tentativo con modello ${model} (tentativo ${attempt + 1}) fallito:`, err);
-        if (attempt === 0) {
-          await new Promise(r => setTimeout(r, 800));
-        }
+        if (attempt === 0) await new Promise(r => setTimeout(r, 800));
       }
     }
   }
+  throw lastError || new Error('Gemini non ha risposto. Riprova tra poco.');
+}
 
-  throw lastError || new Error('Impossibile completare il checkup AI. Verifica la chiave API.');
+// ============================================================
+// Valutazione AI dello Smart Rebalancing PAC
+// ============================================================
+const CHIAVE_REBALANCING = 'finance_app_ai_rebalancing';
+
+/** Impronta dei dati di input: se cambia, la valutazione salvata è da aggiornare. */
+export function improntaRebalancing({ allocazioni = [], pacMese = 0 }) {
+  return JSON.stringify([Math.round(pacMese), ...allocazioni.map(a => [a.simbolo, Math.round(a.pesoTarget), Math.round(a.pesoAttuale)])]);
+}
+
+export function getUltimaValutazioneRebalancing() {
+  try {
+    return JSON.parse(localStorage.getItem(CHIAVE_REBALANCING) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chiede a Gemini una valutazione della ripartizione target e del prossimo versamento.
+ * @param {object} p
+ * @param {Array} p.allocazioni  [{simbolo, nome, valore, pesoAttuale, pesoTarget, quotaPac, pmc, prezzo, rendimentoPerc}]
+ * @param {number} p.pacMese     importo mensile del PAC
+ * @param {boolean} p.pacStimato true se il PAC è un importo d'esempio
+ */
+export async function valutaRebalancingAI({ allocazioni = [], pacMese = 0, pacStimato = false }) {
+  const apiKey = leggiChiaveGemini();
+  const fmt = (v) => Number(v || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 });
+  const valoreTot = allocazioni.reduce((s, a) => s + Number(a.valore || 0), 0);
+
+  const righe = allocazioni.map(a =>
+    `- ${a.simbolo} (${a.nome || 'n.d.'}): valore ${fmt(a.valore)} €, peso attuale ${fmt(a.pesoAttuale)}%, peso target ${fmt(a.pesoTarget)}%, ` +
+    `prezzo medio di carico ${fmt(a.pmc)} €, prezzo attuale ${fmt(a.prezzo)} €, rendimento ${fmt(a.rendimentoPerc)}%, ` +
+    `quota suggerita dall'algoritmo per il prossimo versamento ${fmt(a.quotaPac)} €`
+  ).join('\n');
+
+  const prompt = `Sei un consulente indipendente esperto di ETF e piani di accumulo per un investitore italiano (tassazione 26%, orizzonte lungo, strategia passiva).
+
+PORTAFOGLIO ETF ATTUALE (valore totale ${fmt(valoreTot)} €):
+${righe}
+
+VERSAMENTO PAC MENSILE: ${fmt(pacMese)} €${pacStimato ? ' (importo indicativo: nessun PAC automatico collegato)' : ''}.
+L'algoritmo dell'app divide il versamento in proporzione allo scostamento di ciascun ETF dal proprio peso target, senza mai vendere.
+
+COMPITI:
+1. Valuta la ripartizione TARGET: diversificazione geografica e settoriale, sovrapposizioni tra gli ETF (es. un ETF globale che contiene già l'S&P 500), concentrazione del rischio, coerenza con un portafoglio di lungo periodo. Riconosci gli ETF dal ticker se possibile; se non li riconosci dillo senza inventare.
+2. Conferma o correggi la divisione del PROSSIMO versamento. La somma degli importi DEVE essere esattamente ${fmt(pacMese)} €, ogni importo >= 0, usa solo i ticker elencati.
+3. Segnala eventuali avvisi concreti (pesi target incoerenti, ETF ridondanti, eccessiva concentrazione). Nessun consiglio su singole azioni o market timing.
+
+Rispondi in italiano, ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
+{
+  "giudizio": "Buono",
+  "sintesi": "Massimo 3 frasi sulla qualità della ripartizione target.",
+  "versamento": [ { "simbolo": "TICKER", "importo": 0, "motivo": "frase breve" } ],
+  "avvisi": [ "avviso concreto" ],
+  "consigli": [ "consiglio pratico" ]
+}`;
+
+  const r = await chiamaGeminiJSON(prompt, apiKey);
+
+  // Validazione: solo ticker noti, importi >= 0, somma riportata esattamente al PAC
+  const simboli = new Set(allocazioni.map(a => a.simbolo));
+  let versamento = (Array.isArray(r.versamento) ? r.versamento : [])
+    .filter(v => simboli.has(v?.simbolo))
+    .map(v => ({ simbolo: v.simbolo, importo: Math.max(0, Number(v.importo) || 0), motivo: String(v.motivo || '') }));
+  const somma = versamento.reduce((s, v) => s + v.importo, 0);
+  if (somma > 0 && pacMese > 0) {
+    versamento = versamento.map(v => ({ ...v, importo: Math.round((v.importo / somma) * pacMese * 100) / 100 }));
+    const scarto = Math.round((pacMese - versamento.reduce((s, v) => s + v.importo, 0)) * 100) / 100;
+    if (scarto && versamento.length) versamento[0].importo = Math.round((versamento[0].importo + scarto) * 100) / 100;
+  } else {
+    versamento = [];
+  }
+
+  const risultato = {
+    giudizio: String(r.giudizio || ''),
+    sintesi: String(r.sintesi || ''),
+    versamento,
+    avvisi: (Array.isArray(r.avvisi) ? r.avvisi : []).map(String).slice(0, 5),
+    consigli: (Array.isArray(r.consigli) ? r.consigli : []).map(String).slice(0, 5),
+    data: new Date().toISOString(),
+    modelloUsato: r.modelloUsato,
+    impronta: improntaRebalancing({ allocazioni, pacMese })
+  };
+  localStorage.setItem(CHIAVE_REBALANCING, JSON.stringify(risultato));
+  return risultato;
 }
 
 export function getUltimoCheckupAI() {

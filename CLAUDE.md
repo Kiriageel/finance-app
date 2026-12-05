@@ -29,7 +29,9 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/date.js` | `avanzaScadenza`, `importoMensile`, `meseCorrenteYM` |
 | `src/utils/etf.js` | `riepilogoETF`, `ultimoPrezzoEseguito` |
 | `supabase_schema.sql` + `supabase/migrations/*.sql` | Schema; le migrazioni vanno eseguite a mano nel SQL Editor di Supabase |
-| `public/sw.js` | Service worker (shell + `/assets` in cache; Supabase e `/api` mai in cache) |
+| `public/sw.js` | Service worker (shell + `/assets` in cache; Supabase e `/api` mai in cache). Cambi a icone/shell → alza `VERSIONE` |
+| `src/utils/aiAdvisor.js` | Gemini: `chiamaGeminiJSON(prompt)` (riusala per ogni nuova funzione AI), checkup, `valutaRebalancingAI` |
+| `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
 - `conti.saldo_iniziale` è in realtà il **saldo attuale**: ogni movimento lo modifica.

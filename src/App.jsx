@@ -501,7 +501,6 @@ export default function App() {
     // 2) Impostazioni dal cloud (budget, mutuo, stipendio, pesi ETF) e poi 3) dati freschi dal server
     ultimaSyncImpostazioniRef.current = Date.now();
     sincronizzaImpostazioni()
-      .then(cambiate => { if (cambiate) setVersioneImpostazioni(v => v + 1); })
       .catch(err => console.warn('[impostazioni] sync non riuscita', err));
     caricaTutto(true);
   }, [session?.user?.id, caricaTutto, applicaPatch]);
@@ -525,13 +524,19 @@ export default function App() {
     inviaCoda().then(inviate => { if (inviate) ricaricaTabelle(['transazioni', 'conti', 'obiettivi', 'investimenti_finanziari']); });
   }, [isOnline, session?.user?.id, inviaCoda, ricaricaTabelle]);
 
+  // Impostazioni arrivate da un altro dispositivo (da qualunque sincronizzazione): rimonta i tab
+  useEffect(() => {
+    const onAggiornate = () => setVersioneImpostazioni(v => v + 1);
+    window.addEventListener('finance-impostazioni-aggiornate', onAggiornate);
+    return () => window.removeEventListener('finance-impostazioni-aggiornate', onAggiornate);
+  }, []);
+
   // Rientrando nell'app (es. dopo aver usato l'altro dispositivo) riallinea le impostazioni, max 1 volta al minuto
   useEffect(() => {
     if (isAppHidden || !session?.user?.id || !navigator.onLine) return;
     if (Date.now() - ultimaSyncImpostazioniRef.current < 60 * 1000) return;
     ultimaSyncImpostazioniRef.current = Date.now();
     sincronizzaImpostazioni()
-      .then(cambiate => { if (cambiate) setVersioneImpostazioni(v => v + 1); })
       .catch(() => {});
   }, [isAppHidden, session?.user?.id]);
 

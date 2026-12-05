@@ -1,7 +1,7 @@
 // Mock minimale: registra le chiamate e simula un DB in memoria
 export const db = { transazioni: new Map(), conti: new Map(), obiettivi: new Map(), impostazioni: null };
 export const log = [];
-export const ctl = { rpcMode: 'ok', failNext: null };
+export const ctl = { rpcMode: 'ok', failNext: null, impMancante: false };
 function res(data, error = null) { return { data, error }; }
 function builder(table) {
   const st = { table, op: 'select', filters: [], payload: null, opts: {} };
@@ -20,6 +20,7 @@ function builder(table) {
 function exec(st) {
   log.push(`${st.op}:${st.table}`);
   if (st.table === 'impostazioni_utente') {
+    if (ctl.impMancante) return res(null, { code: 'PGRST205', message: "Could not find the table 'public.impostazioni_utente'" });
     if (st.op === 'select') return res(db.impostazioni);
     if (st.op === 'upsert') { db.impostazioni = { dati: st.payload.dati }; return res(null); }
   }
