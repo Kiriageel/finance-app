@@ -8,13 +8,18 @@ import DiagnosticaCard from './DiagnosticaCard';
 import { hashPin } from './PinLockScreen';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { supabase } from '../supabaseClient';
-import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
+import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { ultimoPrezzoEseguito } from '../utils/etf';
 import { salvaImpostazione, riprovaSincronizzazione, getStatoSincronizzazione } from '../utils/impostazioni';
 import { leggiStatoNotifiche, attivaNotifiche, disattivaNotifiche, aggiornaPreferenzeNotifiche, inviaNotificaProva } from '../utils/notifiche';
 import ManigliaFoglio from './ManigliaFoglio';
-import { salvaBackup, scaricaBackup, ultimoBackup } from '../utils/backup';
+import {
+  salvaBackup, scaricaBackup, ultimoBackup, costruisciBackup, preparaRipristino, ripristinaBackup, rimappaBudget,
+  riepilogoRighe, riepilogoBackup, testoRiepilogo, idNuovi, scaricaFileJSON
+} from '../utils/backup';
+import { leggiBudget } from '../utils/budget';
+import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } from '../utils/cacheLocale';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -280,170 +285,103 @@ export default function ImpostazioniTab({
     notify('Portafoglio esportato in CSV per Excel!');
   }
 
+  // Copia dei dati di prima dell'ultimo ripristino (salvata sul dispositivo) per poter tornare indietro
+  const [copiaRipristino, setCopiaRipristino] = useState(null);
+  useEffect(() => { leggiCopiaRipristino().then(setCopiaRipristino); }, []);
+  const riepilogoCopia = useMemo(() => {
+    try { return copiaRipristino ? testoRiepilogo(riepilogoBackup(copiaRipristino.backup)) : ''; } catch { return ''; }
+  }, [copiaRipristino]);
+
+  /** Sostituisce i dati con il backup. Ritorna l'esito, o null se l'utente rinuncia. */
+  async function eseguiRipristino(backup, { conCopia }) {
+    setImporting(true);
+    try {
+      if (conCopia && (conti.length > 0 || transazioni.length > 0)) {
+        try {
+          // Prima la copia, scritta davvero sul dispositivo: solo dopo si tocca il database
+          await salvaCopiaRipristino(costruisciBackup(datiBackup));
+        } catch (err) {
+          if (!confirm(`Non riesco a salvare sul dispositivo la copia dei dati attuali (${err.message || err}).\n\nProcedere comunque? Senza copia non potrai tornare indietro.`)) return null;
+        }
+      }
+      const budgetPrima = leggiBudget();
+      const esito = await ripristinaBackup(backup);
+      // Il budget è legato agli id delle categorie: se sono cambiati, lo si ricollega per nome
+      const budgetDopo = rimappaBudget(budgetPrima, categorie, esito.categorie);
+      if (JSON.stringify(budgetDopo) !== JSON.stringify(budgetPrima)) {
+        salvaImpostazione('finance_app_budget_categorie', JSON.stringify(budgetDopo));
+      }
+      return esito;
+    } finally {
+      setImporting(false);
+      setCopiaRipristino(await leggiCopiaRipristino());
+      onRefresh();
+    }
+  }
+
+  function erroreRipristino(err) {
+    console.error(err);
+    notify(
+      `Ripristino non riuscito: ${err.message || err}. ${err.parziale
+        ? 'I dati potrebbero essere incompleti: usa «Torna a questi dati» nella copia qui sotto.'
+        : 'I dati attuali non sono stati modificati.'}`,
+      'error'
+    );
+  }
+
   async function importaBackupJSON(e) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     let backup;
+    let preparato;
     try {
-      const text = await file.text();
-      backup = JSON.parse(text);
-      if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
-        throw new Error('Struttura JSON non riconosciuta');
-      }
+      backup = JSON.parse(await file.text());
+      preparato = preparaRipristino(backup, { nuovoId: idNuovi }); // solo per controllare e riassumere il file
     } catch (err) {
-      notify(err.message || 'File JSON non valido', 'error');
-      e.target.value = '';
+      notify(err instanceof SyntaxError ? 'Il file non è un JSON valido' : (err.message || 'File non valido'), 'error');
       return;
     }
 
-    if (!confirm('Importare il file JSON? I dati attuali verranno sostituiti con quelli del backup.\n\nPrima del ripristino verrà scaricata automaticamente una copia di sicurezza dei dati attuali.')) {
-      e.target.value = '';
-      return;
-    }
+    const quando = backup.dataEsportazione && !Number.isNaN(Date.parse(backup.dataEsportazione))
+      ? ` del ${new Date(backup.dataEsportazione).toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+      : '';
+    const messaggio = [
+      `Ripristinare il backup${quando}?`,
+      `Contiene: ${testoRiepilogo(riepilogoRighe(preparato.righe))}.`,
+      preparato.avvisi.length ? `Attenzione: ${preparato.avvisi.join('; ')}.` : '',
+      `Sostituirà tutti i dati attuali (${conti.length} conti, ${transazioni.length} movimenti). Prima ne verrà salvata una copia su questo dispositivo, per poter tornare indietro.`
+    ].filter(Boolean).join('\n\n');
+    if (!confirm(messaggio)) return;
 
-    setImporting(true);
     try {
-      // Rete di sicurezza: il ripristino cancella tutto e reinserisce riga per riga;
-      // se si interrompe a metà (rete, file parziale) i dati attuali restano recuperabili.
-      if (conti.length > 0 || transazioni.length > 0) {
-        esportaBackupJSON(`FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, null);
+      const esito = await eseguiRipristino(backup, { conCopia: true });
+      if (esito) {
+        notify(`Backup ripristinato: ${testoRiepilogo(esito.riepilogo)}.${esito.atomico ? '' : ' Esegui la migrazione 20261209 per un ripristino "tutto o niente".'}`);
       }
-
-      const emptyUuid = '00000000-0000-0000-0000-000000000000';
-      assertOk(await supabase.from('transazioni').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('spese_ricorrenti').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('investimenti_fisici').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('investimenti_finanziari').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('categorie_investimento').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('obiettivi').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('conti').delete().neq('id', emptyUuid));
-      assertOk(await supabase.from('categorie').delete().neq('id', emptyUuid));
-
-      // 1. Conti
-      const mappaConti = {};
-      for (const c of backup.conti || []) {
-        const data = assertOk(await supabase.from('conti').insert({
-          nome: c.nome,
-          saldo_iniziale: c.saldoIniziale ?? 0
-        }).select().single());
-        if (data) mappaConti[c.nome] = data.id;
-      }
-
-      // 2. Categorie
-      const mappaCat = {};
-      for (const cat of backup.categorie || []) {
-        const data = assertOk(await supabase.from('categorie').insert({
-          nome: cat.nome,
-          is_entrata: !!cat.isEntrata,
-          icona: cat.icona || 'tag',
-          colore_hex: cat.coloreHex || '#3B82F6'
-        }).select().single());
-        if (data) mappaCat[cat.nome] = data.id;
-      }
-
-      // 3. Transazioni
-      const txPayload = (backup.transazioni || []).map(t => ({
-        importo: t.importo,
-        data: parseAppleOrISODate(t.data),
-        nota: t.nota || '',
-        tags: t.tags || [],
-        conto_id: t.contoNome ? mappaConti[t.contoNome] || null : null,
-        categoria_id: t.categoriaNome ? mappaCat[t.categoriaNome] || null : null
-      }));
-      if (txPayload.length > 0) {
-        assertOk(await supabase.from('transazioni').insert(txPayload));
-      }
-
-      // 4. Investimenti Fisici + Categorie Collezione
-      const catFisicheSet = new Set((backup.categorieInvestimento || []).map(c => c.nome).filter(Boolean));
-      for (const f of backup.investimentiFisici || []) {
-        if (f.categoria) catFisicheSet.add(f.categoria);
-        const dataAcq = parseAppleOrISODate(f.dataAcquisto);
-        const fIns = assertOk(await supabase.from('investimenti_fisici').insert({
-          nome: f.nome,
-          categoria: f.categoria || 'Collezionismo',
-          prezzo_acquisto: f.prezzoAcquisto ?? 0,
-          data_acquisto: dataAcq,
-          valore_stimato: f.valoreStimato ?? 0,
-          is_venduto: f.isVenduto || false
-        }).select().single());
-
-        if (fIns) {
-          const storicoRows = Array.isArray(f.storicoValori) && f.storicoValori.length > 0
-            ? f.storicoValori.map(s => ({
-                investimento_id: fIns.id,
-                data: parseAppleOrISODate(s.data),
-                valore: s.valore ?? 0
-              }))
-            : [{ investimento_id: fIns.id, data: dataAcq, valore: f.valoreStimato ?? 0 }];
-          assertOk(await supabase.from('storico_valori_fisici').insert(storicoRows));
-        }
-      }
-      for (const nomeCatInv of catFisicheSet) {
-        assertOk(await supabase.from('categorie_investimento').insert({ nome: nomeCatInv }));
-      }
-
-      // 5. ETF + Lotti
-      const mappaEtf = {};
-      for (const etf of backup.investimentiFinanziari || []) {
-        const eIns = assertOk(await supabase.from('investimenti_finanziari').insert({
-          simbolo: etf.simbolo, nome: etf.nome
-        }).select().single());
-        if (eIns) {
-          mappaEtf[etf.simbolo] = eIns.id;
-          if (etf.movimenti?.length) {
-            const movPayload = etf.movimenti.map(m => ({
-              etf_id: eIns.id,
-              data: parseAppleOrISODate(m.data),
-              importo_investito: m.importoInvestito,
-              prezzo_eseguito: m.prezzoEseguito,
-              quantita_comprata: m.quantitaComprata
-            }));
-            assertOk(await supabase.from('movimenti_etf').insert(movPayload));
-          }
-        }
-      }
-
-      // 6. Obiettivi
-      const mappaOb = {};
-      for (const ob of backup.obiettivi || []) {
-        const oIns = assertOk(await supabase.from('obiettivi').insert({
-          nome: ob.nome, importo_target: ob.importoTarget ?? 0, importo_attuale: ob.importoAttuale ?? 0
-        }).select().single());
-        if (oIns) mappaOb[ob.nome] = oIns.id;
-      }
-
-      // 7. Spese ricorrenti (se presenti nel backup)
-      if (Array.isArray(backup.speseRicorrenti) && backup.speseRicorrenti.length > 0) {
-        const spesePayload = backup.speseRicorrenti
-          .filter(s => s.contoNome && mappaConti[s.contoNome])
-          .map(s => ({
-            nome: s.nome,
-            importo: s.importo,
-            frequenza: s.frequenza || 'Mensile',
-            data_prossima_scadenza: parseAppleOrISODate(s.dataProssimaScadenza),
-            conto_id: mappaConti[s.contoNome],
-            categoria_id: s.categoriaNome ? mappaCat[s.categoriaNome] || null : null,
-            conto_destinazione_id: s.contoDestinazioneNome ? mappaConti[s.contoDestinazioneNome] || null : null,
-            etf_collegato_id: s.etfSimbolo ? mappaEtf[s.etfSimbolo] || null : null,
-            obiettivo_collegato_id: s.obiettivoNome ? mappaOb[s.obiettivoNome] || null : null
-          }));
-        if (spesePayload.length > 0) {
-          assertOk(await supabase.from('spese_ricorrenti').insert(spesePayload));
-        }
-      }
-
-      notify('Backup ripristinato con successo sul Cloud!');
-      onRefresh();
     } catch (err) {
-      console.error(err);
-      notify(err.message || 'Errore durante importazione backup', 'error');
-    } finally {
-      setImporting(false);
-      e.target.value = '';
+      erroreRipristino(err);
     }
   }
+
+  async function tornaAllaCopia() {
+    if (!copiaRipristino) return;
+    if (!confirm(`Tornare ai dati di prima del ripristino?\n\n${riepilogoCopia}.\n\nI dati attuali verranno sostituiti.`)) return;
+    try {
+      const esito = await eseguiRipristino(copiaRipristino.backup, { conCopia: false });
+      if (esito) notify(`Dati di prima ripristinati: ${testoRiepilogo(esito.riepilogo)}.`);
+    } catch (err) {
+      erroreRipristino(err);
+    }
+  }
+
+  async function eliminaCopia() {
+    if (!confirm('Eliminare dal dispositivo la copia dei dati di prima del ripristino?')) return;
+    await cancellaCopiaRipristino();
+    setCopiaRipristino(null);
+  }
+
 
   if (sezione === 'categorie') {
     return <GestioneCategorieView categorie={categorie} transazioni={transazioni} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
@@ -547,6 +485,40 @@ export default function ImpostazioniTab({
             <input type="file" accept=".json,application/json" onChange={importaBackupJSON} disabled={importing} className="hidden" />
           </label>
         </div>
+
+        {copiaRipristino && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
+            <p className="text-xs text-amber-100/90 leading-relaxed">
+              <strong>Copia di prima del ripristino</strong> ({new Date(copiaRipristino.creataIl).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}),
+              salvata su questo dispositivo{riepilogoCopia ? `: ${riepilogoCopia}` : ''}. Se il ripristino non ti convince, puoi tornare a questi dati.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={importing}
+                onClick={tornaAllaCopia}
+                className="py-2 px-3.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold rounded-xl transition disabled:opacity-50"
+              >
+                Torna a questi dati
+              </button>
+              <button
+                type="button"
+                onClick={() => scaricaFileJSON(copiaRipristino.backup, `FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date(copiaRipristino.creataIl).toISOString().slice(0, 10)}.json`)}
+                className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition"
+              >
+                Scarica
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={eliminaCopia}
+                className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
+              >
+                Elimina copia
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* VALORE ORARIO LAVORATIVO (CCNL & COSTO DEL TEMPO) */}

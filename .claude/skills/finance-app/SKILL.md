@@ -127,6 +127,10 @@ Lo script crea ruoli `anon/authenticated` e `auth.uid()` finti, salta `pgcrypto`
 esegue la migrazione due volte (idempotenza) e verifica saldi, obiettivi, lotti, compare-and-swap,
 rollback su errore e re-invio idempotente.
 
+Ripristino del backup (`20261209_ripristino_backup.sql`), stessa cartella `$T` con `test-sql-ripristino.mjs` copiato:
+`node test-sql-ripristino.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261209_ripristino_backup.sql`
+(due utenti, tutto o niente, id già usati da un altro account → 23505, niente esecuzione senza login).
+
 ## 7. Icona dell'app
 Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
 ```bash

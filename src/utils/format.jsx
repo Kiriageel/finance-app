@@ -1,21 +1,8 @@
 import React from 'react';
 import { Watch, Car, Palette, Puzzle, Package, Layers, Sparkles } from 'lucide-react';
 
-/**
- * Converte timestamp Apple CoreData/Swift (secondi dal 2001-01-01) o stringhe ISO in ISO string JS.
- */
-export function parseAppleOrISODate(val) {
-  if (!val && val !== 0) return new Date().toISOString();
-  if (typeof val === 'number') {
-    // Swift JSONEncoder usa timeIntervalSinceReferenceDate (1 Gen 2001 = 978307200 sec Unix)
-    if (val < 2000000000) {
-      return new Date((val + 978307200) * 1000).toISOString();
-    }
-    return new Date(val).toISOString();
-  }
-  const parsed = new Date(val);
-  return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
-}
+// Spostata in utils/date.js (serve anche al ripristino, che gira senza JSX nei test)
+export { parseAppleOrISODate } from './date';
 
 export function formatCurrency(val, hidden = false) {
   if (hidden) return '**** €';

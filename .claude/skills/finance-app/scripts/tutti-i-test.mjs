@@ -13,7 +13,8 @@ const TEST = [
   ['test-notifiche-report.mjs', url('.')],
   ['test-budget-backup.mjs', url('src/utils')],
   ['test-categorie.mjs', url('src/utils')],
-  ['test-registro-errori.mjs', url('src/utils')]
+  ['test-registro-errori.mjs', url('src/utils')],
+  ['test-ripristino.mjs', url('src/utils')]
 ];
 
 let falliti = 0;

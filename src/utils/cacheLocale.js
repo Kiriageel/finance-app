@@ -62,3 +62,27 @@ export async function cancellaSnapshot() {
     /* niente da fare */
   }
 }
+
+// ---------- Copia dei dati di prima di un ripristino ----------
+// Salvata qui (e non con un download) perché su iPhone il salvataggio di un file richiede un tocco
+// e potrebbe non concludersi: il ripristino parte solo dopo che questa copia è davvero scritta.
+const CHIAVE_COPIA = '__copia_prima_del_ripristino';
+
+/** Salva la copia; a differenza della cache, se non riesce lancia un errore. */
+export async function salvaCopiaRipristino(backup) {
+  await conStore('readwrite', s => s.put({ creataIl: Date.now(), backup }, CHIAVE_COPIA));
+}
+
+export async function leggiCopiaRipristino() {
+  try {
+    return (await conStore('readonly', s => s.get(CHIAVE_COPIA))) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function cancellaCopiaRipristino() {
+  try {
+    await conStore('readwrite', s => s.delete(CHIAVE_COPIA));
+  } catch {}
+}

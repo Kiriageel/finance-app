@@ -36,3 +36,17 @@ export function importoMensile(spesa) {
 export function meseCorrenteYM(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
+
+/** Data dei backup (ISO, oppure secondi dal 2001 dell'app SwiftUI) → ISO; non valida = adesso. */
+export function parseAppleOrISODate(val) {
+  if (!val && val !== 0) return new Date().toISOString();
+  if (typeof val === 'number') {
+    // Swift JSONEncoder usa timeIntervalSinceReferenceDate (1 Gen 2001 = 978307200 sec Unix)
+    if (val < 2000000000) {
+      return new Date((val + 978307200) * 1000).toISOString();
+    }
+    return new Date(val).toISOString();
+  }
+  const parsed = new Date(val);
+  return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+}
