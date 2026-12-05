@@ -3,6 +3,7 @@ import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpR
 import { autoCategorizeTransaction } from '../utils/categorizer';
 import { registraMovimenti } from '../utils/operazioni';
 import { formatCurrency, formatDateIT } from '../utils/format';
+import ManigliaFoglio from './ManigliaFoglio';
 
 const chiaveDuplicato = (data, importo, nota) =>
   `${String(data || '').substring(0, 10)}|${Number(importo).toFixed(2)}|${String(nota || '').trim().toLowerCase()}`;
@@ -244,8 +245,9 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
   const targetContoNome = conti.find(c => c.id === contoId)?.nome || 'Conto';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">

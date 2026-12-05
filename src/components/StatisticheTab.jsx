@@ -11,6 +11,11 @@ import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvis
 import { Bot } from 'lucide-react';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
+import ManigliaFoglio from './ManigliaFoglio';
+
+// Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
+const paletteUscite = ['#EF4444', '#3B82F6', '#F97316', '#A855F7', '#EC4899', '#EAB308', '#6366F1', '#8B5CF6'];
+const paletteEntrate = ['#10B981', '#34D399', '#14B8A6', '#06B6D4', '#22C55E', '#84CC16'];
 
 export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
@@ -79,8 +84,6 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
-  const paletteUscite = ['#EF4444', '#3B82F6', '#F97316', '#A855F7', '#EC4899', '#EAB308', '#6366F1', '#8B5CF6'];
-  const paletteEntrate = ['#10B981', '#34D399', '#14B8A6', '#06B6D4', '#22C55E', '#84CC16'];
 
   const mesiDivisore = useMemo(() => {
     if (periodoFiltro === 0) return 1.0;
@@ -1245,7 +1248,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {/* MODALE DETTAGLIO CATEGORIA (TORTA) */}
       {dettaglioCat && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-t-3xl md:rounded-3xl p-6 space-y-5">
+          <div className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-t-3xl md:rounded-3xl p-6 space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+            <ManigliaFoglio onClose={() => setDettaglioCat(null)} />
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2.5">
                 <span className="w-4 h-4 rounded-full" style={{ backgroundColor: dettaglioCat.color }} />
@@ -1286,8 +1290,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
       {/* MODALE POP-UP TESTO COMPLETO PILASTRO AI */}
       {pilastroDettaglio && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-150">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+            <ManigliaFoglio onClose={() => setPilastroDettaglio(null)} />
             <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${pilastroDettaglio.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
@@ -1356,8 +1361,9 @@ function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-t-3xl md:rounded-3xl p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="font-bold text-base flex items-center gap-2">
             <Target className="w-4 h-4 text-blue-500" />

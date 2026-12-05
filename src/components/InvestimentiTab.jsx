@@ -11,6 +11,7 @@ import { importoMensile } from '../utils/date';
 import { riepilogoETF } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalancing } from '../utils/aiAdvisor';
+import ManigliaFoglio from './ManigliaFoglio';
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
@@ -882,8 +883,9 @@ function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-lg">Nuovo Asset Fisico</h3>
           <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1002,8 +1004,9 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
   const storico = (asset.storico_valori_fisici || []).slice().sort((a, b) => new Date(b.data) - new Date(a.data));
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-lg">Dettaglio Asset</h3>
@@ -1127,8 +1130,9 @@ function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, nascond
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-xl">Apprezzamento Collezione</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1207,8 +1211,9 @@ function AddETFModal({ onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-lg">Nuovo ETF</h3>
           <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1311,8 +1316,9 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <div>
             <div className="flex items-center gap-2">
@@ -1523,8 +1529,9 @@ function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nascondiDa
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-xl">Il Tuo Futuro (ETF)</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1579,8 +1586,9 @@ function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIniziale, 
   const netto = lordo - tasse;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-5">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-xl">Simulatore Libero 🔮</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1655,8 +1663,9 @@ function AddObiettivoModal({ onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-sm space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-lg">Nuovo Obiettivo</h3>
           <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
@@ -1699,8 +1708,9 @@ function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+      <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
           <h3 className="font-bold text-lg">Modifica Obiettivo</h3>
           <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>

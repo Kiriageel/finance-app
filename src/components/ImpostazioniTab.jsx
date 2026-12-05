@@ -12,6 +12,8 @@ import { assertOk, parseDecimal } from '../utils/db';
 import { ultimoPrezzoEseguito } from '../utils/etf';
 import { salvaImpostazione, riprovaSincronizzazione, getStatoSincronizzazione } from '../utils/impostazioni';
 import { leggiStatoNotifiche, attivaNotifiche, disattivaNotifiche, aggiornaPreferenzeNotifiche, inviaNotificaProva } from '../utils/notifiche';
+import ManigliaFoglio from './ManigliaFoglio';
+import { salvaBackup, scaricaBackup, ultimoBackup } from '../utils/backup';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -174,117 +176,23 @@ export default function ImpostazioniTab({
     localStorage.setItem('finance_app_autolock', checked ? 'true' : 'false');
   }
 
-  // Unica fonte per il contenuto del backup (download locale e Google Drive usano lo stesso formato completo)
-  function costruisciBackup() {
-    const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
-    const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
-    const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
-    const mappaObId = Object.fromEntries(obiettivi.map(o => [o.id, o.nome]));
-
-    return {
-      dataEsportazione: new Date().toISOString(),
-      categorie: categorie.map(c => ({ nome: c.nome, isEntrata: c.is_entrata, icona: c.icona, coloreHex: c.colore_hex })),
-      conti: conti.map(c => ({ nome: c.nome, saldoIniziale: c.saldo_iniziale })),
-      transazioni: transazioni.map(t => ({
-        importo: t.importo,
-        data: t.data,
-        nota: t.nota || '',
-        tags: t.tags || [],
-        contoNome: mappaContiId[t.conto_id] || null,
-        categoriaNome: mappaCatId[t.categoria_id] || null
-      })),
-      categorieInvestimento: categorieInv.map(c => ({ nome: c.nome })),
-      investimentiFisici: invFisici.map(f => ({
-        nome: f.nome,
-        categoria: f.categoria,
-        prezzoAcquisto: f.prezzo_acquisto,
-        dataAcquisto: f.data_acquisto,
-        valoreStimato: f.valore_stimato,
-        isVenduto: f.is_venduto,
-        storicoValori: (f.storico_valori_fisici || []).map(s => ({ data: s.data, valore: s.valore }))
-      })),
-      investimentiFinanziari: invFinanziari.map(e => ({
-        simbolo: e.simbolo,
-        nome: e.nome,
-        movimenti: (e.movimenti_etf || []).map(m => ({
-          data: m.data,
-          importoInvestito: m.importo_investito,
-          prezzoEseguito: m.prezzo_eseguito,
-          quantitaComprata: m.quantita_comprata
-        }))
-      })),
-      obiettivi: obiettivi.map(o => ({
-        nome: o.nome,
-        importoTarget: o.importo_target,
-        importoAttuale: o.importo_attuale
-      })),
-      speseRicorrenti: speseRicorrenti.map(s => ({
-        nome: s.nome,
-        importo: s.importo,
-        frequenza: s.frequenza,
-        dataProssimaScadenza: s.data_prossima_scadenza,
-        contoNome: mappaContiId[s.conto_id] || null,
-        categoriaNome: mappaCatId[s.categoria_id] || null,
-        contoDestinazioneNome: mappaContiId[s.conto_destinazione_id] || null,
-        etfSimbolo: mappaEtfId[s.etf_collegato_id] || null,
-        obiettivoNome: mappaObId[s.obiettivo_collegato_id] || null
-      }))
-    };
-  }
+  // Backup: contenuto e salvataggio in utils/backup.js (condivisi con il promemoria mensile)
+  const datiBackup = { conti, categorie, transazioni, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti };
+  const [ultimoBackupFatto, setUltimoBackupFatto] = useState(ultimoBackup);
 
   function esportaBackupJSON(nomeFile, messaggio = 'Backup JSON esportato!') {
-    const blob = new Blob([JSON.stringify(costruisciBackup(), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = typeof nomeFile === 'string' ? nomeFile : `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // Da onClick arriva l'evento: in quel caso nome predefinito
+    scaricaBackup(datiBackup, typeof nomeFile === 'string' ? nomeFile : undefined);
+    setUltimoBackupFatto(ultimoBackup());
     if (messaggio) notify(messaggio);
   }
 
   async function salvaBackupSuDrive() {
-    const jsonStr = JSON.stringify(costruisciBackup(), null, 2);
-    const fileName = `FinanceBackup_${new Date().toISOString().slice(0, 10)}.json`;
-
-    // 1. Su mobile (iOS/Android): apre il foglio di condivisione nativo (dove selezionare Google Drive)
-    if (typeof navigator !== 'undefined' && navigator.canShare) {
-      try {
-        const file = new File([jsonStr], fileName, { type: 'application/json' });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: 'Backup FinanceApp',
-            text: 'Backup dati personali FinanceApp per Google Drive',
-            files: [file]
-          });
-          return notify('Backup condiviso con successo!');
-        }
-      } catch (err) {
-        if (err.name === 'AbortError') return;
-      }
-    }
-
-    // 2. Su Desktop: permette di scegliere direttamente la cartella Google Drive sincronizzata
-    if (typeof window !== 'undefined' && window.showSaveFilePicker) {
-      try {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: fileName,
-          types: [{
-            description: 'Backup JSON',
-            accept: { 'application/json': ['.json'] }
-          }]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(jsonStr);
-        await writable.close();
-        return notify('File salvato direttamente nella cartella Google Drive!');
-      } catch (err) {
-        if (err.name === 'AbortError') return;
-      }
-    }
-
-    // Fallback: download standard del file
-    esportaBackupJSON();
+    const esito = await salvaBackup(datiBackup);
+    setUltimoBackupFatto(ultimoBackup());
+    if (esito === 'condiviso') notify('Backup condiviso con successo!');
+    else if (esito === 'salvato') notify('File salvato nella cartella scelta!');
+    else if (esito === 'scaricato') notify('Backup JSON esportato!');
   }
 
   function esportaTransazioniCSV() {
@@ -609,6 +517,11 @@ export default function ImpostazioniTab({
           <h3 className="font-bold">Backup & Migrazione dall'App iOS</h3>
           <p className="text-xs text-zinc-400 mt-1">
             Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
+          </p>
+          <p className={`text-xs mt-2 font-semibold ${ultimoBackupFatto && Date.now() - ultimoBackupFatto.getTime() < 35 * 86400000 ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {ultimoBackupFatto
+              ? `Ultimo backup: ${ultimoBackupFatto.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`
+              : 'Nessun backup registrato: ti ricorderemo di farlo ogni mese.'}
           </p>
         </div>
 
@@ -1099,8 +1012,9 @@ export default function ImpostazioniTab({
 
       {/* MODALE IMPOSTAZIONE PIN */}
       {showPinModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-sm space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+            <ManigliaFoglio onClose={() => setShowPinModal(false)} />
             <div className="flex justify-between items-center">
               <h3 className="font-bold text-lg text-white">Imposta PIN di Sicurezza</h3>
               <button onClick={() => setShowPinModal(false)}><X className="w-5 h-5 text-zinc-400" /></button>

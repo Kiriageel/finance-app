@@ -71,7 +71,7 @@ export function pianificaNotifiche({ spese = [], iscrizioni = [], adesso = new D
         iscrizione: isc,
         messaggio: {
           titolo: `Il report di ${nomeMese(mese)} è pronto`,
-          corpo: 'Tocca per vedere entrate, uscite e risparmio del mese, con il commento di Gemini.',
+          corpo: 'Tocca per vedere entrate, uscite e risparmio del mese. Ricordati anche il backup mensile.',
           url: `/?report=${mese}`,
           tag: `report-${mese}`
         }

@@ -33,6 +33,9 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/aiAdvisor.js` | Gemini: `chiamaGeminiJSON(prompt)` (riusala per ogni nuova funzione AI), checkup, `valutaRebalancingAI` |
 | `src/utils/reportMensile.js` + `ReportMensileModal.jsx` (lazy) | Report mensile: numeri in locale (`calcolaReportMensile`, puro) + commento Gemini su richiesta |
 | `src/utils/notifiche.js` + `api/notifiche.js` | Web Push: iscrizione per dispositivo (tabella `push_iscrizioni`); cron Vercel giornaliero 17:00 UTC; logica pura in `api/_pianifica.js`. Env Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` |
+| `src/utils/budget.js` | `avvisiBudget`: soglie 80%/100% superate dai movimenti appena aggiunti (chiamata in `onPatch`) |
+| `src/utils/backup.js` | Backup JSON completo, `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata) |
+| `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
@@ -64,7 +67,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 4. Nuove funzioni SQL: in un **nuovo** file `supabase/migrations/AAAAMMGG_descrizione.sql`, idempotente
    (`create or replace`, `if not exists`), `security invoker`, `grant … to authenticated`. Il client deve
    continuare a funzionare se la migrazione non è ancora stata eseguita (fallback come in `operazioni.js`).
-5. Modali: `fixed inset-0 z-50`, chiusura con Esc, `animate-in fade-in` / `zoom-in-95` / `slide-in-from-bottom`
+5. Modali: `fixed inset-0 z-50`; su mobile pannello dal basso (`items-end md:items-center`, `rounded-t-3xl md:rounded-3xl`)
+   con `<ManigliaFoglio onClose={…} />` come primo figlio; chiusura con Esc, `animate-in fade-in` / `zoom-in-95` / `slide-in-from-bottom`
    (definite in `src/index.css`, il plugin tailwindcss-animate NON è installato). Toast `z-[70]`, PIN `z-[100]`.
    Mai `transform` sul wrapper dei tab (romperebbe i `position: fixed`).
 6. Ogni `useMemo`/`useCallback` deve avere dipendenze complete: un bug storico era un filtro non reattivo.
@@ -74,5 +78,5 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti` (sincronizzate) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.

@@ -106,6 +106,7 @@ senza migrazione, conversione valute, sincronizzazione impostazioni. Aggiungi l�
 Altri banchi di prova (stessa cartella, stesso comando `node --import ./register.mjs …`):
 - `test-ai.mjs file:///C:/Progetti/finance-app/src/utils/aiAdvisor.js` — validazione risposte Gemini (fetch simulato)
 - `test-notifiche-report.mjs file:///C:/Progetti/finance-app` — pianificazione notifiche (fuso di Roma) e report mensile
+- `test-budget-backup.mjs file:///C:/Progetti/finance-app/src/utils` — avvisi budget, serie del risparmio, promemoria backup
 
 ### Notifiche push
 - Mai inviare dal client: il server (`api/notifiche.js`) usa la service_role e il cron Vercel (`vercel.json` → `crons`).

@@ -20,6 +20,8 @@ import DashboardTab from './components/DashboardTab';
 import AggiungiTransazioneModal from './components/AggiungiTransazioneModal';
 import ContiTab from './components/ContiTab';
 import InvestimentiTab from './components/InvestimentiTab';
+import { avvisiBudget } from './utils/budget';
+import { salvaBackup } from './utils/backup';
 
 // I tab che usano Recharts (~560 KB) vengono caricati solo quando servono:
 // l'avvio dell'app e la Dashboard restano leggeri.
@@ -292,8 +294,29 @@ export default function App() {
    * Da chiamare dopo un salvataggio: applica subito la patch e riallinea in background
    * le tabelle coinvolte (raggruppando salvataggi ravvicinati in una sola richiesta).
    */
+  // Ultimi dati letti da onPatch (ref: onPatch resta stabile e non fa rirenderizzare i figli memo)
+  const datiPerAvvisiRef = useRef({ transazioni: [], categorie: [] });
+  datiPerAvvisiRef.current = { transazioni, categorie };
+  const avvisoBudgetTimerRef = useRef(null);
+
   const onPatch = useCallback((patch) => {
     if (!patch) return;
+    // Avviso budget in tempo reale: soglie 80% / 100% superate dai movimenti appena aggiunti
+    if (patch.transazioniAggiunte?.length) {
+      const avvisi = avvisiBudget({ ...datiPerAvvisiRef.current, aggiunte: patch.transazioniAggiunte });
+      if (avvisi.length) {
+        const a = avvisi.sort((x, y) => y.percentuale - x.percentuale)[0];
+        const testo = a.soglia >= 100
+          ? `Budget ${a.nome} superato: ${a.percentuale}% del limite mensile.`
+          : `Budget ${a.nome}: ${a.percentuale}% del limite, restano ${Math.max(0, a.limite - a.speso).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })} questo mese.`;
+        // Dopo la conferma "Operazione salvata", per non sovrascriverla subito
+        clearTimeout(avvisoBudgetTimerRef.current);
+        avvisoBudgetTimerRef.current = setTimeout(() => {
+          navigator.vibrate?.([12, 60, 12]);
+          notify(testo + (avvisi.length > 1 ? ` (e altre ${avvisi.length - 1})` : ''), 'error');
+        }, 1200);
+      }
+    }
     applicaPatch(patch);
     (patch.tabelle || []).forEach(t => {
       // Con le funzioni RPC le transazioni restituite sono già quelle del server: non serve rileggerle
@@ -305,7 +328,7 @@ export default function App() {
       tabelleDaSincronizzareRef.current.clear();
       ricaricaTabelle(tabelle);
     }, 800);
-  }, [applicaPatch, ricaricaTabelle]);
+  }, [applicaPatch, ricaricaTabelle, notify]);
 
   // Invia le operazioni inserite offline. Ritorna true se ne ha inviate.
   const inviaCoda = useCallback(async () => {
@@ -703,6 +726,7 @@ export default function App() {
                       onOpenSettings={() => setActiveTab('impostazioni')}
                       onApriStatistiche={() => setActiveTab('statistiche')}
                       onApriReport={setReportAperto}
+                      onBackup={() => salvaBackup({ conti, categorie, transazioni, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti })}
                     />
                   )}
 

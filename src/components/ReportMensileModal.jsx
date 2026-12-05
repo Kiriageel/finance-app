@@ -6,8 +6,9 @@ import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
 import { coloreCategoria } from '../utils/aspetto';
 import {
   calcolaReportMensile, improntaReport, leggiCommentoSalvato, generaCommentoReport,
-  meseDaRiportare, nomeMese, spostaMese, segnaReportVisto
+  meseDaRiportare, nomeMese, spostaMese, segnaReportVisto, serieRisparmio
 } from '../utils/reportMensile';
+import GraficoRisparmio from './GraficoRisparmio';
 
 function Variazione({ attuale, riferimento, inverti = false, nascondiDati }) {
   if (!(riferimento > 0)) return null;
@@ -47,6 +48,9 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
     try { budget = JSON.parse(localStorage.getItem('finance_app_budget_categorie') || '{}') || {}; } catch { budget = {}; }
     return calcolaReportMensile({ transazioni, categorie, budget, mese });
   }, [transazioni, categorie, mese]);
+
+  // Andamento: ultimi 12 mesi conclusi (fisso, così toccando una barra il grafico non "scorre")
+  const serie = useMemo(() => serieRisparmio({ transazioni, fino: ultimoMese }), [transazioni, ultimoMese]);
 
   const categoriePerId = useMemo(() => new Map(categorie.map(c => [c.id, c])), [categorie]);
   const superato = salvato && salvato.impronta !== improntaReport(report);
@@ -135,6 +139,8 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                   {report.uscite < report.mediaUscite3 ? ' — hai speso meno del solito.' : report.uscite > report.mediaUscite3 * 1.1 ? ' — hai speso più del solito.' : '.'}
                 </p>
               )}
+
+              <GraficoRisparmio serie={serie} meseSelezionato={mese} onSelezionaMese={setMese} nascondiDati={nascondiDati} />
 
               {/* Categorie */}
               {report.categorieTop.length > 0 && (

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText
+  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -10,6 +10,8 @@ import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils
 import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
 import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
+import { backupDelMeseDaFare } from '../utils/backup';
+import ManigliaFoglio from './ManigliaFoglio';
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -44,8 +46,28 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
   nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
-  onApriStatistiche, onApriReport
+  onApriStatistiche, onApriReport, onBackup
 }) {
+  // Promemoria backup mensile (si aggiorna anche se il backup arriva da un altro dispositivo)
+  const [backupDaFare, setBackupDaFare] = useState(() => backupDelMeseDaFare());
+  const [backupInCorso, setBackupInCorso] = useState(false);
+  useEffect(() => {
+    const aggiorna = () => setBackupDaFare(backupDelMeseDaFare());
+    window.addEventListener('finance-impostazioni-aggiornate', aggiorna);
+    return () => window.removeEventListener('finance-impostazioni-aggiornate', aggiorna);
+  }, []);
+  async function eseguiBackup() {
+    setBackupInCorso(true);
+    try {
+      const esito = await onBackup();
+      if (esito !== 'annullato') {
+        setBackupDaFare(backupDelMeseDaFare());
+        notify('Backup del mese salvato ✓');
+      }
+    } finally {
+      setBackupInCorso(false);
+    }
+  }
   // Primi giorni del mese: promemoria del report del mese concluso (finché non lo apri)
   const [reportNuovo] = useState(() => reportDaVedere());
   const [ricerca, setRicerca] = useState('');
@@ -784,6 +806,29 @@ export default function DashboardTab({
         )}
       </div>
 
+      {/* PROMEMORIA BACKUP MENSILE */}
+      {backupDaFare && onBackup && !primoCaricamento && transazioni.length > 0 && (
+        <div className="w-full p-4 rounded-2xl border border-blue-500/25 bg-blue-600/10 flex items-center justify-between gap-3 animate-in fade-in">
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-200 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-white">Backup di {new Date().toLocaleDateString('it-IT', { month: 'long' })}</span>
+              <span className="block text-xs text-zinc-400">Un tocco per salvare una copia su Google Drive o File</span>
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={eseguiBackup}
+            disabled={backupInCorso}
+            className="shrink-0 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition active:scale-95 disabled:opacity-50"
+          >
+            Salva ora
+          </button>
+        </div>
+      )}
+
       {/* PROMEMORIA REPORT MENSILE */}
       {reportNuovo && onApriReport && (
         <button
@@ -1282,8 +1327,9 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl animate-in zoom-in-95">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
+        <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="font-bold text-lg">Modifica Transazione</h3>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">

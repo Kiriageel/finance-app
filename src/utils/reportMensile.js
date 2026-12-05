@@ -189,3 +189,29 @@ Rispondi SOLO con questo JSON:
   localStorage.setItem(CHIAVE_REPORT, JSON.stringify(Object.fromEntries(mesi.map(m => [m, archivio[m]]))));
   return archivio[report.mese];
 }
+
+/**
+ * Andamento degli ultimi `mesi` mesi fino a `fino` compreso: entrate, uscite, risparmio e tasso.
+ * I mesi iniziali senza alcun movimento vengono tolti (storico più corto di 12 mesi).
+ */
+export function serieRisparmio({ transazioni = [], fino, mesi = 12 }) {
+  const elenco = Array.from({ length: mesi }, (_, i) => spostaMese(fino, i - mesi + 1));
+  const indice = new Map(elenco.map((m, i) => [m, i]));
+  const serie = elenco.map(mese => ({ mese, entrate: 0, uscite: 0 }));
+  for (const t of transazioni) {
+    if (!t.categoria_id || !t.data) continue;
+    const i = indice.get(t.data.slice(0, 7));
+    if (i === undefined) continue;
+    const imp = Number(t.importo) || 0;
+    if (imp > 0) serie[i].entrate += imp;
+    else serie[i].uscite -= imp;
+  }
+  const primo = serie.findIndex(m => m.entrate > 0 || m.uscite > 0);
+  return (primo < 0 ? [] : serie.slice(primo)).map(m => ({
+    mese: m.mese,
+    entrate: arrotonda(m.entrate),
+    uscite: arrotonda(m.uscite),
+    risparmio: arrotonda(m.entrate - m.uscite),
+    tasso: m.entrate > 0 ? Math.round(((m.entrate - m.uscite) / m.entrate) * 1000) / 10 : null
+  }));
+}
