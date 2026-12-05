@@ -12,6 +12,14 @@ import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
 import ManigliaFoglio from './ManigliaFoglio';
+import SelettoreCategoria from './SelettoreCategoria';
+import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-react';
+
+// Scelte speciali del filtro per categoria
+const FILTRI_CATEGORIA = [
+  { id: 'tutti', nome: 'Tutte le categorie', icona: IconaTutte, colore: '#a1a1aa' },
+  { id: 'giroconto', nome: 'Solo giroconti', icona: IconaGiroconto, colore: '#60a5fa' }
+];
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -1110,22 +1118,17 @@ export default function DashboardTab({
               {/* Categoria */}
               <div>
                 <label className="text-[11px] text-zinc-400 block mb-1">Categoria</label>
-                <select
-                  value={filtroCategoria}
-                  onChange={e => {
-                    setFiltroCategoria(e.target.value);
+                <SelettoreCategoria
+                  categorie={categorie}
+                  valore={filtroCategoria}
+                  onChange={id => {
+                    setFiltroCategoria(id);
                     setLimiteVisibili(15);
                   }}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
-                >
-                  <option value="tutti">Tutte le categorie</option>
-                  <option value="giroconto">Solo Giroconti</option>
-                  {categorie.map(cat => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.is_entrata ? '🟢' : '🔴'} {cat.nome}
-                    </option>
-                  ))}
-                </select>
+                  extra={FILTRI_CATEGORIA}
+                  titolo="Filtra per categoria"
+                  compatto
+                />
               </div>
 
               {/* Tipo */}
@@ -1378,18 +1381,7 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
 
           <div>
             <label className="text-xs text-zinc-400 block mb-1">Categoria</label>
-            <select
-              value={categoriaId}
-              onChange={e => setCategoriaId(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
-              required
-            >
-              {categorie.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.is_entrata ? '🟢 Entrata' : '🔴 Uscita'} • {c.nome}
-                </option>
-              ))}
-            </select>
+            <SelettoreCategoria categorie={categorie} valore={categoriaId} onChange={setCategoriaId} />
           </div>
 
           <div>

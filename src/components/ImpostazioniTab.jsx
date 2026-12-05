@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock, Sparkles, Key, Bell
+  ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock, Sparkles, Key, Bell, ArrowDownRight, ArrowUpRight
 } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
@@ -19,6 +19,7 @@ import {
   riepilogoRighe, riepilogoBackup, testoRiepilogo, idNuovi, scaricaFileJSON
 } from '../utils/backup';
 import { leggiBudget } from '../utils/budget';
+import SelettoreCategoria from './SelettoreCategoria';
 import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } from '../utils/cacheLocale';
 
 export default function ImpostazioniTab({
@@ -1084,10 +1085,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
 
       <form onSubmit={aggiungi} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
         <input required placeholder="Nome (es. Spesa, Stipendio, Ristoranti)" value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
-        <select value={isEntrata ? '1' : '0'} onChange={e => setIsEntrata(e.target.value === '1')} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
-          <option value="0">🔴 Uscita</option>
-          <option value="1">🟢 Entrata</option>
-        </select>
+        <SceltaTipoCategoria entrata={isEntrata} onChange={setIsEntrata} />
         <button type="submit" className="bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Salva</button>
       </form>
 
@@ -1097,10 +1095,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
             {editingId === cat.id ? (
               <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                 <input value={editNome} onChange={e => setEditNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm" />
-                <select value={editEntrata ? '1' : '0'} onChange={e => setEditEntrata(e.target.value === '1')} className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm">
-                  <option value="0">🔴 Uscita</option>
-                  <option value="1">🟢 Entrata</option>
-                </select>
+                <SceltaTipoCategoria entrata={editEntrata} onChange={setEditEntrata} />
                 <div className="flex items-center gap-2">
                   <button onClick={() => salvaModifica(cat.id)} className="p-2 rounded-lg bg-emerald-600 text-white"><Check className="w-4 h-4" /></button>
                   <button onClick={() => setEditingId(null)} className="p-2 rounded-lg bg-zinc-800 text-zinc-300"><X className="w-4 h-4" /></button>
@@ -1341,10 +1336,8 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
 
           {tipo === 0 && (
             <div>
-              <label className="text-xs text-zinc-400">Categoria</label>
-              <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
-                {categorie.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
+              <label className="text-xs text-zinc-400 block mb-1">Categoria</label>
+              <SelettoreCategoria categorie={categorie} valore={categoriaId} onChange={setCategoriaId} />
             </div>
           )}
           {tipo === 1 && (
@@ -1442,6 +1435,30 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Uscita / Entrata come due pulsanti affiancati (come in cima al pannello "+"), al posto del menu a tendina
+function SceltaTipoCategoria({ entrata, onChange }) {
+  const opzioni = [
+    { valore: false, nome: 'Uscita', Icona: ArrowDownRight, attiva: 'bg-red-500/15 text-red-300 ring-1 ring-red-500/40' },
+    { valore: true, nome: 'Entrata', Icona: ArrowUpRight, attiva: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40' }
+  ];
+  return (
+    <div className="flex gap-1 p-1 bg-zinc-950 border border-zinc-800 rounded-xl shrink-0" role="radiogroup" aria-label="Tipo di categoria">
+      {opzioni.map(({ valore, nome, Icona, attiva }) => (
+        <button
+          key={nome}
+          type="button"
+          role="radio"
+          aria-checked={entrata === valore}
+          onClick={() => onChange(valore)}
+          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${entrata === valore ? attiva : 'text-zinc-500 hover:text-zinc-300'}`}
+        >
+          <Icona className="w-4 h-4" /> {nome}
+        </button>
+      ))}
     </div>
   );
 }

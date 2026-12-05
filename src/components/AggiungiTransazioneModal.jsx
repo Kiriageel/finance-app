@@ -12,6 +12,7 @@ import { registraOAccoda } from '../utils/operazioni';
 import { getTasso, isTassoLive } from '../utils/valute';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
 import { creaSuggeritore } from '../utils/categorizer';
+import SelettoreCategoria from './SelettoreCategoria';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
   const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
@@ -567,19 +568,14 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                         })}
                       </div>
                     )}
-                    <select
-                      value={categoriaId}
-                      onChange={e => scegliCategoria(e.target.value)}
-                      aria-label="Tutte le categorie"
-                      className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer"
-                    >
-                      <option value="" disabled className="bg-zinc-900 text-zinc-400">Seleziona categoria...</option>
-                      {categorie.map(c => (
-                        <option key={c.id} value={c.id} className="bg-zinc-900 text-white">
-                          {c.is_entrata ? '🟢' : '🔴'} {c.nome}
-                        </option>
-                      ))}
-                    </select>
+                    <SelettoreCategoria
+                      categorie={categorie}
+                      valore={categoriaId}
+                      onChange={scegliCategoria}
+                      consigliate={[suggerimentoCategoria?.categoria.id, ...categorieFrequenti.map(c => c.id)]}
+                      nascondiSe={categorieFrequenti.map(c => c.id)}
+                      etichettaVuoto="Tutte le categorie"
+                    />
                     {suggerimentoCategoria && (
                       suggerimentoCategoria.categoria.id === categoriaId ? (
                         !categoriaScelta && (
@@ -618,15 +614,13 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                       {splitRows.map(row => (
                         <div key={row.id} className="grid grid-cols-12 gap-2 items-center bg-zinc-900/90 border border-zinc-800 p-2.5 rounded-2xl text-xs">
                           <div className="col-span-5 min-w-0">
-                            <select
-                              value={row.categoriaId}
-                              onChange={e => updateSplitRow(row.id, 'categoriaId', e.target.value)}
-                              className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
-                            >
-                              {categorie.map(c => (
-                                <option key={c.id} value={c.id} className="bg-zinc-900 text-white">{c.nome}</option>
-                              ))}
-                            </select>
+                            <SelettoreCategoria
+                              categorie={categorie}
+                              valore={row.categoriaId}
+                              onChange={id => updateSplitRow(row.id, 'categoriaId', id)}
+                              consigliate={categorieFrequenti.map(c => c.id)}
+                              compatto
+                            />
                           </div>
                           <div className="col-span-3 min-w-0">
                             <input
