@@ -7,6 +7,7 @@ import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { registraMovimenti } from '../utils/operazioni';
+import { importoMensile } from '../utils/date';
 import { riepilogoETF } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
 
@@ -119,10 +120,13 @@ export default function InvestimentiTab({
   const smartRebalancing = useMemo(() => {
     if (invFinanziari.length < 2) return null;
 
-    // Calcola il PAC mensile totale dai recurring o default 425€
-    const pacMese = (speseRicorrenti || [])
+    // PAC mensile dalle automazioni (convertite al mese: un PAC trimestrale non vale 3 volte tanto).
+    // Senza automazioni collegate si usa un importo d'esempio, segnalato nella card.
+    const pacReale = (speseRicorrenti || [])
       .filter(s => s.etf_collegato_id || (s.nome || '').toLowerCase().includes('pac') || (s.nome || '').toLowerCase().includes('trade republic'))
-      .reduce((s, x) => s + Number(x.importo || 0), 0) || 425;
+      .reduce((s, x) => s + Math.abs(importoMensile(x)), 0);
+    const pacStimato = !(pacReale > 0);
+    const pacMese = Math.round((pacStimato ? 425 : pacReale) * 100) / 100;
 
     // Controvalori attuali di ciascun ETF
     const datiETF = invFinanziari.map(etf => {
@@ -160,9 +164,15 @@ export default function InvestimentiTab({
       };
     });
 
+    const sommaTarget = datiETF.reduce((s, e) => s + Number(e.pesoTarget || 0), 0);
+    const targetPersonalizzati = invFinanziari.some(etf => targetWeights[etf.simbolo] !== undefined);
+
     return {
       pacMese,
-      allocazioni
+      pacStimato,
+      allocazioni,
+      sommaTarget,
+      targetDaCorreggere: targetPersonalizzati && Math.abs(sommaTarget - 100) > 0.5
     };
   }, [invFinanziari, riepiloghiETF, targetWeights, speseRicorrenti]);
 
@@ -429,13 +439,23 @@ export default function InvestimentiTab({
                     Smart Rebalancing PAC (Ottimizzazione Versamenti)
                   </h4>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Riequilibra il portafoglio ETF con i prossimi versamenti senza vendere quote
+                    Suggerimento su come dividere il prossimo versamento per avvicinarti ai pesi target, senza vendere quote.
+                    I tuoi PAC automatici non vengono modificati.
                   </p>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
-                  PAC: {formatCurrency(smartRebalancing.pacMese)}
+                <span
+                  className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold shrink-0"
+                  title={smartRebalancing.pacStimato ? "Nessun PAC automatico collegato a un ETF: importo d'esempio" : 'Somma mensile dei PAC automatici'}
+                >
+                  PAC{smartRebalancing.pacStimato ? ' (esempio)' : '/mese'}: {formatCurrency(smartRebalancing.pacMese)}
                 </span>
               </div>
+
+              {smartRebalancing.targetDaCorreggere && (
+                <p className="text-[11px] px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                  I pesi target sommano a {smartRebalancing.sommaTarget}%: correggili in modo che il totale sia 100%.
+                </p>
+              )}
 
               <div className="space-y-2.5">
                 {smartRebalancing.allocazioni.map(item => (

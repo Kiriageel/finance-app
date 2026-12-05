@@ -32,12 +32,12 @@ export default function ImpostazioniTab({
     e.preventDefault();
     const k = geminiApiKey.trim();
     if (!k) {
-      localStorage.removeItem('finance_app_gemini_api_key');
+      salvaImpostazione('finance_app_gemini_api_key', null);
       setGeminiApiKey('');
-      return notify('Chiave API Gemini rimossa.');
+      return notify('Chiave API Gemini rimossa da tutti i dispositivi.');
     }
-    localStorage.setItem('finance_app_gemini_api_key', k);
-    notify('Chiave API Google Gemini salvata con successo!');
+    salvaImpostazione('finance_app_gemini_api_key', k);
+    notify('Chiave API Gemini salvata: sarà disponibile su tutti i tuoi dispositivi.');
   }
 
   function handleSalvaTariffa(e) {

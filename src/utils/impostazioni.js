@@ -4,8 +4,9 @@
 // modulo si limita a tenere allineate le chiavi elencate in CHIAVI_SINCRONIZZATE con il cloud.
 // Conflitti: vince il valore modificato più di recente (timestamp per singola chiave).
 //
-// NON sincronizzare dati legati al dispositivo o segreti: PIN, biometria, blocco automatico,
-// ultimo conto usato, chiave Gemini.
+// NON sincronizzare dati legati al dispositivo: PIN, biometria, blocco automatico, ultimo conto usato.
+// La chiave Gemini è sincronizzata su richiesta dell'utente: resta nella sua riga di impostazioni_utente,
+// leggibile solo da lui grazie alla Row Level Security.
 
 import { supabase } from '../supabaseClient';
 
@@ -15,7 +16,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_monthly_hours',
   'finance_app_hourly_rate',
   'finance_app_budget_categorie',
-  'finance_app_etf_targets'
+  'finance_app_etf_targets',
+  'finance_app_gemini_api_key'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }

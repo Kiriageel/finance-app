@@ -49,7 +49,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
    `modificaTransazione`, `processaScadenza`. Mai `update({ saldo_iniziale: saldoInMemoria + x })`.
    Le funzioni ritornano una patch: passala a `onPatch(patch)` (prop da App) invece di ricaricare tutto.
 2. **Preferenze sincronizzabili** (elenco `CHIAVI_SINCRONIZZATE`): scrivere con `salvaImpostazione(chiave, valore)`,
-   mai `localStorage.setItem`. Non sincronizzare segreti o dati del dispositivo (PIN, biometria, chiave Gemini, ultimo conto).
+   mai `localStorage.setItem`. Non sincronizzare dati del dispositivo (PIN, biometria, blocco automatico, ultimo conto).
+   La chiave Gemini invece È sincronizzata (scelta dell'utente; la riga è protetta da RLS).
 3. **Recharts** (~430 KB) solo in componenti caricati con `React.lazy`. Verifica dopo la build che
    `dist/index.html` precarichi solo `vendor-react`, `vendor-supabase`, `vendor-icons`.
 4. Nuove funzioni SQL: in un **nuovo** file `supabase/migrations/AAAAMMGG_descrizione.sql`, idempotente
@@ -64,6 +65,6 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 8. Lavora su un branch, mai direttamente su `main` (Vercel pubblica `main` in produzione).
 
 ## Chiavi localStorage
-`finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_gemini_api_key`, `_last_conto` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets` (sincronizzate) ·
+`finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto` (locali) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `nascondiDati`.
