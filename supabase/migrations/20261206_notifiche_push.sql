@@ -26,5 +26,9 @@ create policy push_iscrizioni_owner on public.push_iscrizioni
 
 revoke all on public.push_iscrizioni from anon;
 grant select, insert, update, delete on public.push_iscrizioni to authenticated;
+-- Server delle notifiche (chiave segreta): vedi anche 20261207_permessi_server_notifiche.sql
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.push_iscrizioni to service_role;
+grant select on public.spese_ricorrenti to service_role;
 
 notify pgrst, 'reload schema';

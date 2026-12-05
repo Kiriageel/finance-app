@@ -109,6 +109,8 @@ Altri banchi di prova (stessa cartella, stesso comando `node --import ./register
 
 ### Notifiche push
 - Mai inviare dal client: il server (`api/notifiche.js`) usa la service_role e il cron Vercel (`vercel.json` → `crons`).
+- Ogni tabella letta/scritta dal server richiede `grant … to service_role` nella migrazione: la service_role salta la RLS
+  ma NON i GRANT (in questo progetto le tabelle nuove non li ricevono in automatico → "permission denied for table").
 - Nuovo tipo di notifica → aggiungilo in `api/_pianifica.js` (puro, testato) + preferenza in `push_iscrizioni`.
 - Il tocco sulla notifica apre `url` (`/?tab=…` o `/?report=YYYY-MM`): App gestisce sia l'avvio sia il messaggio `apri-url` del service worker.
 - iOS: solo con app aggiunta alla Home (iOS 16.4+).
