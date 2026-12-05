@@ -6,7 +6,7 @@
 // - Supabase, /api/* (quotazioni), Gemini e ogni altra origine: MAI in cache (dati finanziari sempre live;
 //   la copia offline dei dati la gestisce l'app in IndexedDB).
 
-const VERSIONE = 'v3';
+const VERSIONE = 'v4';
 const CACHE_SHELL = `finance-shell-${VERSIONE}`;
 const CACHE_ASSETS = `finance-assets-${VERSIONE}`;
 const MAX_ASSETS = 80;
@@ -81,4 +81,33 @@ self.addEventListener('fetch', (event) => {
   } else if (SHELL.includes(url.pathname)) {
     event.respondWith(cacheEAggiorna(request));
   }
+});
+
+// ---------------- Notifiche push (inviate da /api/notifiche) ----------------
+self.addEventListener('push', (event) => {
+  let dati = {};
+  try { dati = event.data ? event.data.json() : {}; } catch { dati = { titolo: 'FinanceApp', corpo: event.data?.text() || '' }; }
+  event.waitUntil(self.registration.showNotification(dati.titolo || 'FinanceApp', {
+    body: dati.corpo || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: dati.tag,
+    data: { url: dati.url || '/' }
+  }));
+});
+
+// Tocco sulla notifica: porta in primo piano l'app già aperta (e le dice dove andare) o la apre
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || '/';
+  event.waitUntil((async () => {
+    const finestre = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const aperta = finestre.find(c => new URL(c.url).origin === self.location.origin);
+    if (aperta) {
+      await aperta.focus();
+      aperta.postMessage({ tipo: 'apri-url', url });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
 });

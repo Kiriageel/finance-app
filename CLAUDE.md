@@ -31,6 +31,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `supabase_schema.sql` + `supabase/migrations/*.sql` | Schema; le migrazioni vanno eseguite a mano nel SQL Editor di Supabase |
 | `public/sw.js` | Service worker (shell + `/assets` in cache; Supabase e `/api` mai in cache). Cambi a icone/shell → alza `VERSIONE` |
 | `src/utils/aiAdvisor.js` | Gemini: `chiamaGeminiJSON(prompt)` (riusala per ogni nuova funzione AI), checkup, `valutaRebalancingAI` |
+| `src/utils/reportMensile.js` + `ReportMensileModal.jsx` (lazy) | Report mensile: numeri in locale (`calcolaReportMensile`, puro) + commento Gemini su richiesta |
+| `src/utils/notifiche.js` + `api/notifiche.js` | Web Push: iscrizione per dispositivo (tabella `push_iscrizioni`); cron Vercel giornaliero 17:00 UTC; logica pura in `api/_pianifica.js`. Env Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
@@ -45,6 +47,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 - Frequenze ricorrenti: `Mensile | Trimestrale | Semestrale | Annuale`. Mai `setMonth` diretto: usa `avanzaScadenza`.
   Per confronti mensili usa `importoMensile(spesa)`.
 - Supabase restituisce max 1000 righe: per le transazioni usa `fetchTutteTransazioni()` (App.jsx, paginato).
+- Smart Rebalancing: parte dal **PAC reale per ETF** (automazioni con `etf_collegato_id`, via `importoMensile`);
+  Gemini compila i pesi target della board (con "Ripristina i miei") e propone la nuova divisione mensile.
 - Righe annidate (`movimenti_etf`, `storico_valori_fisici`) arrivano **non ordinate**.
 
 ## Regole tecniche obbligatorie
@@ -71,4 +75,4 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
 `_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti` (sincronizzate) ·
-`_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `nascondiDati`.
+`_coda_offline` (operazioni da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.

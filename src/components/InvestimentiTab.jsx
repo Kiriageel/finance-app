@@ -111,12 +111,27 @@ export default function InvestimentiTab({
     return {};
   });
 
+  // Pesi target in vigore prima dell'ultima compilazione AI (per "Ripristina")
+  const [pesiPrecedenti, setPesiPrecedenti] = useState(null);
+
+  function impostaTargets(next) {
+    setTargetWeights(next);
+    salvaImpostazione('finance_app_etf_targets', JSON.stringify(next));
+  }
+
   async function chiediValutazioneAI() {
     if (!smartRebalancing || caricamentoAI) return;
     if (!navigator.onLine) return notify('Serve la connessione per la valutazione AI.', 'error');
     setCaricamentoAI(true);
     try {
-      setValutazioneAI(await valutaRebalancingAI(smartRebalancing));
+      const v = await valutaRebalancingAI(smartRebalancing);
+      setValutazioneAI(v);
+      // Gemini compila la board: i suoi pesi target diventano quelli della tabella
+      if (v.pesiTarget.length) {
+        setPesiPrecedenti({ ...targetWeights });
+        impostaTargets({ ...targetWeights, ...Object.fromEntries(v.pesiTarget.map(p => [p.simbolo, p.peso])) });
+        notify('Board compilata con la proposta di Gemini.');
+      }
     } catch (err) {
       notify(err.message || 'Valutazione AI non riuscita', 'error');
     } finally {
@@ -132,66 +147,73 @@ export default function InvestimentiTab({
     });
   }
 
-  // Calcolo Smart Rebalancing per il prossimo versamento PAC mensile
+  // Calcolo Smart Rebalancing: parte dal PAC REALE (automazioni collegate a ciascun ETF)
   const smartRebalancing = useMemo(() => {
     if (invFinanziari.length < 2) return null;
 
-    // PAC mensile dalle automazioni (convertite al mese: un PAC trimestrale non vale 3 volte tanto).
-    // Senza automazioni collegate si usa un importo d'esempio, segnalato nella card.
-    const pacReale = (speseRicorrenti || [])
-      .filter(s => s.etf_collegato_id || (s.nome || '').toLowerCase().includes('pac') || (s.nome || '').toLowerCase().includes('trade republic'))
-      .reduce((s, x) => s + Math.abs(importoMensile(x)), 0);
+    // PAC attuale per ETF (equivalente mensile delle automazioni collegate)
+    const pacPerEtf = {};
+    for (const sp of speseRicorrenti || []) {
+      if (!sp.etf_collegato_id) continue;
+      pacPerEtf[sp.etf_collegato_id] = (pacPerEtf[sp.etf_collegato_id] || 0) + Math.abs(importoMensile(sp));
+    }
+    const pacCollegato = Object.values(pacPerEtf).reduce((t, v) => t + v, 0);
+    // Automazioni "PAC" non collegate a un ETF: contano nel totale ma non hanno una ripartizione
+    const pacNonCollegato = (speseRicorrenti || [])
+      .filter(sp => !sp.etf_collegato_id && /pac|trade republic/i.test(sp.nome || ''))
+      .reduce((t, x) => t + Math.abs(importoMensile(x)), 0);
+    const pacReale = pacCollegato + pacNonCollegato;
     const pacStimato = !(pacReale > 0);
     const pacMese = Math.round((pacStimato ? 425 : pacReale) * 100) / 100;
 
-    // Controvalori attuali di ciascun ETF
+    const targetPersonalizzati = invFinanziari.some(etf => targetWeights[etf.simbolo] !== undefined);
+
     const datiETF = invFinanziari.map(etf => {
       const r = riepiloghiETF.get(etf.id);
       const valore = r?.valore || 0;
-      // Default: se non configurato, ripartizione uniforme
-      const pesoTarget = targetWeights[etf.simbolo] ?? Math.round(100 / invFinanziari.length);
+      const pacAttuale = Math.round((pacPerEtf[etf.id] || 0) * 100) / 100;
+      // Target non impostati: si parte dalla ripartizione del PAC attuale (o uniforme se non c'è)
+      const pesoDefault = pacCollegato > 0
+        ? Math.round((pacAttuale / pacCollegato) * 1000) / 10
+        : Math.round(1000 / invFinanziari.length) / 10;
       return {
         id: etf.id,
         simbolo: etf.simbolo,
         nome: etf.nome,
         valore,
-        pesoTarget,
+        pacAttuale,
+        pesoTarget: targetWeights[etf.simbolo] ?? pesoDefault,
         pmc: r?.pmc || 0,
         prezzo: r?.prezzo || 0,
         rendimentoPerc: r?.investito > 0 ? (valore / r.investito - 1) * 100 : 0
       };
     });
 
-    const valTot = datiETF.reduce((s, e) => s + e.valore, 0);
+    const valTot = datiETF.reduce((t, e) => t + e.valore, 0);
     const valFuturo = valTot + pacMese;
 
-    // Calcola deficit rispetto al target ideale futuro
+    // Divisione proposta dall'algoritmo: colma lo scostamento dai pesi target senza vendere
     let sommaDeficit = 0;
     const conDeficit = datiETF.map(e => {
-      const valIdeale = valFuturo * (e.pesoTarget / 100);
-      const deficit = Math.max(0, valIdeale - e.valore);
+      const deficit = Math.max(0, valFuturo * (e.pesoTarget / 100) - e.valore);
       sommaDeficit += deficit;
-      const pesoAttuale = valTot > 0 ? (e.valore / valTot) * 100 : 0;
-      return { ...e, pesoAttuale, deficit };
+      return { ...e, pesoAttuale: valTot > 0 ? (e.valore / valTot) * 100 : 0, deficit };
     });
+    const allocazioni = conDeficit.map(e => ({
+      ...e,
+      quotaPac: sommaDeficit > 0
+        ? Math.round((pacMese * (e.deficit / sommaDeficit)) * 100) / 100
+        : Math.round((pacMese * (e.pesoTarget / 100)) * 100) / 100
+    }));
 
-    // Ripartizione del PAC
-    const allocazioni = conDeficit.map(e => {
-      const quotaPac = sommaDeficit > 0 ? Math.round((pacMese * (e.deficit / sommaDeficit)) * 100) / 100 : Math.round(pacMese / conDeficit.length);
-      return {
-        ...e,
-        quotaPac
-      };
-    });
-
-    const sommaTarget = datiETF.reduce((s, e) => s + Number(e.pesoTarget || 0), 0);
-    const targetPersonalizzati = invFinanziari.some(etf => targetWeights[etf.simbolo] !== undefined);
-
+    const sommaTarget = Math.round(datiETF.reduce((t, e) => t + Number(e.pesoTarget || 0), 0) * 10) / 10;
     return {
       pacMese,
       pacStimato,
+      pacNonCollegato: Math.round(pacNonCollegato * 100) / 100,
       allocazioni,
       sommaTarget,
+      targetPersonalizzati,
       targetDaCorreggere: targetPersonalizzati && Math.abs(sommaTarget - 100) > 0.5
     };
   }, [invFinanziari, riepiloghiETF, targetWeights, speseRicorrenti]);
@@ -459,8 +481,8 @@ export default function InvestimentiTab({
                     Smart Rebalancing PAC (Ottimizzazione Versamenti)
                   </h4>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Suggerimento su come dividere il prossimo versamento per avvicinarti ai pesi target, senza vendere quote.
-                    I tuoi PAC automatici non vengono modificati.
+                    Parte da come dividi oggi il PAC tra gli ETF e propone come dividerlo per raggiungere i pesi target,
+                    senza vendere quote. Le automazioni non vengono modificate.
                   </p>
                 </div>
                 <span
@@ -477,13 +499,37 @@ export default function InvestimentiTab({
                 </p>
               )}
 
+              {smartRebalancing.pacNonCollegato > 0 && (
+                <p className="text-[11px] text-zinc-500">
+                  {formatCurrency(smartRebalancing.pacNonCollegato)}/mese di PAC non sono collegati a un ETF: collegali nelle automazioni per vederli ripartiti.
+                </p>
+              )}
+              {pesiPrecedenti && (
+                <div className="flex items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-500/25 text-violet-200">
+                  <span className="flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Pesi target compilati da Gemini</span>
+                  <button
+                    type="button"
+                    onClick={() => { impostaTargets(pesiPrecedenti); setPesiPrecedenti(null); }}
+                    className="font-bold text-violet-300 hover:text-white underline-offset-2 hover:underline"
+                  >
+                    Ripristina i miei
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-2.5">
-                {smartRebalancing.allocazioni.map(item => (
+                {smartRebalancing.allocazioni.map(item => {
+                  // Proposta: quella di Gemini se la valutazione è aggiornata, altrimenti quella dell'algoritmo
+                  const aiValida = valutazioneAI && valutazioneAI.impronta === improntaRebalancing(smartRebalancing);
+                  const propostaAI = aiValida ? valutazioneAI.versamento.find(v => v.simbolo === item.simbolo) : null;
+                  const proposta = propostaAI ? propostaAI.importo : item.quotaPac;
+                  const delta = proposta - item.pacAttuale;
+                  return (
                   <div key={item.id} className="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
                       <p className="font-bold text-white truncate">{item.simbolo}</p>
                       <p className="text-[10px] text-zinc-400 mt-0.5">
-                        Attuale: <strong className="text-zinc-200">{item.pesoAttuale.toFixed(1)}%</strong> • Target:
+                        Peso oggi <strong className="text-zinc-200">{item.pesoAttuale.toFixed(1)}%</strong> · PAC attuale <strong className="text-zinc-200">{formatCurrency(item.pacAttuale)}</strong>
                       </p>
                     </div>
 
@@ -495,19 +541,28 @@ export default function InvestimentiTab({
                         value={item.pesoTarget}
                         onChange={e => updateTargetWeight(item.simbolo, e.target.value)}
                         className="w-14 bg-zinc-900 border border-zinc-700/80 rounded-lg px-2 py-1 text-xs font-bold text-center text-white focus:outline-none"
-                        title="Percentuale target desiderata"
+                        title="Peso target desiderato"
+                        aria-label={`Peso target ${item.simbolo}`}
                       />
                       <span className="text-zinc-400 font-semibold">%</span>
 
-                      <div className="text-right pl-2 border-l border-zinc-800">
-                        <span className="text-[10px] text-zinc-500 block uppercase font-bold">Versa</span>
-                        <span className="text-sm font-black text-emerald-400">
-                          +{formatCurrency(item.quotaPac)}
+                      <div className="text-right pl-2 border-l border-zinc-800 min-w-[74px]">
+                        <span className={`text-[10px] block uppercase font-bold ${propostaAI ? 'text-violet-400' : 'text-zinc-500'}`}>
+                          {propostaAI ? 'Proposta AI' : 'Proposta'}
                         </span>
+                        <span className={`text-sm font-black ${propostaAI ? 'text-violet-300' : 'text-emerald-400'}`}>
+                          {formatCurrency(proposta)}
+                        </span>
+                        {Math.abs(delta) >= 1 && (
+                          <span className={`block text-[10px] font-semibold ${delta > 0 ? 'text-emerald-500' : 'text-amber-400'}`}>
+                            {delta > 0 ? '+' : ''}{formatCurrency(delta)} vs oggi
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* VALUTAZIONE AI (Gemini) */}
@@ -545,9 +600,9 @@ export default function InvestimentiTab({
 
                         {v.versamento.length > 0 && (
                           <div className="space-y-1.5">
-                            <p className="text-[10px] uppercase font-bold tracking-wider text-zinc-500">Prossimo versamento suggerito</p>
+                            <p className="text-[10px] uppercase font-bold tracking-wider text-zinc-500">Nuova divisione mensile del PAC</p>
                             {v.versamento.map(x => {
-                              const algoritmo = smartRebalancing.allocazioni.find(a => a.simbolo === x.simbolo)?.quotaPac;
+                              const attuale = smartRebalancing.allocazioni.find(a => a.simbolo === x.simbolo)?.pacAttuale;
                               return (
                                 <div key={x.simbolo} className="flex items-start justify-between gap-3 p-2 rounded-xl bg-zinc-950/70 border border-zinc-800">
                                   <div className="min-w-0">
@@ -556,8 +611,8 @@ export default function InvestimentiTab({
                                   </div>
                                   <div className="text-right shrink-0">
                                     <p className="font-black text-violet-300">{formatCurrency(x.importo)}</p>
-                                    {algoritmo !== undefined && Math.abs(algoritmo - x.importo) >= 1 && (
-                                      <p className="text-[10px] text-zinc-500">algoritmo: {formatCurrency(algoritmo)}</p>
+                                    {attuale !== undefined && (
+                                      <p className="text-[10px] text-zinc-500">oggi: {formatCurrency(attuale)}</p>
                                     )}
                                   </div>
                                 </div>
@@ -582,7 +637,7 @@ export default function InvestimentiTab({
                         )}
                         <p className="text-[10px] text-zinc-500 leading-snug">
                           Analisi generata da {v.modelloUsato || 'Gemini'} a scopo informativo, non è consulenza finanziaria.
-                          I PAC automatici non vengono modificati: se vuoi seguirla, aggiorna tu gli importi.
+                          Le automazioni non vengono modificate: se vuoi seguirla, aggiorna tu gli importi dei PAC.
                         </p>
                       </div>
                     )}

@@ -1,8 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import {
-  Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target,
-  AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins, HeartPulse, Award
-} from 'lucide-react';
+import { Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target, AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins, HeartPulse, Award, FileText, ChevronRight } from 'lucide-react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, AreaChart, Area
@@ -13,8 +10,9 @@ import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvisor';
 import { Bot } from 'lucide-react';
 import { salvaImpostazione } from '../utils/impostazioni';
+import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
 
-export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify }) {
+export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
 
@@ -584,6 +582,26 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           </div>
         )}
       </div>
+
+      {/* REPORT MENSILE */}
+      {onApriReport && (
+        <button
+          type="button"
+          onClick={() => onApriReport(meseDaRiportare())}
+          className="w-full p-4 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 transition flex items-center justify-between gap-3 text-left shadow-lg"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-violet-500/15 text-violet-300 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold text-white">Report mensile</span>
+              <span className="block text-xs text-zinc-400 capitalize">{nomeMese(meseDaRiportare())} e mesi precedenti</span>
+            </span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-zinc-500" />
+        </button>
+      )}
 
       {/* SELETTORE VISTA PRINCIPALE */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">

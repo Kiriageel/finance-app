@@ -103,6 +103,16 @@ node --import ./register.mjs test-utils.mjs file:///C:/Progetti/finance-app/src/
 Copre: RPC online, coda offline, errore di rete con re-invio idempotente, operazione scartata, fallback
 senza migrazione, conversione valute, sincronizzazione impostazioni. Aggiungi lì i casi nuovi.
 
+Altri banchi di prova (stessa cartella, stesso comando `node --import ./register.mjs …`):
+- `test-ai.mjs file:///C:/Progetti/finance-app/src/utils/aiAdvisor.js` — validazione risposte Gemini (fetch simulato)
+- `test-notifiche-report.mjs file:///C:/Progetti/finance-app` — pianificazione notifiche (fuso di Roma) e report mensile
+
+### Notifiche push
+- Mai inviare dal client: il server (`api/notifiche.js`) usa la service_role e il cron Vercel (`vercel.json` → `crons`).
+- Nuovo tipo di notifica → aggiungilo in `api/_pianifica.js` (puro, testato) + preferenza in `push_iscrizioni`.
+- Il tocco sulla notifica apre `url` (`/?tab=…` o `/?report=YYYY-MM`): App gestisce sia l'avvio sia il messaggio `apri-url` del service worker.
+- iOS: solo con app aggiunta alla Home (iOS 16.4+).
+
 ## 6. Test SQL su Postgres reale in memoria
 ```bash
 T=<scratchpad>/pgtest && mkdir -p $T && cd $T && npm init -y >/dev/null && npm i @electric-sql/pglite@0.2

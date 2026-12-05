@@ -39,6 +39,7 @@ const conRicaricaSeObsoleto = (loader) => () =>
 const importStatistiche = conRicaricaSeObsoleto(() => import('./components/StatisticheTab'));
 const importImpostazioni = conRicaricaSeObsoleto(() => import('./components/ImpostazioniTab'));
 const StatisticheTab = lazy(importStatistiche);
+const ReportMensileModal = lazy(conRicaricaSeObsoleto(() => import('./components/ReportMensileModal')));
 const ImpostazioniTab = lazy(importImpostazioni);
 
 const TABS = [
@@ -117,6 +118,11 @@ export default function App() {
     () => new URLSearchParams(window.location.search).get('action') === 'nuova_spesa'
   );
   const [nascondiDati, setNascondiDati] = useState(() => localStorage.getItem('nascondiDati') === 'true');
+  // Report mensile aperto: 'YYYY-MM' (anche da notifica: /?report=2026-11) oppure null
+  const [reportAperto, setReportAperto] = useState(() => {
+    const r = new URLSearchParams(window.location.search).get('report');
+    return /^d{4}-d{2}$/.test(r || '') ? r : null;
+  });
 
   const [conti, setConti] = useState([]);
   const [categorie, setCategorie] = useState([]);
@@ -524,6 +530,21 @@ export default function App() {
     inviaCoda().then(inviate => { if (inviate) ricaricaTabelle(['transazioni', 'conti', 'obiettivi', 'investimenti_finanziari']); });
   }, [isOnline, session?.user?.id, inviaCoda, ricaricaTabelle]);
 
+  // Tocco su una notifica mentre l'app è già aperta: il service worker indica dove andare
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const onMessaggio = (e) => {
+      if (e.data?.tipo !== 'apri-url') return;
+      const p = new URL(e.data.url, window.location.origin).searchParams;
+      const report = p.get('report');
+      const tab = p.get('tab');
+      if (report && /^d{4}-d{2}$/.test(report)) setReportAperto(report);
+      else if (tab && TABS.some(t => t.id === tab)) setActiveTab(tab);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessaggio);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessaggio);
+  }, []);
+
   // Impostazioni arrivate da un altro dispositivo (da qualunque sincronizzazione): rimonta i tab
   useEffect(() => {
     const onAggiornate = () => setVersioneImpostazioni(v => v + 1);
@@ -681,6 +702,7 @@ export default function App() {
                       notify={notify}
                       onOpenSettings={() => setActiveTab('impostazioni')}
                       onApriStatistiche={() => setActiveTab('statistiche')}
+                      onApriReport={setReportAperto}
                     />
                   )}
 
@@ -689,7 +711,7 @@ export default function App() {
                   )}
 
                   {activeTab === 'statistiche' && (
-                    <StatisticheTab transazioni={transazioni} conti={conti} categorie={categorie} speseRicorrenti={speseRicorrenti} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} notify={notify} />
+                    <StatisticheTab transazioni={transazioni} conti={conti} categorie={categorie} speseRicorrenti={speseRicorrenti} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
                   )}
 
                   {activeTab === 'investimenti' && (
@@ -763,6 +785,23 @@ export default function App() {
             );
           })}
         </nav>
+
+        {reportAperto && (
+          <Suspense fallback={null}>
+            <ReportMensileModal
+              meseIniziale={reportAperto}
+              transazioni={transazioni}
+              categorie={categorie}
+              nascondiDati={nascondiDati}
+              notify={notify}
+              onClose={() => {
+                setReportAperto(null);
+                // toglie ?report= dall'indirizzo, così un ricaricamento non lo riapre
+                if (window.location.search.includes('report=')) window.history.replaceState(null, '', window.location.pathname);
+              }}
+            />
+          </Suspense>
+        )}
 
         {showAddTx && (
           <AggiungiTransazioneModal

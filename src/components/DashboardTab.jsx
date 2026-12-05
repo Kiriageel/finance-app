@@ -1,16 +1,15 @@
 import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy,
-  ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock,
-  ChevronRight, Hand, Target
+  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
-import { importoMensile } from '../utils/date';
+import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
 import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
 import RigaTransazione from './RigaTransazione';
+import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -45,8 +44,10 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
   nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
-  onApriStatistiche
+  onApriStatistiche, onApriReport
 }) {
+  // Primi giorni del mese: promemoria del report del mese concluso (finché non lo apri)
+  const [reportNuovo] = useState(() => reportDaVedere());
   const [ricerca, setRicerca] = useState('');
   const [editTx, setEditTx] = useState(null);
 
@@ -56,6 +57,9 @@ export default function DashboardTab({
   const [filtroCategoria, setFiltroCategoria] = useState('tutti');
   const [filtroTipo, setFiltroTipo] = useState('tutti'); // 'tutti' | 'entrate' | 'uscite' | 'giroconti'
   const [filtroMese, setFiltroMese] = useState('tutti'); // 'tutti' | 'YYYY-MM'
+  // Filtri rapidi (chip sotto la ricerca)
+  const [filtroGiorni, setFiltroGiorni] = useState(0);   // 0 = nessun limite, altrimenti ultimi N giorni
+  const [filtroMinimo, setFiltroMinimo] = useState(0);   // importo minimo in valore assoluto
   const [filtroTagAttivo, setFiltroTagAttivo] = useState(null);
 
   // Estrazione automatica di tutti i #tag presenti nelle note transazioni
@@ -335,6 +339,13 @@ export default function DashboardTab({
       ? new RegExp(`${filtroTagAttivo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w\\u00C0-\\u017F])`, 'i')
       : null;
 
+    let dataMinima = null;
+    if (filtroGiorni > 0) {
+      dataMinima = new Date();
+      dataMinima.setHours(0, 0, 0, 0);
+      dataMinima.setDate(dataMinima.getDate() - (filtroGiorni - 1));
+    }
+
     return transazioni.filter(t => {
       // Ricerca testo
       if (q && indiceRicerca && !indiceRicerca.get(t.id)?.includes(q)) return false;
@@ -359,13 +370,17 @@ export default function DashboardTab({
       // Filtro Mese
       if (filtroMese !== 'tutti' && (!t.data || !t.data.startsWith(filtroMese))) return false;
 
+      // Filtri rapidi
+      if (dataMinima && (!t.data || new Date(t.data) < dataMinima)) return false;
+      if (filtroMinimo > 0 && Math.abs(Number(t.importo) || 0) < filtroMinimo) return false;
+
       // Filtro per #Tag
       // (match esatto: "#casa" non deve includere "#casalinghi")
       if (tagRegex && !tagRegex.test(t.nota || '')) return false;
 
       return true;
     });
-  }, [transazioni, ricercaDeferred, indiceRicerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, filtroTagAttivo]);
+  }, [transazioni, ricercaDeferred, indiceRicerca, filtroConto, filtroCategoria, filtroTipo, filtroMese, filtroTagAttivo, filtroGiorni, filtroMinimo]);
 
   const txVisibili = useMemo(() => {
     return transazioniFiltrateTutte.slice(0, limiteVisibili);
@@ -377,8 +392,27 @@ export default function DashboardTab({
     if (filtroCategoria !== 'tutti') count++;
     if (filtroTipo !== 'tutti') count++;
     if (filtroMese !== 'tutti') count++;
+    if (filtroGiorni > 0) count++;
+    if (filtroMinimo > 0) count++;
     return count;
-  }, [filtroConto, filtroCategoria, filtroTipo, filtroMese]);
+  }, [filtroConto, filtroCategoria, filtroTipo, filtroMese, filtroGiorni, filtroMinimo]);
+
+  // Chip dei filtri rapidi: ognuno si attiva/disattiva con un tocco
+  const meseScorso = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
+  const filtriRapidi = [
+    { id: 'mese', label: 'Questo mese', attivo: filtroMese === meseCorrenteYM(), applica: on => { setFiltroMese(on ? meseCorrenteYM() : 'tutti'); setFiltroGiorni(0); } },
+    { id: 'scorso', label: 'Mese scorso', attivo: filtroMese === meseScorso, applica: on => { setFiltroMese(on ? meseScorso : 'tutti'); setFiltroGiorni(0); } },
+    { id: '7g', label: 'Ultimi 7 giorni', attivo: filtroGiorni === 7, applica: on => { setFiltroGiorni(on ? 7 : 0); if (on) setFiltroMese('tutti'); } },
+    { id: 'uscite', label: 'Uscite', attivo: filtroTipo === 'uscite', applica: on => setFiltroTipo(on ? 'uscite' : 'tutti') },
+    { id: 'entrate', label: 'Entrate', attivo: filtroTipo === 'entrate', applica: on => setFiltroTipo(on ? 'entrate' : 'tutti') },
+    { id: '100', label: 'Sopra 100 €', attivo: filtroMinimo === 100, applica: on => setFiltroMinimo(on ? 100 : 0) },
+    { id: '500', label: 'Sopra 500 €', attivo: filtroMinimo === 500, applica: on => setFiltroMinimo(on ? 500 : 0) }
+  ];
 
   const coloriConti = useMemo(() => mappaColoriConti(conti), [conti]);
 
@@ -491,6 +525,8 @@ export default function DashboardTab({
     setFiltroCategoria('tutti');
     setFiltroTipo('tutti');
     setFiltroMese('tutti');
+    setFiltroGiorni(0);
+    setFiltroMinimo(0);
     setLimiteVisibili(15);
   }
 
@@ -748,6 +784,26 @@ export default function DashboardTab({
         )}
       </div>
 
+      {/* PROMEMORIA REPORT MENSILE */}
+      {reportNuovo && onApriReport && (
+        <button
+          type="button"
+          onClick={() => onApriReport(reportNuovo)}
+          className="w-full p-4 rounded-2xl border border-violet-500/30 bg-gradient-to-r from-violet-600/15 to-blue-600/10 flex items-center justify-between gap-3 text-left animate-in fade-in"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-200 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold text-white">Il report di {nomeMese(reportNuovo).split(' ')[0]} è pronto</span>
+              <span className="block text-xs text-zinc-400">Entrate, uscite e risparmio del mese, con il commento di Gemini</span>
+            </span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-violet-300 shrink-0" />
+        </button>
+      )}
+
       {/* BUDGET DEL MESE */}
       {budgetMese ? (
         <button
@@ -904,6 +960,34 @@ export default function DashboardTab({
               </span>
             )}
           </button>
+        </div>
+
+        {/* FILTRI RAPIDI */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none -mx-1 px-1">
+          {filtriRapidi.map(fr => (
+            <button
+              key={fr.id}
+              type="button"
+              aria-pressed={fr.attivo}
+              onClick={() => { fr.applica(!fr.attivo); setLimiteVisibili(15); }}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95 ${
+                fr.attivo
+                  ? 'bg-blue-600 border-blue-500 text-white'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+              }`}
+            >
+              {fr.label}
+            </button>
+          ))}
+          {filtriAttiviCount > 0 && (
+            <button
+              type="button"
+              onClick={resetFiltri}
+              className="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold text-zinc-500 hover:text-zinc-200 flex items-center gap-1"
+            >
+              <X className="w-3 h-3" /> Azzera
+            </button>
+          )}
         </div>
 
         {/* CAROSELLO #TAG TRASVERSALI */}

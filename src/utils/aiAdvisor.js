@@ -245,9 +245,24 @@ export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { t
 // ============================================================
 const CHIAVE_REBALANCING = 'finance_app_ai_rebalancing';
 
-/** Impronta dei dati di input: se cambia, la valutazione salvata è da aggiornare. */
+/**
+ * Impronta dei dati di input (PAC reale e portafoglio): se cambia, la valutazione è da aggiornare.
+ * Non include i pesi target, perché è Gemini stesso a compilarli.
+ */
 export function improntaRebalancing({ allocazioni = [], pacMese = 0 }) {
-  return JSON.stringify([Math.round(pacMese), ...allocazioni.map(a => [a.simbolo, Math.round(a.pesoTarget), Math.round(a.pesoAttuale)])]);
+  return JSON.stringify([Math.round(pacMese), ...allocazioni.map(a => [a.simbolo, Math.round(a.pacAttuale || 0), Math.round(a.pesoAttuale)])]);
+}
+
+/** Normalizza pesi interi che sommano esattamente a 100 (metodo dei resti maggiori). */
+function normalizzaPesi(pesi) {
+  const tot = pesi.reduce((t, p) => t + p.peso, 0);
+  if (!(tot > 0)) return [];
+  const grezzi = pesi.map(p => ({ ...p, esatto: (p.peso / tot) * 100 }));
+  const base = grezzi.map(p => ({ ...p, peso: Math.floor(p.esatto) }));
+  let resto = 100 - base.reduce((t, p) => t + p.peso, 0);
+  [...base].sort((a, b) => (b.esatto - Math.floor(b.esatto)) - (a.esatto - Math.floor(a.esatto)))
+    .forEach(p => { if (resto > 0) { base.find(x => x.simbolo === p.simbolo).peso += 1; resto--; } });
+  return base.map(({ simbolo, peso, motivo }) => ({ simbolo, peso, motivo }));
 }
 
 export function getUltimaValutazioneRebalancing() {
@@ -273,7 +288,7 @@ export async function valutaRebalancingAI({ allocazioni = [], pacMese = 0, pacSt
   const righe = allocazioni.map(a =>
     `- ${a.simbolo} (${a.nome || 'n.d.'}): valore ${fmt(a.valore)} €, peso attuale ${fmt(a.pesoAttuale)}%, peso target ${fmt(a.pesoTarget)}%, ` +
     `prezzo medio di carico ${fmt(a.pmc)} €, prezzo attuale ${fmt(a.prezzo)} €, rendimento ${fmt(a.rendimentoPerc)}%, ` +
-    `quota suggerita dall'algoritmo per il prossimo versamento ${fmt(a.quotaPac)} €`
+    `PAC ATTUALE su questo ETF ${fmt(a.pacAttuale)} €/mese`
   ).join('\n');
 
   const prompt = `Sei un consulente indipendente esperto di ETF e piani di accumulo per un investitore italiano (tassazione 26%, orizzonte lungo, strategia passiva).
@@ -281,18 +296,20 @@ export async function valutaRebalancingAI({ allocazioni = [], pacMese = 0, pacSt
 PORTAFOGLIO ETF ATTUALE (valore totale ${fmt(valoreTot)} €):
 ${righe}
 
-VERSAMENTO PAC MENSILE: ${fmt(pacMese)} €${pacStimato ? ' (importo indicativo: nessun PAC automatico collegato)' : ''}.
-L'algoritmo dell'app divide il versamento in proporzione allo scostamento di ciascun ETF dal proprio peso target, senza mai vendere.
+PAC MENSILE TOTALE ATTUALE: ${fmt(pacMese)} €${pacStimato ? ' (importo indicativo: nessun PAC automatico collegato agli ETF)' : ''}.
+Il PAC è un versamento mensile automatico; non si vendono quote.
 
 COMPITI:
-1. Valuta la ripartizione TARGET: diversificazione geografica e settoriale, sovrapposizioni tra gli ETF (es. un ETF globale che contiene già l'S&P 500), concentrazione del rischio, coerenza con un portafoglio di lungo periodo. Riconosci gli ETF dal ticker se possibile; se non li riconosci dillo senza inventare.
-2. Conferma o correggi la divisione del PROSSIMO versamento. La somma degli importi DEVE essere esattamente ${fmt(pacMese)} €, ogni importo >= 0, usa solo i ticker elencati.
-3. Segnala eventuali avvisi concreti (pesi target incoerenti, ETF ridondanti, eccessiva concentrazione). Nessun consiglio su singole azioni o market timing.
+1. Valuta il PAC ATTUALE: com'è diviso oggi tra gli ETF, diversificazione geografica e settoriale, sovrapposizioni (es. un ETF globale che contiene già l'S&P 500), concentrazione del rischio, coerenza con un portafoglio passivo di lungo periodo. Riconosci gli ETF dal ticker se possibile; se non li riconosci dillo senza inventare.
+2. Proponi i PESI TARGET del portafoglio (percentuali intere che sommano a 100, un peso per ogni ticker elencato; 0 se un ETF andrebbe abbandonato).
+3. Proponi la NUOVA DIVISIONE MENSILE del PAC tra gli ETF per avvicinarti ai pesi target tenendo conto dei pesi attuali. Stesso totale: la somma DEVE essere esattamente ${fmt(pacMese)} €, ogni importo >= 0, solo i ticker elencati. Se il PAC attuale va già bene, confermalo.
+4. Segnala avvisi concreti (ETF ridondanti, concentrazione eccessiva, ETF senza PAC). Nessun consiglio su singole azioni o market timing.
 
 Rispondi in italiano, ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
 {
   "giudizio": "Buono",
-  "sintesi": "Massimo 3 frasi sulla qualità della ripartizione target.",
+  "sintesi": "Massimo 3 frasi sulla qualità del PAC attuale.",
+  "pesiTarget": [ { "simbolo": "TICKER", "peso": 0, "motivo": "frase breve" } ],
   "versamento": [ { "simbolo": "TICKER", "importo": 0, "motivo": "frase breve" } ],
   "avvisi": [ "avviso concreto" ],
   "consigli": [ "consiglio pratico" ]
@@ -314,8 +331,16 @@ Rispondi in italiano, ESCLUSIVAMENTE con un oggetto JSON valido con questa strut
     versamento = [];
   }
 
+  const pesiTarget = normalizzaPesi(
+    allocazioni.map(a => {
+      const p = (Array.isArray(r.pesiTarget) ? r.pesiTarget : []).find(x => x?.simbolo === a.simbolo);
+      return { simbolo: a.simbolo, peso: Math.max(0, Number(p?.peso) || 0), motivo: String(p?.motivo || '') };
+    })
+  );
+
   const risultato = {
     giudizio: String(r.giudizio || ''),
+    pesiTarget,
     sintesi: String(r.sintesi || ''),
     versamento,
     avvisi: (Array.isArray(r.avvisi) ? r.avvisi : []).map(String).slice(0, 5),
