@@ -9,6 +9,7 @@ import {
   meseDaRiportare, nomeMese, spostaMese, segnaReportVisto, serieRisparmio
 } from '../utils/reportMensile';
 import GraficoRisparmio from './GraficoRisparmio';
+import BadgeCategoria from './BadgeCategoria';
 
 function Variazione({ attuale, riferimento, inverti = false, nascondiDati }) {
   if (!(riferimento > 0)) return null;
@@ -151,7 +152,10 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                     return (
                       <div key={cat.id} className="space-y-1">
                         <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="font-semibold text-zinc-200 truncate">{cat.nome}</span>
+                          <span className="flex items-center gap-2 min-w-0">
+                            <BadgeCategoria categoria={categoriePerId.get(cat.id) || { nome: cat.nome }} dimensione="piccolo" />
+                            <span className="font-semibold text-zinc-200 truncate">{cat.nome}</span>
+                          </span>
                           <span className="flex items-center gap-2 shrink-0">
                             <Variazione attuale={cat.totale} riferimento={cat.media3 ?? 0} inverti nascondiDati={nascondiDati} />
                             <strong className="text-white tabular-nums">{fc(cat.totale)}</strong>

@@ -12,10 +12,10 @@ import { Bot } from 'lucide-react';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
 import ManigliaFoglio from './ManigliaFoglio';
+import BadgeCategoria from './BadgeCategoria';
+import { coloreCategoria } from '../utils/aspetto';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
-const paletteUscite = ['#EF4444', '#3B82F6', '#F97316', '#A855F7', '#EC4899', '#EAB308', '#6366F1', '#8B5CF6'];
-const paletteEntrate = ['#10B981', '#34D399', '#14B8A6', '#06B6D4', '#22C55E', '#84CC16'];
 
 export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
@@ -120,18 +120,17 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       if (periodoFiltro === 0 && d < inizioMese) continue;
       if (periodoFiltro === 1 && d < unAnnoFa) continue;
 
-      const nomeCat = mappaCat[tx.categoria_id].nome;
-      riepilogo[nomeCat] = (riepilogo[nomeCat] || 0) + Math.abs(Number(tx.importo));
+      // Per id (non per nome): due categorie omonime restano distinte
+      riepilogo[tx.categoria_id] = (riepilogo[tx.categoria_id] || 0) + Math.abs(Number(tx.importo));
     }
 
-    const palette = tipoStatistica === 1 ? paletteEntrate : paletteUscite;
+    // Stesso colore e icona della categoria in tutta l'app (griglia di scelta, movimenti, report)
     return Object.entries(riepilogo)
       .sort((a, b) => b[1] - a[1])
-      .map(([name, value], idx) => ({
-        name,
-        value,
-        color: palette[idx % palette.length]
-      }));
+      .map(([id, value]) => {
+        const categoria = mappaCat[id];
+        return { id, name: categoria.nome, categoria, value, color: coloreCategoria(categoria) };
+      });
   }, [transazioni, mappaCat, contoFiltro, tipoStatistica, periodoFiltro]);
 
   const totaleFiltro = datiPerGrafico.reduce((s, i) => s + i.value, 0);
@@ -735,7 +734,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   const perc = (item.value / totaleFiltro) * 100;
                   return (
                     <button
-                      key={item.name}
+                      key={item.id}
                       onClick={() => {
                         const media = item.value / mesiDivisore;
                         setDettaglioCat({
@@ -749,7 +748,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition text-left"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                        <BadgeCategoria categoria={item.categoria} />
                         <span className="font-semibold text-sm truncate">{item.name}</span>
                       </div>
                       <div className="text-right shrink-0">
@@ -1056,8 +1055,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               return (
                 <div key={cat.id} className="p-4 space-y-2 hover:bg-zinc-800/40 transition">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm">{cat.nome}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BadgeCategoria categoria={mappaCat[cat.id]} dimensione="piccolo" />
+                      <span className="font-semibold text-sm truncate">{cat.nome}</span>
                       {cat.isSuperato && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-bold flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" /> Superato
@@ -1252,7 +1252,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <ManigliaFoglio onClose={() => setDettaglioCat(null)} />
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2.5">
-                <span className="w-4 h-4 rounded-full" style={{ backgroundColor: dettaglioCat.color }} />
+                <BadgeCategoria categoria={dettaglioCat.categoria} />
                 <h3 className="text-xl font-bold">{dettaglioCat.name}</h3>
               </div>
               <button onClick={() => setDettaglioCat(null)} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400">
