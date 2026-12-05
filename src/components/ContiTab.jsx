@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza } from '../utils/date';
+import { salvaImpostazione } from '../utils/impostazioni';
 
 export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
@@ -33,7 +34,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
   function salvaConfigMutuo(field, value) {
     setMutuoConfig(prev => {
       const next = { ...prev, [field]: value };
-      localStorage.setItem('finance_app_mutuo_config', JSON.stringify(next));
+      salvaImpostazione('finance_app_mutuo_config', JSON.stringify(next));
       return next;
     });
   }

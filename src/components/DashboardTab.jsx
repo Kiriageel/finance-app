@@ -7,10 +7,11 @@ import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { importoMensile } from '../utils/date';
+import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
 
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
-  nascondiDati, setNascondiDati, onRefresh, loading, primoCaricamento = false, notify, onOpenSettings
+  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings
 }) {
   const [ricerca, setRicerca] = useState('');
   const [editTx, setEditTx] = useState(null);
@@ -195,11 +196,12 @@ export default function DashboardTab({
   }, [creditiDaRiscuotere]);
 
   async function segnaComeRimborsato(tx) {
+    if (richiedeRete(tx)) return;
     try {
       const nuovaNota = (tx.nota || '').replace(/#rimborsabile/gi, '#rimborsato').trim();
       assertOk(await supabase.from('transazioni').update({ nota: nuovaNota }).eq('id', tx.id));
+      onPatch({ transazioniModificate: [{ id: tx.id, nota: nuovaNota }] });
       notify('Segnato come rimborsato!');
-      onRefresh();
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -354,33 +356,39 @@ export default function DashboardTab({
     setLimiteVisibili(15);
   }
 
+  // Senza rete si possono AGGIUNGERE operazioni (coda offline), non modificarle o eliminarle
+  function richiedeRete(tx) {
+    if (tx?._inAttesa) {
+      notify('Operazione ancora in attesa di sincronizzazione: potrai modificarla appena torna la rete.', 'error');
+      return true;
+    }
+    if (!isOnline) {
+      notify('Serve la connessione per modificare o eliminare le operazioni.', 'error');
+      return true;
+    }
+    return false;
+  }
+
   async function duplicaTx(tx) {
     try {
-      const imp = Number(tx.importo || 0);
-      assertOk(await supabase.from('transazioni').insert({
-        conto_id: tx.conto_id,
-        categoria_id: tx.categoria_id,
-        importo: imp,
-        data: new Date().toISOString(),
-        nota: tx.nota ? `${tx.nota}` : ''
-      }));
-
-      // Aggiorna saldo conto se presente
-      const c = conti.find(x => x.id === tx.conto_id);
-      if (c) {
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(c.saldo_iniziale || 0) + imp
-        }).eq('id', c.id));
-      }
-
-      notify('Transazione duplicata a oggi!');
-      onRefresh();
+      const { patch, inCoda } = await registraOAccoda({
+        transazioni: [{
+          conto_id: tx.conto_id,
+          categoria_id: tx.categoria_id,
+          importo: Number(tx.importo || 0),
+          data: new Date().toISOString(),
+          nota: tx.nota || ''
+        }]
+      });
+      onPatch(patch);
+      notify(inCoda ? 'Duplicata offline: verrà sincronizzata appena torna la rete.' : 'Transazione duplicata a oggi!');
     } catch (err) {
       notify(err.message || 'Errore durante la duplicazione', 'error');
     }
   }
 
   async function eliminaTx(tx) {
+    if (richiedeRete(tx)) return;
     const isVersamentoObiettivo = !tx.categoria_id && tx.nota?.startsWith('Versamento: ');
     const gemellaGiroconto = !tx.categoria_id && !isVersamentoObiettivo
       ? transazioni.find(other =>
@@ -398,31 +406,18 @@ export default function DashboardTab({
     if (!confirm(msg)) return;
 
     try {
-      if (tx.conto_id && mappaConti[tx.conto_id]) {
-        const nuovoSaldo = Number(mappaConti[tx.conto_id].saldo_iniziale) - Number(tx.importo);
-        assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', tx.conto_id));
-      }
-      assertOk(await supabase.from('transazioni').delete().eq('id', tx.id));
-
-      if (gemellaGiroconto) {
-        if (gemellaGiroconto.conto_id && mappaConti[gemellaGiroconto.conto_id]) {
-          const saldoGemella = Number(mappaConti[gemellaGiroconto.conto_id].saldo_iniziale) - Number(gemellaGiroconto.importo);
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: saldoGemella }).eq('id', gemellaGiroconto.conto_id));
-        }
-        assertOk(await supabase.from('transazioni').delete().eq('id', gemellaGiroconto.id));
-      }
-
+      let ob = null;
       if (isVersamentoObiettivo && obiettivi?.length) {
-        const nomeOb = tx.nota.replace(/^Versamento:\s*/, '').trim();
-        const ob = obiettivi.find(o => o.nome === nomeOb);
-        if (ob) {
-          const nuovoOb = Math.max(0, Number(ob.importo_attuale) - Math.abs(Number(tx.importo)));
-          assertOk(await supabase.from('obiettivi').update({ importo_attuale: nuovoOb }).eq('id', ob.id));
-        }
+        const nomeOb = tx.nota.replace(/^Versamento:s*/, '').trim();
+        ob = obiettivi.find(o => o.nome === nomeOb) || null;
       }
-
+      const patch = await eliminaMovimenti({
+        transazioni: gemellaGiroconto ? [tx, gemellaGiroconto] : [tx],
+        obiettivoId: ob?.id || null,
+        obiettivoDelta: ob ? -Math.abs(Number(tx.importo)) : 0
+      });
+      onPatch(patch);
       notify(gemellaGiroconto ? 'Giroconto eliminato' : 'Transazione eliminata');
-      onRefresh();
     } catch (err) {
       notify(err.message || 'Errore durante eliminazione', 'error');
     }
@@ -432,7 +427,15 @@ export default function DashboardTab({
     <div className="space-y-6">
       {/* HEADER DASHBOARD */}
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Dashboard</h2>
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold">Dashboard</h2>
+          {datiDaCache && (
+            <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
+              <Clock className="w-3 h-3" />
+              {isOnline ? 'Dati salvati sul dispositivo, aggiornamento in corso…' : 'Offline: ultimi dati salvati sul dispositivo'}
+            </p>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
@@ -881,6 +884,11 @@ export default function DashboardTab({
                       </p>
                       <p className="text-xs text-zinc-400 truncate">
                         {formatDateIT(tx.data)} • {conto?.nome || 'Conto'}
+                        {tx._inAttesa && (
+                          <span className="ml-1.5 inline-flex items-center gap-1 text-amber-400" title="Salvata sul dispositivo, in attesa di rete">
+                            <Clock className="w-3 h-3" /> in attesa
+                          </span>
+                        )}
                       </p>
                       {tx.nota && <p className="text-xs text-zinc-500 truncate mt-0.5">{tx.nota}</p>}
                     </div>
@@ -902,7 +910,7 @@ export default function DashboardTab({
                     )}
                     {!isGiroconto && (
                       <button
-                        onClick={() => setEditTx(tx)}
+                        onClick={() => { if (!richiedeRete(tx)) setEditTx(tx); }}
                         className="p-1.5 text-zinc-500 hover:text-blue-400 transition"
                         title="Modifica"
                       >
@@ -953,9 +961,9 @@ export default function DashboardTab({
           conti={conti}
           categorie={categorie}
           onClose={() => setEditTx(null)}
-          onSaved={() => {
+          onSaved={(patch) => {
             setEditTx(null);
-            onRefresh();
+            onPatch(patch);
             notify('Transazione aggiornata!');
           }}
           notify={notify}
@@ -989,37 +997,20 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
     const nuovoConto = conti.find(c => c.id === contoId);
     if (!cat || !nuovoConto) return notify('Seleziona conto e categoria', 'error');
 
-    const vecchioImporto = Number(tx.importo) || 0;
     const nuovoImporto = cat.is_entrata ? val : -val;
     setSaving(true);
 
     try {
-      assertOk(await supabase.from('transazioni').update({
+      // Aggiornamento atomico: transazione + saldo del vecchio e del nuovo conto
+      const patch = await modificaTransazione(tx, {
         importo: nuovoImporto,
         // Se la data non è stata toccata manteniamo l'orario originale (ordine dei movimenti invariato)
         data: data === dataOriginale ? tx.data : new Date(data).toISOString(),
         nota,
         conto_id: nuovoConto.id,
         categoria_id: cat.id
-      }).eq('id', tx.id));
-
-      if (tx.conto_id === nuovoConto.id) {
-        const diff = nuovoImporto - vecchioImporto;
-        if (Math.abs(diff) > 0.0001) {
-          const nuovoSaldo = Number(nuovoConto.saldo_iniziale) + diff;
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', nuovoConto.id));
-        }
-      } else {
-        const vecchioConto = conti.find(c => c.id === tx.conto_id);
-        if (vecchioConto) {
-          const saldoVecchio = Number(vecchioConto.saldo_iniziale) - vecchioImporto;
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: saldoVecchio }).eq('id', vecchioConto.id));
-        }
-        const saldoNuovo = Number(nuovoConto.saldo_iniziale) + nuovoImporto;
-        assertOk(await supabase.from('conti').update({ saldo_iniziale: saldoNuovo }).eq('id', nuovoConto.id));
-      }
-
-      onSaved();
+      });
+      onSaved(patch);
     } catch (err) {
       notify(err.message || 'Errore salvataggio', 'error');
     } finally {

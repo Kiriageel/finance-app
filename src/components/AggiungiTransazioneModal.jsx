@@ -6,8 +6,9 @@ import {
 import { formatCurrency } from '../utils/format';
 import { evaluateSimpleMath, TASSI_VALUTE } from '../utils/mathParser';
 import { Users } from 'lucide-react';
-import { supabase } from '../supabaseClient';
-import { assertOk, parseDecimal } from '../utils/db';
+import { parseDecimal } from '../utils/db';
+import { registraOAccoda } from '../utils/operazioni';
+import { getTasso, isTassoLive } from '../utils/valute';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
   const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
@@ -94,7 +95,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     const num = Math.abs(parseDecimal(importo, 0));
     if (num <= 0) return 0;
     if (valuta === 'EUR') return num;
-    const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
+    const tasso = getTasso(valuta) || 1;
     return Math.round((num / tasso) * 100) / 100;
   }, [importo, valuta]);
 
@@ -163,7 +164,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
     if (rawVal <= 0) return notify('Inserisci un importo valido', 'error');
     if (espressione !== null) setImporto(String(espressione));
 
-    const tasso = TASSI_VALUTE[valuta]?.tasso || 1;
+    const tasso = getTasso(valuta) || 1;
     const inEUR = (v) => (valuta === 'EUR' ? v : Math.round((v / tasso) * 100) / 100);
     const val = inEUR(rawVal);
 
@@ -179,87 +180,68 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
       notaFinale = `${notaFinale} #rimborsabile`.trim();
     }
 
-    try {
-      if (tipo === 0) {
-        const conto = conti.find(c => c.id === contoId);
-        if (!conto) return notify('Seleziona un conto', 'error');
+    // Validazione e costruzione dell'operazione, poi UNA sola scrittura atomica (o coda offline)
+    const fallisci = (msg) => { notify(msg, 'error'); setSaving(false); };
+    let operazione;
 
-        if (isSplit) {
-          // Il confronto avviene nella valuta inserita; la conversione in EUR si fa riga per riga
-          const simbolo = TASSI_VALUTE[valuta]?.simbolo || '€';
-          const diff = Math.abs(rawVal - sommaSplit);
-          if (diff > 0.01) {
-            return notify(`La somma delle quote (${sommaSplit.toFixed(2)} ${simbolo}) non coincide con il totale (${rawVal.toFixed(2)} ${simbolo})`, 'error');
-          }
+    if (tipo === 0) {
+      const conto = conti.find(c => c.id === contoId);
+      if (!conto) return fallisci('Seleziona un conto');
 
-          let deltaConto = 0;
-          const records = [];
-
-          for (const row of splitRows) {
-            const rowVal = inEUR(Math.abs(parseDecimal(row.importo, 0)));
-            if (rowVal <= 0) continue;
-            const cat = categorie.find(c => c.id === row.categoriaId);
-            const impFinale = cat?.is_entrata ? rowVal : -rowVal;
-            deltaConto += impFinale;
-            const rNota = row.nota ? (notaFinale ? `${notaFinale} (${row.nota})` : row.nota) : notaFinale;
-            records.push({
-              importo: impFinale,
-              data: dataISO,
-              nota: rNota,
-              conto_id: conto.id,
-              categoria_id: cat ? cat.id : null
-            });
-          }
-
-          assertOk(await supabase.from('transazioni').insert(records));
-          assertOk(await supabase.from('conti').update({
-            saldo_iniziale: Number(conto.saldo_iniziale) + deltaConto
-          }).eq('id', conto.id));
-        } else {
-          const cat = categorie.find(c => c.id === categoriaId);
-          if (!cat) return notify('Seleziona una categoria', 'error');
-          const impFinale = cat.is_entrata ? val : -val;
-
-          assertOk(await supabase.from('transazioni').insert({
-            importo: impFinale, data: dataISO, nota: notaFinale, conto_id: conto.id, categoria_id: cat.id
-          }));
-          assertOk(await supabase.from('conti').update({
-            saldo_iniziale: Number(conto.saldo_iniziale) + impFinale
-          }).eq('id', conto.id));
+      if (isSplit) {
+        // Il confronto avviene nella valuta inserita; la conversione in EUR si fa riga per riga
+        const simbolo = TASSI_VALUTE[valuta]?.simbolo || '€';
+        const diff = Math.abs(rawVal - sommaSplit);
+        if (diff > 0.01) {
+          return fallisci(`La somma delle quote (${sommaSplit.toFixed(2)} ${simbolo}) non coincide con il totale (${rawVal.toFixed(2)} ${simbolo})`);
         }
-      } else if (tipo === 1) {
-        const orig = conti.find(c => c.id === contoOrigineId);
-        const dest = conti.find(c => c.id === contoDestId);
-        if (!orig || !dest || orig.id === dest.id) return notify('Seleziona due conti diversi', 'error');
-
-        assertOk(await supabase.from('transazioni').insert([
+        const records = [];
+        for (const row of splitRows) {
+          const rowVal = inEUR(Math.abs(parseDecimal(row.importo, 0)));
+          if (rowVal <= 0) continue;
+          const cat = categorie.find(c => c.id === row.categoriaId);
+          const rNota = row.nota ? (notaFinale ? `${notaFinale} (${row.nota})` : row.nota) : notaFinale;
+          records.push({
+            importo: cat?.is_entrata ? rowVal : -rowVal,
+            data: dataISO,
+            nota: rNota,
+            conto_id: conto.id,
+            categoria_id: cat ? cat.id : null
+          });
+        }
+        operazione = { transazioni: records };
+      } else {
+        const cat = categorie.find(c => c.id === categoriaId);
+        if (!cat) return fallisci('Seleziona una categoria');
+        operazione = {
+          transazioni: [{ importo: cat.is_entrata ? val : -val, data: dataISO, nota: notaFinale, conto_id: conto.id, categoria_id: cat.id }]
+        };
+      }
+    } else if (tipo === 1) {
+      const orig = conti.find(c => c.id === contoOrigineId);
+      const dest = conti.find(c => c.id === contoDestId);
+      if (!orig || !dest || orig.id === dest.id) return fallisci('Seleziona due conti diversi');
+      operazione = {
+        transazioni: [
           { importo: -val, data: dataISO, nota: notaFinale || `Giroconto verso ${dest.nome}`, conto_id: orig.id, categoria_id: null },
           { importo: val, data: dataISO, nota: notaFinale || `Giroconto da ${orig.nome}`, conto_id: dest.id, categoria_id: null }
-        ]));
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(orig.saldo_iniziale) - val
-        }).eq('id', orig.id));
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(dest.saldo_iniziale) + val
-        }).eq('id', dest.id));
-      } else {
-        const conto = conti.find(c => c.id === contoId);
-        const ob = obiettivi.find(o => o.id === obiettivoId);
-        if (!conto || !ob) return notify('Seleziona conto e obiettivo', 'error');
+        ]
+      };
+    } else {
+      const conto = conti.find(c => c.id === contoId);
+      const ob = obiettivi.find(o => o.id === obiettivoId);
+      if (!conto || !ob) return fallisci('Seleziona conto e obiettivo');
+      operazione = {
+        transazioni: [{ importo: -val, data: dataISO, nota: notaFinale || `Versamento: ${ob.nome}`, conto_id: conto.id, categoria_id: null }],
+        obiettivoId: ob.id,
+        obiettivoDelta: val
+      };
+    }
 
-        assertOk(await supabase.from('transazioni').insert({
-          importo: -val, data: dataISO, nota: notaFinale || `Versamento: ${ob.nome}`, conto_id: conto.id, categoria_id: null
-        }));
-        assertOk(await supabase.from('conti').update({
-          saldo_iniziale: Number(conto.saldo_iniziale) - val
-        }).eq('id', conto.id));
-        assertOk(await supabase.from('obiettivi').update({
-          importo_attuale: Number(ob.importo_attuale) + val
-        }).eq('id', ob.id));
-      }
-
+    try {
+      const { patch, inCoda } = await registraOAccoda(operazione);
       localStorage.setItem('finance_app_last_conto', tipo === 1 ? contoOrigineId : contoId);
-      onSaved();
+      onSaved(patch, inCoda);
     } catch (err) {
       notify(err.message || 'Errore durante il salvataggio', 'error');
     } finally {
@@ -376,7 +358,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
             {/* Anteprima conversione se valuta estera */}
             {valuta !== 'EUR' && Number(importoInEUR) > 0 && (
               <p className="text-xs text-blue-400 font-semibold mt-1">
-                ≈ {formatCurrency(importoInEUR)} (tasso: 1 € = {TASSI_VALUTE[valuta].tasso} {valuta})
+                ≈ {formatCurrency(importoInEUR)} (tasso{isTassoLive(valuta) ? ' live' : ''}: 1 € = {Number(getTasso(valuta)).toLocaleString('it-IT', { maximumFractionDigits: 4 })} {valuta})
               </p>
             )}
 

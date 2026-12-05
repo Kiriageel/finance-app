@@ -12,6 +12,7 @@ import { parseDecimal } from '../utils/db';
 import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvisor';
 import { Bot } from 'lucide-react';
+import { salvaImpostazione } from '../utils/impostazioni';
 
 export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
@@ -73,7 +74,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   const [modalBudgetCat, setModalBudgetCat] = useState(null); // { id, nome, budgetAttuale }
 
   useEffect(() => {
-    localStorage.setItem('finance_app_budget_categorie', JSON.stringify(budgetMap));
+    // Un budget vuoto mai salvato non va scritto: sovrascriverebbe quello sincronizzato da un altro dispositivo
+    if (Object.keys(budgetMap).length === 0 && localStorage.getItem('finance_app_budget_categorie') === null) return;
+    salvaImpostazione('finance_app_budget_categorie', JSON.stringify(budgetMap));
   }, [budgetMap]);
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);

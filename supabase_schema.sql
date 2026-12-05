@@ -164,3 +164,8 @@ create policy "obiettivi_owner" on public.obiettivi for all using (auth.uid() = 
 
 drop policy if exists "spese_ricorrenti_owner" on public.spese_ricorrenti;
 create policy "spese_ricorrenti_owner" on public.spese_ricorrenti for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ============================================================
+-- DOPO questo file eseguire, in ordine, gli script in supabase/migrations/
+-- (operazioni atomiche sui saldi e impostazioni sincronizzate tra dispositivi).
+-- ============================================================

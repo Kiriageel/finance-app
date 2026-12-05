@@ -8,7 +8,11 @@ import PullToRefreshIndicator from './components/PullToRefreshIndicator';
 import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import { avanzaScadenza } from './utils/date';
+import { processaScadenza, svuotaCoda, leggiCoda, patchCoda } from './utils/operazioni';
 import { riepilogoETF } from './utils/etf';
+import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
+import { sincronizzaImpostazioni } from './utils/impostazioni';
+import { aggiornaTassi, convertiInEUR } from './utils/valute';
 import AuthScreen from './components/AuthScreen';
 import PinLockScreen from './components/PinLockScreen';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -68,6 +72,26 @@ async function fetchTutteTransazioni() {
   return tutte;
 }
 
+// Ordinamento identico alla query: data desc, created_at desc
+function ordinaTransazioni(lista) {
+  return lista.sort((a, b) => {
+    const d = new Date(b.data) - new Date(a.data);
+    if (d !== 0) return d;
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
+}
+
+// Caricatori per tabella: dopo un salvataggio si rileggono SOLO le tabelle toccate
+const CARICATORI = {
+  conti: () => supabase.from('conti').select('*').order('created_at'),
+  categorie: () => supabase.from('categorie').select('*').order('nome'),
+  categorie_investimento: () => supabase.from('categorie_investimento').select('*').order('nome'),
+  investimenti_fisici: () => supabase.from('investimenti_fisici').select('*, storico_valori_fisici(*)').order('created_at', { ascending: false }),
+  investimenti_finanziari: () => supabase.from('investimenti_finanziari').select('*, movimenti_etf(*)').order('created_at'),
+  obiettivi: () => supabase.from('obiettivi').select('*').order('created_at'),
+  spese_ricorrenti: () => supabase.from('spese_ricorrenti').select('*').order('created_at')
+};
+
 function TabFallback() {
   return (
     <div className="space-y-4 animate-pulse">
@@ -108,12 +132,20 @@ export default function App() {
   const [primoCaricamento, setPrimoCaricamento] = useState(true);
 
   const [toast, setToast] = useState(null);
+  const [operazioniInCoda, setOperazioniInCoda] = useState(() => leggiCoda().length);
+  const [datiDaCache, setDatiDaCache] = useState(false);
+  // Incrementato quando le impostazioni arrivano da un altro dispositivo: rimonta i tab
+  const [versioneImpostazioni, setVersioneImpostazioni] = useState(0);
 
   const automazioniRunningRef = useRef(false);
   const loadedUserIdRef = useRef(null);
   const toastTimerRef = useRef(null);
   const invFinanziariRef = useRef([]);
   const prezziFetchRef = useRef({ at: 0, key: '' });
+  const datiServerRef = useRef(false);      // true dopo il primo caricamento riuscito dal server
+  const syncTimerRef = useRef(null);
+  const tabelleDaSincronizzareRef = useRef(new Set());
+  const ultimaSyncImpostazioniRef = useRef(0);
 
   useEffect(() => {
     function onOnline() { setIsOnline(true); }
@@ -180,11 +212,16 @@ export default function App() {
     prezziFetchRef.current = { at: Date.now(), key };
 
     const risultati = await Promise.all(simboli.map(async s => [s, await fetchYahooPrice(s)]));
+    // I prezzi vengono SEMPRE convertiti in EUR: capitale versato e PMC sono in euro,
+    // un ETF quotato in USD (o in pence a Londra) altrimenti falserebbe valore e rendimento.
+    await aggiornaTassi(risultati.map(([, r]) => r?.currency).filter(Boolean));
     const nuoviPrezzi = {};
     const nuoveValute = {};
     for (const [simbolo, res] of risultati) {
       if (res && res.price > 0) {
-        nuoviPrezzi[simbolo] = res.price;
+        const inEur = convertiInEUR(res.price, res.currency);
+        if (!(inEur > 0)) continue; // valuta sconosciuta: meglio l'ultimo prezzo eseguito che un valore errato
+        nuoviPrezzi[simbolo] = inEur;
         if (res.currency) nuoveValute[simbolo] = res.currency;
       }
     }
@@ -192,36 +229,131 @@ export default function App() {
     setValuteLive(prev => ({ ...prev, ...nuoveValute }));
   }, []);
 
+  // Applica allo stato locale la "patch" prodotta da utils/operazioni (UI istantanea, senza ricaricare)
+  const applicaPatch = useCallback((patch) => {
+    if (!patch) return;
+    const { transazioniAggiunte = [], transazioniRimosse = [], transazioniModificate = [], deltaConti = {}, deltaObiettivi = {} } = patch;
+
+    if (transazioniAggiunte.length || transazioniRimosse.length || transazioniModificate.length) {
+      setTransazioni(prev => {
+        const rimosse = new Set([...transazioniRimosse, ...transazioniAggiunte.map(t => t.id)]);
+        const modificate = new Map(transazioniModificate.map(t => [t.id, t]));
+        const adesso = new Date().toISOString();
+        const base = prev
+          .filter(t => !rimosse.has(t.id))
+          .map(t => (modificate.has(t.id) ? { ...t, ...modificate.get(t.id) } : t));
+        return ordinaTransazioni([...base, ...transazioniAggiunte.map(t => ({ created_at: adesso, ...t }))]);
+      });
+    }
+    if (Object.keys(deltaConti).length) {
+      setConti(prev => prev.map(c => (deltaConti[c.id]
+        ? { ...c, saldo_iniziale: Math.round((Number(c.saldo_iniziale || 0) + deltaConti[c.id]) * 100) / 100 }
+        : c)));
+    }
+    if (Object.keys(deltaObiettivi).length) {
+      setObiettivi(prev => prev.map(o => (deltaObiettivi[o.id]
+        ? { ...o, importo_attuale: Math.max(0, Number(o.importo_attuale || 0) + deltaObiettivi[o.id]) }
+        : o)));
+    }
+  }, []);
+
+  // Rilegge dal server solo le tabelle indicate (in background, senza spinner)
+  const ricaricaTabelle = useCallback(async (tabelle) => {
+    const elenco = [...new Set(tabelle)].filter(t => t === 'transazioni' || CARICATORI[t]);
+    if (elenco.length === 0 || !navigator.onLine) return;
+    try {
+      const risultati = await Promise.all(elenco.map(async t => [t, t === 'transazioni' ? await fetchTutteTransazioni() : assertOk(await CARICATORI[t]()) || []]));
+      for (const [t, righe] of risultati) {
+        if (t === 'conti') setConti(righe);
+        else if (t === 'categorie') setCategorie(righe);
+        else if (t === 'categorie_investimento') setCategorieInv(righe);
+        else if (t === 'investimenti_fisici') setInvFisici(righe);
+        else if (t === 'obiettivi') setObiettivi(righe);
+        else if (t === 'spese_ricorrenti') setSpeseRicorrenti(righe);
+        else if (t === 'investimenti_finanziari') { setInvFinanziari(righe); invFinanziariRef.current = righe; }
+        else if (t === 'transazioni') {
+          // Le operazioni ancora in coda offline restano visibili sopra ai dati del server
+          const inCoda = patchCoda().flatMap(p => p.transazioniAggiunte);
+          setTransazioni(inCoda.length ? ordinaTransazioni([...righe, ...inCoda]) : righe);
+        }
+      }
+    } catch (err) {
+      console.warn('[sync] riallineamento non riuscito', err);
+    }
+  }, []);
+
+  /**
+   * Da chiamare dopo un salvataggio: applica subito la patch e riallinea in background
+   * le tabelle coinvolte (raggruppando salvataggi ravvicinati in una sola richiesta).
+   */
+  const onPatch = useCallback((patch) => {
+    if (!patch) return;
+    applicaPatch(patch);
+    (patch.tabelle || []).forEach(t => {
+      // Con le funzioni RPC le transazioni restituite sono già quelle del server: non serve rileggerle
+      if (t !== 'transazioni' || patch.ricaricaTransazioni) tabelleDaSincronizzareRef.current.add(t);
+    });
+    clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      const tabelle = [...tabelleDaSincronizzareRef.current];
+      tabelleDaSincronizzareRef.current.clear();
+      ricaricaTabelle(tabelle);
+    }, 800);
+  }, [applicaPatch, ricaricaTabelle]);
+
+  // Invia le operazioni inserite offline. Ritorna true se ne ha inviate.
+  const inviaCoda = useCallback(async () => {
+    if (leggiCoda().length === 0 || !navigator.onLine) {
+      setOperazioniInCoda(leggiCoda().length);
+      return false;
+    }
+    const { inviate, scartate, rimaste } = await svuotaCoda();
+    setOperazioniInCoda(rimaste);
+    if (scartate.length) {
+      notify(`${scartate.length} operazion${scartate.length === 1 ? 'e offline non valida è stata scartata' : 'i offline non valide sono state scartate'}: ${scartate[0].errore}`, 'error');
+    } else if (inviate) {
+      notify(`${inviate} operazion${inviate === 1 ? 'e salvata' : 'i salvate'} offline sincronizzat${inviate === 1 ? 'a' : 'e'}!`);
+    }
+    return inviate > 0 || scartate.length > 0;
+  }, [notify]);
+
   const caricaTutto = useCallback(async (eseguiAutomazioni = false) => {
     setLoadingData(true);
     try {
+      // Prima le operazioni salvate offline, così i dati riletti le includono già
+      await inviaCoda();
+
       const [
         resConti, resCat, txData, resCatInv, resFisici, resETF, resOb, resSpese
       ] = await Promise.all([
-        supabase.from('conti').select('*').order('created_at'),
-        supabase.from('categorie').select('*').order('nome'),
+        CARICATORI.conti(),
+        CARICATORI.categorie(),
         fetchTutteTransazioni(),
-        supabase.from('categorie_investimento').select('*').order('nome'),
-        supabase.from('investimenti_fisici').select('*, storico_valori_fisici(*)').order('created_at', { ascending: false }),
-        supabase.from('investimenti_finanziari').select('*, movimenti_etf(*)').order('created_at'),
-        supabase.from('obiettivi').select('*').order('created_at'),
-        supabase.from('spese_ricorrenti').select('*').order('created_at')
+        CARICATORI.categorie_investimento(),
+        CARICATORI.investimenti_fisici(),
+        CARICATORI.investimenti_finanziari(),
+        CARICATORI.obiettivi(),
+        CARICATORI.spese_ricorrenti()
       ]);
 
       const contiData = assertOk(resConti) || [];
       const etfData = assertOk(resETF) || [];
       const obData = assertOk(resOb) || [];
       const speseData = assertOk(resSpese) || [];
+      const inCoda = patchCoda();
 
       setConti(contiData);
       setCategorie(assertOk(resCat) || []);
-      setTransazioni(txData);
+      setTransazioni(inCoda.length ? ordinaTransazioni([...txData, ...inCoda.flatMap(p => p.transazioniAggiunte)]) : txData);
       setCategorieInv(assertOk(resCatInv) || []);
       setInvFisici(assertOk(resFisici) || []);
       setInvFinanziari(etfData);
       invFinanziariRef.current = etfData;
       setObiettivi(obData);
       setSpeseRicorrenti(speseData);
+      inCoda.forEach(p => applicaPatch({ deltaConti: p.deltaConti, deltaObiettivi: p.deltaObiettivi }));
+      datiServerRef.current = true;
+      setDatiDaCache(false);
 
       aggiornaPrezziETF(etfData);
 
@@ -230,14 +362,18 @@ export default function App() {
       }
     } catch (err) {
       console.error(err);
-      notify(err.message || 'Errore nel caricamento dati', 'error');
+      if (!navigator.onLine && datiServerRef.current === false) {
+        notify('Sei offline: vengono mostrati gli ultimi dati salvati sul dispositivo.', 'error');
+      } else {
+        notify(err.message || 'Errore nel caricamento dati', 'error');
+      }
     } finally {
       setLoadingData(false);
       setPrimoCaricamento(false);
     }
     // processaSpeseRicorrenti è stabile (useCallback senza dipendenze)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aggiornaPrezziETF, notify]);
+  }, [aggiornaPrezziETF, notify, inviaCoda, applicaPatch]);
 
   const processaSpeseRicorrenti = useCallback(async (speseList, contiList, etfList, obList) => {
     if (automazioniRunningRef.current) return;
@@ -246,17 +382,6 @@ export default function App() {
     const oggi = new Date();
     let haAggiornato = false;
     let etfFallito = null;
-
-    // Copie locali dei saldi: niente mutazioni degli oggetti di stato React
-    const saldi = new Map(contiList.map(c => [c.id, Number(c.saldo_iniziale || 0)]));
-    const accumuli = new Map(obList.map(o => [o.id, Number(o.importo_attuale || 0)]));
-
-    async function aggiornaSaldo(contoId, delta) {
-      if (!saldi.has(contoId)) return;
-      const nuovo = saldi.get(contoId) + delta;
-      saldi.set(contoId, nuovo);
-      assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovo }).eq('id', contoId));
-    }
 
     try {
       for (const spesa of speseList) {
@@ -274,65 +399,54 @@ export default function App() {
           let prezzoEtf = null;
           if (etfTarget) {
             const quotazione = await fetchYahooPrice(etfTarget.simbolo);
-            prezzoEtf = quotazione?.price ?? null;
+            // Prezzo in EUR: l'importo del PAC è in euro (ETF in USD/GBp convertiti al cambio live)
+            if (quotazione?.price > 0) await aggiornaTassi([quotazione.currency]);
+            prezzoEtf = quotazione?.price > 0 ? convertiInEUR(quotazione.price, quotazione.currency) : null;
             if (!(prezzoEtf > 0)) {
               etfFallito = etfTarget.simbolo;
               break;
             }
           }
 
-          // "Prenota" la scadenza in modo atomico: se un altro dispositivo l'ha già
-          // processata (data diversa da quella letta) l'update non tocca righe e ci fermiamo.
-          // Così due dispositivi aperti insieme non generano addebiti doppi.
-          const claimed = assertOk(
-            await supabase
-              .from('spese_ricorrenti')
-              .update({ data_prossima_scadenza: prossima.toISOString() })
-              .eq('id', spesa.id)
-              .eq('data_prossima_scadenza', scadenzaRaw)
-              .select('id')
-          );
-          if (!claimed || claimed.length === 0) break;
-
+          // Prenotazione della scadenza + scrittura dei movimenti in UN'UNICA transazione DB
+          // (compare-and-swap: se un altro dispositivo l'ha già processata non scrive nulla).
           const scadenzaISO = scadenza.toISOString();
+          let transazioniOcc;
+          let obiettivoId = null;
+          let movimentiEtf = [];
 
           if (spesa.conto_destinazione_id && spesa.conto_id) {
-            assertOk(await supabase.from('transazioni').insert([
+            transazioniOcc = [
               { importo: -importoAssoluto, data: scadenzaISO, nota: `Giroconto auto: ${spesa.nome}`, conto_id: spesa.conto_id, categoria_id: null },
               { importo: importoAssoluto, data: scadenzaISO, nota: `Giroconto auto: ${spesa.nome}`, conto_id: spesa.conto_destinazione_id, categoria_id: null }
-            ]));
-            await aggiornaSaldo(spesa.conto_id, -importoAssoluto);
-            await aggiornaSaldo(spesa.conto_destinazione_id, importoAssoluto);
+            ];
           } else {
             const ob = spesa.obiettivo_collegato_id ? obList.find(o => o.id === spesa.obiettivo_collegato_id) : null;
             // Nota "Versamento: <obiettivo>" così l'eliminazione dalla Dashboard ripristina anche l'obiettivo
             const nota = ob && !spesa.categoria_id ? `Versamento: ${ob.nome}` : `Addebito automatico: ${spesa.nome}`;
-
-            assertOk(await supabase.from('transazioni').insert({
-              importo: -importoAssoluto,
-              data: scadenzaISO,
-              nota,
-              conto_id: spesa.conto_id,
-              categoria_id: spesa.categoria_id
-            }));
-            await aggiornaSaldo(spesa.conto_id, -importoAssoluto);
-
+            transazioniOcc = [{ importo: -importoAssoluto, data: scadenzaISO, nota, conto_id: spesa.conto_id, categoria_id: spesa.categoria_id }];
+            if (ob) obiettivoId = ob.id;
             if (etfTarget) {
-              assertOk(await supabase.from('movimenti_etf').insert({
+              movimentiEtf = [{
                 etf_id: etfTarget.id,
                 data: scadenzaISO,
                 importo_investito: importoAssoluto,
                 prezzo_eseguito: prezzoEtf,
                 quantita_comprata: importoAssoluto / prezzoEtf
-              }));
-            }
-
-            if (ob) {
-              const nuovo = (accumuli.get(ob.id) || 0) + importoAssoluto;
-              accumuli.set(ob.id, nuovo);
-              assertOk(await supabase.from('obiettivi').update({ importo_attuale: nuovo }).eq('id', ob.id));
+              }];
             }
           }
+
+          const eseguita = await processaScadenza({
+            spesaId: spesa.id,
+            scadenzaAttesa: scadenzaRaw,
+            prossima: prossima.toISOString(),
+            transazioni: transazioniOcc,
+            obiettivoId,
+            obiettivoDelta: obiettivoId ? importoAssoluto : 0,
+            movimentiEtf
+          });
+          if (!eseguita) break;
 
           haAggiornato = true;
           scadenza = prossima;
@@ -361,8 +475,74 @@ export default function App() {
     if (!uid) return;
     if (loadedUserIdRef.current === uid) return;
     loadedUserIdRef.current = uid;
+    datiServerRef.current = false;
+
+    // 1) Mostra subito l'ultima copia salvata sul dispositivo (avvio istantaneo / uso offline)
+    leggiSnapshot(uid).then(rec => {
+      if (!rec || datiServerRef.current || loadedUserIdRef.current !== uid) return;
+      const d = rec.dati;
+      const inCoda = patchCoda();
+      setConti(d.conti || []);
+      setCategorie(d.categorie || []);
+      setTransazioni(ordinaTransazioni([...(d.transazioni || []), ...inCoda.flatMap(p => p.transazioniAggiunte)]));
+      setCategorieInv(d.categorieInv || []);
+      setInvFisici(d.invFisici || []);
+      setInvFinanziari(d.invFinanziari || []);
+      invFinanziariRef.current = d.invFinanziari || [];
+      setObiettivi(d.obiettivi || []);
+      setSpeseRicorrenti(d.speseRicorrenti || []);
+      setPrezziLive(d.prezziLive || {});
+      setValuteLive(d.valuteLive || {});
+      inCoda.forEach(p => applicaPatch({ deltaConti: p.deltaConti, deltaObiettivi: p.deltaObiettivi }));
+      setDatiDaCache(true);
+      setPrimoCaricamento(false);
+    });
+
+    // 2) Impostazioni dal cloud (budget, mutuo, stipendio, pesi ETF) e poi 3) dati freschi dal server
+    ultimaSyncImpostazioniRef.current = Date.now();
+    sincronizzaImpostazioni()
+      .then(cambiate => { if (cambiate) setVersioneImpostazioni(v => v + 1); })
+      .catch(err => console.warn('[impostazioni] sync non riuscita', err));
     caricaTutto(true);
-  }, [session?.user?.id, caricaTutto]);
+  }, [session?.user?.id, caricaTutto, applicaPatch]);
+
+  // Salva una copia locale dei dati (debounce) dopo ogni caricamento/modifica confermata dal server
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid || !datiServerRef.current) return;
+    const t = setTimeout(() => {
+      salvaSnapshot(uid, {
+        conti, categorie, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti, prezziLive, valuteLive,
+        transazioni: transazioni.filter(tx => !tx._inAttesa)
+      });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [session?.user?.id, conti, categorie, transazioni, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti, prezziLive, valuteLive]);
+
+  // Tornata la connessione: invia le operazioni offline e riallinea
+  useEffect(() => {
+    if (!isOnline || !session?.user?.id) return;
+    inviaCoda().then(inviate => { if (inviate) ricaricaTabelle(['transazioni', 'conti', 'obiettivi', 'investimenti_finanziari']); });
+  }, [isOnline, session?.user?.id, inviaCoda, ricaricaTabelle]);
+
+  // Rientrando nell'app (es. dopo aver usato l'altro dispositivo) riallinea le impostazioni, max 1 volta al minuto
+  useEffect(() => {
+    if (isAppHidden || !session?.user?.id || !navigator.onLine) return;
+    if (Date.now() - ultimaSyncImpostazioniRef.current < 60 * 1000) return;
+    ultimaSyncImpostazioniRef.current = Date.now();
+    sincronizzaImpostazioni()
+      .then(cambiate => { if (cambiate) setVersioneImpostazioni(v => v + 1); })
+      .catch(() => {});
+  }, [isAppHidden, session?.user?.id]);
+
+  const esci = useCallback(async () => {
+    const n = leggiCoda().length;
+    if (n > 0 && !window.confirm(`Ci sono ${n} operazioni salvate offline non ancora sincronizzate: uscendo andranno perse. Uscire comunque?`)) return;
+    localStorage.removeItem('finance_app_coda_offline');
+    setOperazioniInCoda(0);
+    await cancellaSnapshot();
+    await supabase.auth.signOut();
+  }, []);
 
   // Precarica in background i tab pesanti quando il browser è libero: il cambio tab resta istantaneo
   useEffect(() => {
@@ -412,9 +592,11 @@ export default function App() {
       >
 
         {/* BANNER OFFLINE NON INVASIVO */}
-        {!isOnline && (
-          <div className="fixed top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 backdrop-blur shadow-lg animate-in fade-in">
-            <WifiOff className="w-3.5 h-3.5" /> Modalità Offline
+        {(!isOnline || operazioniInCoda > 0) && (
+          <div className="fixed top-[calc(env(safe-area-inset-top,0px)+0.75rem)] left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 backdrop-blur shadow-lg animate-in fade-in whitespace-nowrap">
+            {isOnline ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <WifiOff className="w-3.5 h-3.5" />}
+            {isOnline ? 'Sincronizzazione' : 'Offline'}
+            {operazioniInCoda > 0 && <span className="text-amber-200/80">· {operazioniInCoda} in attesa</span>}
           </div>
         )}
 
@@ -459,7 +641,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => supabase.auth.signOut()}
+            onClick={esci}
             className="w-full py-2 text-xs text-zinc-400 hover:text-red-400 flex items-center justify-center gap-2 transition"
           >
             <LogOut className="w-4 h-4" /> Esci dall'account
@@ -471,7 +653,7 @@ export default function App() {
           <div className="max-w-4xl mx-auto p-4 md:p-8">
             <ErrorBoundary onReset={refresh}>
               <Suspense fallback={<TabFallback />}>
-                <div key={activeTab} className="animate-in fade-in">
+                <div key={`${activeTab}-${versioneImpostazioni}`} className="animate-in fade-in">
                   {activeTab === 'dashboard' && (
                     <DashboardTab
                       conti={conti}
@@ -486,8 +668,11 @@ export default function App() {
                       nascondiDati={nascondiDati}
                       setNascondiDati={setNascondiDati}
                       onRefresh={refresh}
+                      onPatch={onPatch}
+                      isOnline={isOnline}
                       loading={loadingData}
                       primoCaricamento={primoCaricamento}
+                      datiDaCache={datiDaCache}
                       notify={notify}
                       onOpenSettings={() => setActiveTab('impostazioni')}
                     />
@@ -513,6 +698,7 @@ export default function App() {
                       valuteLive={valuteLive}
                       nascondiDati={nascondiDati}
                       onRefresh={refresh}
+                      onPatch={onPatch}
                       onRefreshPrices={refreshPrezzi}
                       notify={notify}
                     />
@@ -529,6 +715,7 @@ export default function App() {
                       obiettivi={obiettivi}
                       speseRicorrenti={speseRicorrenti}
                       onRefresh={refresh}
+                      onPatch={onPatch}
                       notify={notify}
                       userEmail={session.user.email}
                       onLockNow={() => setIsLocked(true)}
@@ -578,10 +765,15 @@ export default function App() {
             obiettivi={obiettivi}
             transazioni={transazioni}
             onClose={() => setShowAddTx(false)}
-            onSaved={() => {
+            onSaved={(patch, inCoda) => {
               setShowAddTx(false);
-              refresh();
-              notify('Operazione salvata!');
+              onPatch(patch);
+              if (inCoda) {
+                setOperazioniInCoda(leggiCoda().length);
+                notify('Sei offline: operazione salvata sul dispositivo, verrà inviata appena torna la rete.');
+              } else {
+                notify('Operazione salvata!');
+              }
             }}
             notify={notify}
           />
@@ -606,7 +798,7 @@ export default function App() {
       {isLocked && (
         <PinLockScreen
           onUnlock={() => setIsLocked(false)}
-          onSignOut={() => supabase.auth.signOut()}
+          onSignOut={esci}
         />
       )}
     </>

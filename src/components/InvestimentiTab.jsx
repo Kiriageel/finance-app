@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import {
   Sparkles, Plus, TrendingUp, Trash2, RefreshCw, ChevronRight, Target, X,
   Pencil, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle, Tag, AlertCircle, Scale, Percent, FileCheck
@@ -6,11 +6,25 @@ import {
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
+import { registraMovimenti } from '../utils/operazioni';
 import { riepilogoETF } from '../utils/etf';
+import { salvaImpostazione } from '../utils/impostazioni';
+
+// Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
+const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
+
+const GIORNI_PROMEMORIA_VALUTAZIONE = 180;
+
+// Timestamp dell'ultima valutazione nota (storico, altrimenti data di acquisto/creazione)
+function ultimaValutazione(item) {
+  const date = (item.storico_valori_fisici || []).map(v => new Date(v.data).getTime());
+  date.push(new Date(item.data_acquisto || item.created_at || 0).getTime());
+  return Math.max(...date.filter(Number.isFinite));
+}
 
 export default function InvestimentiTab({
   conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
-  prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onRefreshPrices, notify
+  prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify
 }) {
   const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi
 
@@ -29,6 +43,12 @@ export default function InvestimentiTab({
 
   const fisiciAttivi = useMemo(() => invFisici.filter(i => !i.is_venduto), [invFisici]);
   const fisiciVenduti = useMemo(() => invFisici.filter(i => i.is_venduto), [invFisici]);
+
+  // Promemoria: oggetti la cui ultima valutazione è più vecchia di 6 mesi (valore probabilmente non aggiornato)
+  const daRivalutare = useMemo(() => {
+    const limite = Date.now() - GIORNI_PROMEMORIA_VALUTAZIONE * 86400000;
+    return new Set(fisiciAttivi.filter(i => ultimaValutazione(i) < limite).map(i => i.id));
+  }, [fisiciAttivi]);
 
   const totaleSpesoFisici = useMemo(() => {
     return fisiciAttivi.reduce((s, i) => s + Number(i.prezzo_acquisto || 0), 0);
@@ -90,7 +110,7 @@ export default function InvestimentiTab({
   function updateTargetWeight(simbolo, peso) {
     setTargetWeights(prev => {
       const next = { ...prev, [simbolo]: Number(peso) };
-      localStorage.setItem('finance_app_etf_targets', JSON.stringify(next));
+      salvaImpostazione('finance_app_etf_targets', JSON.stringify(next));
       return next;
     });
   }
@@ -259,6 +279,20 @@ export default function InvestimentiTab({
             )}
           </div>
 
+          {!vistaFisiciVenduti && daRivalutare.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setEditFisico(fisiciAttivi.find(i => daRivalutare.has(i.id)))}
+              className="w-full text-left p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2.5 hover:bg-amber-500/15 transition"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+              <span className="flex-1">
+                <strong>{daRivalutare.size} {daRivalutare.size === 1 ? 'oggetto non viene rivalutato' : 'oggetti non vengono rivalutati'}</strong> da più di 6 mesi: il valore della collezione potrebbe non essere aggiornato.
+              </span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+
           {(!vistaFisiciVenduti ? fisiciAttivi : fisiciVenduti).length === 0 ? (
             <p className="text-center py-12 text-zinc-500 text-sm bg-zinc-900/40 border border-zinc-800 rounded-2xl">
               {!vistaFisiciVenduti ? 'Nessun oggetto in collezione.' : 'Nessun oggetto venduto finora.'}
@@ -285,6 +319,11 @@ export default function InvestimentiTab({
                           {item.is_venduto && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
                               Venduto
+                            </span>
+                          )}
+                          {daRivalutare.has(item.id) && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold shrink-0" title="Ultima valutazione più vecchia di 6 mesi">
+                              Da rivalutare
                             </span>
                           )}
                         </div>
@@ -491,8 +530,9 @@ export default function InvestimentiTab({
                       <button
                         onClick={async () => {
                           try {
-                            assertOk(await supabase.from('obiettivi').update({ importo_attuale: Number(ob.importo_attuale) + 50 }).eq('id', ob.id));
-                            onRefresh();
+                            // Incremento atomico lato DB (niente sovrascritture tra dispositivi)
+                            const patch = await registraMovimenti({ transazioni: [], obiettivoId: ob.id, obiettivoDelta: 50 });
+                            if (onPatch) onPatch(patch); else onRefresh();
                           } catch (err) {
                             notify(err.message, 'error');
                           }
@@ -747,18 +787,15 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
       }));
 
       // 3. Se selezionato conto, accredita il ricavo
-      if (contoAccredito) {
-        const c = conti.find(x => x.id === contoAccredito);
-        if (c) {
-          const nuovoSaldo = Number(c.saldo_iniziale || 0) + ricavo;
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', c.id));
-          assertOk(await supabase.from('transazioni').insert({
-            conto_id: c.id,
+      if (contoAccredito && conti.some(x => x.id === contoAccredito)) {
+        await registraMovimenti({
+          transazioni: [{
+            conto_id: contoAccredito,
             importo: ricavo,
             data: new Date(dataVendita).toISOString(),
             nota: `Vendita collezione: ${asset.nome}`
-          }));
-        }
+          }]
+        });
       }
 
       notify('Oggetto segnato come venduto e ricavo accreditato!');
@@ -1071,27 +1108,23 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
     const costoQuoteVendute = Math.round(qVendute * pmc * 100) / 100;
 
     try {
-      assertOk(await supabase.from('movimenti_etf').insert({
-        etf_id: etf.id,
-        data: new Date(data).toISOString(),
-        importo_investito: -costoQuoteVendute,
-        prezzo_eseguito: prz,
-        quantita_comprata: -qVendute
-      }));
-
-      if (contoAccredito) {
-        const c = conti.find(x => x.id === contoAccredito);
-        if (c) {
-          const nuovoSaldo = Number(c.saldo_iniziale || 0) + ricavo;
-          assertOk(await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', c.id));
-          assertOk(await supabase.from('transazioni').insert({
-            conto_id: c.id,
-            importo: ricavo,
-            data: new Date(data).toISOString(),
-            nota: `Disinvestimento ETF ${etf.simbolo} (${qVendute.toFixed(4)} quote)`
-          }));
-        }
-      }
+      // Lotto di vendita + accredito sul conto in un'unica operazione atomica
+      const accredita = contoAccredito && conti.some(x => x.id === contoAccredito);
+      await registraMovimenti({
+        transazioni: accredita ? [{
+          conto_id: contoAccredito,
+          importo: Math.round(ricavo * 100) / 100,
+          data: new Date(data).toISOString(),
+          nota: `Disinvestimento ETF ${etf.simbolo} (${qVendute.toFixed(4)} quote)`
+        }] : [],
+        movimentiEtf: [{
+          etf_id: etf.id,
+          data: new Date(data).toISOString(),
+          importo_investito: -costoQuoteVendute,
+          prezzo_eseguito: prz,
+          quantita_comprata: -qVendute
+        }]
+      });
 
       setQuoteVendita('');
       setPrezzoVendita('');
@@ -1110,8 +1143,11 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-xl">{etf.simbolo}</h3>
               {valutaLive !== 'EUR' && (
-                <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">
-                  {valutaLive}
+                <span
+                  className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold"
+                  title="Quotato in valuta estera: prezzi e valori sono convertiti in € al cambio live"
+                >
+                  {valutaLive} → €
                 </span>
               )}
             </div>
@@ -1148,6 +1184,15 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
             <p className="font-bold text-lg">{formatCurrency(spesoTotale, nascondiDati)}</p>
           </div>
         </div>
+
+        <Suspense fallback={<div className="h-64 rounded-2xl bg-zinc-950/60 border border-zinc-800 animate-pulse" />}>
+          <GraficoStoricoETF
+            simbolo={etf.simbolo}
+            movimenti={etf.movimenti_etf || []}
+            pmc={quoteTotali > 0 ? spesoTotale / quoteTotali : 0}
+            nascondiDati={nascondiDati}
+          />
+        </Suspense>
 
         {/* Toggle Operazione: Acquisto vs Vendita */}
         <div className="grid grid-cols-2 bg-zinc-950 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">

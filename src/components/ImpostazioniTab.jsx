@@ -8,6 +8,7 @@ import { supabase } from '../supabaseClient';
 import { parseAppleOrISODate, formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { ultimoPrezzoEseguito } from '../utils/etf';
+import { salvaImpostazione } from '../utils/impostazioni';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -43,11 +44,11 @@ export default function ImpostazioniTab({
     e.preventDefault();
     const val = parseFloat(tariffaOraria.replace(',', '.'));
     if (isNaN(val) || val <= 0) {
-      localStorage.removeItem('finance_app_hourly_rate');
+      salvaImpostazione('finance_app_hourly_rate', null);
       setTariffaOraria('');
       return notify('Valore orario rimosso.');
     }
-    localStorage.setItem('finance_app_hourly_rate', String(val));
+    salvaImpostazione('finance_app_hourly_rate', String(val));
     notify(`Valore orario salvato: ${val.toFixed(2)} €/ora!`);
   }
 
@@ -57,9 +58,9 @@ export default function ImpostazioniTab({
     if (!isNaN(s) && !isNaN(o) && o > 0) {
       const ris = (s / o).toFixed(2);
       setTariffaOraria(ris);
-      localStorage.setItem('finance_app_hourly_rate', ris);
-      localStorage.setItem('finance_app_monthly_salary', String(s));
-      localStorage.setItem('finance_app_monthly_hours', String(o));
+      salvaImpostazione('finance_app_hourly_rate', ris);
+      salvaImpostazione('finance_app_monthly_salary', String(s));
+      salvaImpostazione('finance_app_monthly_hours', String(o));
       notify(`Calcolato e memorizzato: ${ris} €/ora (Stipendio base: ${s} €)!`);
     }
   }

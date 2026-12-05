@@ -1,8 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle, Sparkles } from 'lucide-react';
 import { autoCategorizeTransaction } from '../utils/categorizer';
-import { supabase } from '../supabaseClient';
-import { assertOk } from '../utils/db';
+import { registraMovimenti } from '../utils/operazioni';
 import { formatCurrency, formatDateIT } from '../utils/format';
 
 const chiaveDuplicato = (data, importo, nota) =>
@@ -195,7 +194,6 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
     }
 
     setImporting(true);
-    let deltaInserito = 0;
     let inserite = 0;
     try {
       const records = righeDaImportare.map(r => ({
@@ -206,13 +204,13 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
         categoria_id: r.categoria_id || null
       }));
 
-      // Inserimento a lotti
+      // Inserimento a lotti: ogni lotto scrive righe E saldo in un'unica operazione atomica,
+      // quindi un'interruzione a metà lascia saldo e movimenti sempre coerenti.
       const CHUNK_SIZE = 200;
       for (let i = 0; i < records.length; i += CHUNK_SIZE) {
         const chunk = records.slice(i, i + CHUNK_SIZE);
-        assertOk(await supabase.from('transazioni').insert(chunk));
+        await registraMovimenti({ transazioni: chunk, aggiornaSaldi: aggiornaSaldo });
         inserite += chunk.length;
-        deltaInserito += chunk.reduce((s, r) => s + r.importo, 0);
       }
 
       notify(`Importate ${inserite} transazioni${duplicati > 0 ? ` (${duplicati} già presenti, saltate)` : ''}!`);
@@ -226,15 +224,6 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
       );
       if (inserite > 0) onImported();
     } finally {
-      // Il saldo viene allineato a ciò che è stato EFFETTIVAMENTE inserito, anche se l'import si è interrotto
-      if (aggiornaSaldo && inserite > 0) {
-        const targetConto = conti.find(c => c.id === contoId);
-        if (targetConto) {
-          const nuovoSaldo = Number(targetConto.saldo_iniziale || 0) + deltaInserito;
-          const res = await supabase.from('conti').update({ saldo_iniziale: nuovoSaldo }).eq('id', contoId);
-          if (res.error) notify(`Saldo non aggiornato: ${res.error.message}`, 'error');
-        }
-      }
       setImporting(false);
     }
   }
