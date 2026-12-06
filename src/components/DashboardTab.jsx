@@ -8,6 +8,7 @@ import { assertOk, parseDecimal } from '../utils/db';
 import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
 import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
+import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
@@ -52,7 +53,7 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
 }
 
 export default function DashboardTab({
-  conti, categorie, transazioni, obiettivi, speseRicorrenti = [], saldoConti, valoreFisici, valoreETF, patrimonioNetto,
+  conti, categorie, transazioni, obiettivi, speseRicorrenti = [], transazioniAnalisi, ricorrentiAnalisi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
   nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
   onApriStatistiche, onApriReport, onBackup
 }) {
@@ -112,12 +113,17 @@ export default function DashboardTab({
   // Paginazione
   const [limiteVisibili, setLimiteVisibili] = useState(15);
 
+  // Calcoli di budget e andamento sulla tua parte (conti cointestati alla tua quota): la lista
+  // movimenti e le scadenze mostrano invece gli importi reali
+  const txAnalisi = transazioniAnalisi || transazioni;
+  const ricAnalisi = ricorrentiAnalisi || speseRicorrenti;
+
   // Calcolo Liquidità Libera (Safe to Spend): esclude le spese ricorrenti rimanenti nel mese corrente
   const speseRimanentiMese = useMemo(() => {
     const oggi = new Date();
     const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0, 23, 59, 59);
 
-    return (speseRicorrenti || [])
+    return (ricAnalisi || [])
       .filter(s => {
         const imp = Number(s.importo || 0);
         if (imp <= 0) return false;
@@ -126,7 +132,7 @@ export default function DashboardTab({
         return dt >= oggi && dt <= fineMese;
       })
       .reduce((tot, s) => tot + Number(s.importo || 0), 0);
-  }, [speseRicorrenti]);
+  }, [ricAnalisi]);
 
   const liquiditaLibera = saldoConti - speseRimanentiMese;
 
@@ -138,7 +144,7 @@ export default function DashboardTab({
     const giorniRimanenti = Math.max(1, fineMese - oggi.getDate() + 1);
 
     // 1. Costi fissi totali (mutuo, bollette, fibra, pac ETF) escludendo giroconti tra propri conti
-    const impegniFissi = (speseRicorrenti || []).filter(s => !s.conto_destinazione_id);
+    const impegniFissi = (ricAnalisi || []).filter(s => !s.conto_destinazione_id);
     // Normalizzati al mese: una spesa annuale da 600€ pesa 50€/mese, non 600€
     const costiFissiMese = impegniFissi.reduce((tot, s) => tot + importoMensile(s), 0);
 
@@ -150,7 +156,7 @@ export default function DashboardTab({
     let entrateOrdinarieCorrenti = 0;
     const entrateOrdinariePassate = {};
 
-    transazioni.forEach(t => {
+    txAnalisi.forEach(t => {
       if (!t.data || !t.categoria_id) return;
       const imp = Number(t.importo || 0);
       if (imp <= 0) return;
@@ -182,7 +188,7 @@ export default function DashboardTab({
     let speseOrdinarieCorrenti = 0;
     let speseExtraUnaTantum = 0;
 
-    transazioni.forEach(t => {
+    txAnalisi.forEach(t => {
       if (!t.data || !t.data.startsWith(meseCorrenteYM) || !t.categoria_id) return;
       const imp = Number(t.importo || 0);
       if (imp < 0) {
@@ -214,7 +220,7 @@ export default function DashboardTab({
       giorniRimanenti,
       isSurplus: budgetResiduoMese >= 0
     };
-  }, [transazioni, speseRicorrenti, liquiditaLibera]);
+  }, [txAnalisi, ricAnalisi, liquiditaLibera]);
 
   // Riepilogo settimanale rapido (ultimi 7 giorni vs 7 giorni precedenti)
   const digestSettimanale = useMemo(() => {
@@ -227,7 +233,7 @@ export default function DashboardTab({
     let spesa7gg = 0;
     let spesa14gg = 0;
 
-    transazioni.forEach(t => {
+    txAnalisi.forEach(t => {
       if (!t.data || !t.categoria_id) return;
       const imp = Number(t.importo || 0);
       if (imp >= 0) return;
@@ -241,7 +247,7 @@ export default function DashboardTab({
 
     const deltaPerc = spesa14gg > 0 ? ((spesa7gg - spesa14gg) / spesa14gg) * 100 : null;
     return { spesa7gg, spesa14gg, deltaPerc };
-  }, [transazioni]);
+  }, [txAnalisi]);
 
   // Calcolo mesi autonomia Fondo di Emergenza
   const mesiFondoEmergenza = useMemo(() => {
@@ -473,7 +479,7 @@ export default function DashboardTab({
   const andamento = useMemo(() => {
     const oggi = new Date();
     const flussi = {};
-    for (const t of transazioni) {
+    for (const t of txAnalisi) {
       if (!t.data || !t.categoria_id) continue;
       const ym = t.data.substring(0, 7);
       flussi[ym] = (flussi[ym] || 0) + (Number(t.importo) || 0);
@@ -489,7 +495,7 @@ export default function DashboardTab({
       etichette.unshift(`fine ${MESI_BREVI[fineMesePrec.getMonth()]}`);
     }
     return { valori, etichette, deltaMese: valori[valori.length - 1] - valori[valori.length - 2] };
-  }, [transazioni, saldoConti, valoreFisici, valoreETF]);
+  }, [txAnalisi, saldoConti, valoreFisici, valoreETF]);
 
   // Budget del mese (impostati in Statistiche): totale, proiezione a fine mese e categorie a rischio
   const budgetMese = useMemo(() => {
@@ -500,7 +506,7 @@ export default function DashboardTab({
     const oggi = new Date();
     const ym = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
     const spesaPerCat = {};
-    for (const t of transazioni) {
+    for (const t of txAnalisi) {
       if (!t.categoria_id || !t.data?.startsWith(ym)) continue;
       const imp = Number(t.importo) || 0;
       if (imp < 0) spesaPerCat[t.categoria_id] = (spesaPerCat[t.categoria_id] || 0) - imp;
@@ -526,7 +532,7 @@ export default function DashboardTab({
       giorniRimasti: giorniMese - oggi.getDate(),
       aRischio: perCategoria.filter(c => c.perc >= 80).sort((a, b) => b.perc - a.perc).slice(0, 3)
     };
-  }, [transazioni, categorie]);
+  }, [txAnalisi, categorie]);
 
   // Suggerimento gesti, mostrato una volta sui dispositivi touch
   const [mostraSuggerimentoSwipe, setMostraSuggerimentoSwipe] = useState(() =>
@@ -594,7 +600,8 @@ export default function DashboardTab({
   async function eliminaTx(tx) {
     if (richiedeRete(tx)) return;
     const isVersamentoObiettivo = !tx.categoria_id && tx.nota?.startsWith('Versamento: ');
-    const gemellaGiroconto = !tx.categoria_id && !isVersamentoObiettivo
+    // Il versamento del/della partner sul cointestato è un movimento singolo, non metà di un giroconto
+    const gemellaGiroconto = !tx.categoria_id && !isVersamentoObiettivo && !isVersamentoPartner(tx)
       ? transazioni.find(other =>
           other.id !== tx.id &&
           !other.categoria_id &&

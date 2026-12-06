@@ -14,7 +14,8 @@ const TEST = [
   ['test-budget-backup.mjs', url('src/utils')],
   ['test-categorie.mjs', url('src/utils')],
   ['test-registro-errori.mjs', url('src/utils')],
-  ['test-ripristino.mjs', url('src/utils')]
+  ['test-ripristino.mjs', url('src/utils')],
+  ['test-cointestato.mjs', url('src/utils')]
 ];
 
 let falliti = 0;

@@ -1,13 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles, Users } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
+import ContoCointestatoSezione from './ContoCointestatoSezione';
+import DivisioneMutuoCard from './DivisioneMutuoCard';
+import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
+import { leggiDivisioneMutuo } from '../utils/cointestato';
 
-export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
+export default function ContiTab({
+  conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
+  nascondiDati, onRefresh, onPatch, notify
+}) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
   const coloriConti = useMemo(() => mappaColoriConti(conti, coloriScelti), [conti, coloriScelti]);
@@ -19,7 +26,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
 
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
-  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo'
+  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null);
 
   // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
@@ -39,6 +46,9 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
 
   const [abbattimento, setAbbattimento] = useState('5000');
   const [opzioneRiduzione, setOpzioneRiduzione] = useState('durata'); // 'durata' | 'rata'
+  // Divisione del mutuo con il/la partner (aggiornata dalla card) e chi fa il versamento simulato
+  const [divisioneMutuo, setDivisioneMutuo] = useState(leggiDivisioneMutuo);
+  const [chiVersa, setChiVersa] = useState('mia');
 
   function salvaConfigMutuo(field, value) {
     setMutuoConfig(prev => {
@@ -342,10 +352,30 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
             onClick={() => setSezioneConti('mutuo')}
             className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'mutuo' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Home className="w-3.5 h-3.5" /> Calcolo Mutuo
+            <Home className="w-3.5 h-3.5" /> Mutuo
+          </button>
+          <button
+            type="button"
+            onClick={() => setSezioneConti('cointestato')}
+            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'cointestato' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <Users className="w-3.5 h-3.5" /> Cointestato
           </button>
         </div>
       </div>
+
+      {sezioneConti === 'cointestato' && (
+        <ContoCointestatoSezione
+          conti={conti}
+          transazioni={transazioni}
+          categorie={categorie}
+          cointestati={cointestati}
+          onCambiaCointestati={onCambiaCointestati}
+          nascondiDati={nascondiDati}
+          onPatch={onPatch}
+          notify={notify}
+        />
+      )}
 
       {/* VISTA CALENDARIO MENSILE SCADENZE */}
       {sezioneConti === 'scadenze' && (
@@ -465,6 +495,14 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
             </div>
           </div>
 
+          {/* DIVISIONE CON IL/LA PARTNER (quote diverse, rata intera a chi resta) */}
+          <DivisioneMutuoCard
+            mutuoConfig={mutuoConfig}
+            nomePartnerSuggerito={Object.values(cointestati).find(c => c.partner)?.partner || ''}
+            nascondiDati={nascondiDati}
+            onCambia={setDivisioneMutuo}
+          />
+
           {/* RIEPILOGO STATO ATTUALE DEL MUTUO */}
           {calcoloMutuo && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -564,8 +602,8 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
                 <p className="text-[11px] text-zinc-500 mt-0.5">Seleziona o digita quanto vorresti estinguere</p>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {[1000, 3000, 5000, 10000].map(val => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[1000, 5000, 10000, 50000].map(val => (
                   <button
                     key={val}
                     type="button"
@@ -657,6 +695,21 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
                       <p className="text-[10px] text-zinc-400 mt-1">Mantenendo la scadenza invariata</p>
                     </div>
                   </div>
+                )}
+
+                {/* Mutuo diviso: effetto del versamento sulle quote di ciascuno */}
+                {divisioneMutuo?.attiva && (
+                  <VersamentoCapitaleDivisione
+                    divisione={divisioneMutuo}
+                    rataIntera={parseFloat(String(mutuoConfig.rataAttuale ?? '').replace(',', '.')) || 567.5}
+                    importo={parseFloat(String(abbattimento).replace(',', '.')) || 0}
+                    opzione={opzioneRiduzione}
+                    interessiRisparmiati={opzioneRiduzione === 'durata' ? calcoloMutuo.interessiRisparmiatiDurata : calcoloMutuo.interessiRisparmiatiRata}
+                    rataNuova={Number(calcoloMutuo.R_nuova)}
+                    chiVersa={chiVersa}
+                    onChiVersa={setChiVersa}
+                    nascondiDati={nascondiDati}
+                  />
                 )}
               </div>
             )}

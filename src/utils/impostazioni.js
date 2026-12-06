@@ -19,7 +19,9 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_etf_targets',
   'finance_app_gemini_api_key',
   'finance_app_colori_conti',
-  'finance_app_ultimo_backup'
+  'finance_app_ultimo_backup',
+  'finance_app_conti_cointestati',
+  'finance_app_divisione_mutuo'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }
