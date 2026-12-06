@@ -8,7 +8,7 @@ import { parseDecimal } from '../utils/db';
 import { registraOAccoda } from '../utils/operazioni';
 import { salvaImpostazione } from '../utils/impostazioni';
 import {
-  CHIAVE_COINTESTATI, leggiCointestati, riepilogoCointestato, notaVersamentoPartner, isVersamentoPartner
+  CHIAVE_COINTESTATI, leggiCointestati, riepilogoCointestato, notaVersamentoPartner, isEntrataPartner, mensilitaCoperte
 } from '../utils/cointestato';
 import BadgeCategoria from './BadgeCategoria';
 
@@ -16,6 +16,32 @@ const oggiYMD = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+const BOZZA_VUOTA = { attivo: false, quota: '50', partner: '', mensile: '500', dalMese: '' };
+
+const nomeMeseYM = v => {
+  if (!v) return '—';
+  const [a, m] = v.split('-').map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+};
+
+/** Riga "Coperto fino a …" con l'anticipo o i mesi mancanti rispetto al mese corrente. */
+function Copertura({ c, nascondiDati }) {
+  if (!c) return null;
+  const { anticipo } = c;
+  const stato = anticipo > 0
+    ? { testo: `+${anticipo} ${anticipo === 1 ? 'mese' : 'mesi'} in anticipo`, colore: 'text-emerald-400' }
+    : anticipo === 0
+      ? { testo: 'in pari', colore: 'text-emerald-400' }
+      : { testo: `${-anticipo === 1 ? 'manca 1 mese' : `mancano ${-anticipo} mesi`}`, colore: 'text-amber-400' };
+  return (
+    <div className="mt-1.5 pt-1.5 border-t border-zinc-800/80 space-y-0.5">
+      <p className="text-[10px] text-zinc-400">Coperto fino a <span className="text-white font-semibold capitalize">{nomeMeseYM(c.ultimoMese)}</span></p>
+      <p className={`text-[10px] font-semibold ${stato.colore}`}>{stato.testo}</p>
+      {c.resto > 0 && <p className="text-[10px] text-zinc-500">+{formatCurrency(c.resto, nascondiDati)} verso il mese dopo</p>}
+    </div>
+  );
+}
 
 export default function ContoCointestatoSezione({
   conti, transazioni, categorie, cointestati, onCambiaCointestati, nascondiDati, onPatch, notify
@@ -25,7 +51,7 @@ export default function ContoCointestatoSezione({
     const b = {};
     for (const c of conti) {
       const v = cointestati[c.id];
-      b[c.id] = { attivo: !!v, quota: v ? String(v.quota) : '50', partner: v?.partner || '' };
+      b[c.id] = { ...BOZZA_VUOTA, attivo: !!v, quota: v ? String(v.quota) : '50', partner: v?.partner || '', mensile: String(v?.mensile ?? 500), dalMese: v?.dalMese || '' };
     }
     return b;
   });
@@ -39,12 +65,17 @@ export default function ContoCointestatoSezione({
   }, [salvato]);
 
   function aggiorna(contoId, campo, valore) {
-    const next = { ...bozza, [contoId]: { ...(bozza[contoId] || { attivo: false, quota: '50', partner: '' }), [campo]: valore } };
+    const next = { ...bozza, [contoId]: { ...(bozza[contoId] || BOZZA_VUOTA), [campo]: valore } };
     setBozza(next);
     const daSalvare = {};
     for (const [id, v] of Object.entries(next)) {
       const quota = parseDecimal(v.quota);
-      if (v.attivo && quota > 0 && quota < 100) daSalvare[id] = { quota, partner: v.partner.trim() };
+      if (!(v.attivo && quota > 0 && quota < 100)) continue;
+      const voce = { quota, partner: v.partner.trim() };
+      const mensile = parseDecimal(v.mensile);
+      if (mensile > 0) voce.mensile = mensile;
+      if (/^\d{4}-\d{2}$/.test(v.dalMese)) voce.dalMese = v.dalMese;
+      daSalvare[id] = voce;
     }
     salvaImpostazione(CHIAVE_COINTESTATI, Object.keys(daSalvare).length ? JSON.stringify(daSalvare) : null);
     onCambiaCointestati(leggiCointestati());
@@ -79,7 +110,7 @@ export default function ContoCointestatoSezione({
         ) : (
           <div className="divide-y divide-zinc-800 border border-zinc-800 rounded-2xl">
             {conti.map(c => {
-              const v = bozza[c.id] || { attivo: false, quota: '50', partner: '' };
+              const v = bozza[c.id] || BOZZA_VUOTA;
               const quotaNum = parseDecimal(v.quota);
               const quotaNonValida = v.attivo && !(quotaNum > 0 && quotaNum < 100);
               return (
@@ -117,6 +148,27 @@ export default function ContoCointestatoSezione({
                         />
                       </label>
                       {quotaNonValida && <p className="col-span-2 text-[11px] text-red-400">La quota deve essere tra 0 e 100 (esclusi).</p>}
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        <span>Versamento mensile a testa (€)</span>
+                        <input
+                          inputMode="decimal"
+                          value={v.mensile}
+                          onChange={e => aggiorna(c.id, 'mensile', e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white"
+                        />
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        <span>Primo mese dovuto</span>
+                        <input
+                          type="month"
+                          value={v.dalMese}
+                          onChange={e => aggiorna(c.id, 'dalMese', e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white"
+                        />
+                      </label>
+                      <p className="col-span-2 text-[10px] text-zinc-500">
+                        Servono a calcolare fino a quale mese ognuno ha già versato. Senza primo mese si parte da quello del primo versamento.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -149,15 +201,21 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
   const r = useMemo(() => riepilogoCointestato({ contoId: conto.id, transazioni }), [conto.id, transazioni]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
-  // Importo proposto: l'ultimo versamento del/della partner su questo conto (o 500 €)
+  // Mensilità coperte da ciascuno (conta quante quote mensili ha versato, non quando)
+  const mensile = impostazione.mensile || 500;
+  const dalMese = impostazione.dalMese || r.primoVersamento;
+  const coperturaMia = useMemo(() => mensilitaCoperte({ versato: r.versatoMio, mensile, dalMese }), [r.versatoMio, mensile, dalMese]);
+  const coperturaPartner = useMemo(() => mensilitaCoperte({ versato: r.versatoPartner, mensile, dalMese }), [r.versatoPartner, mensile, dalMese]);
+
+  // Importo proposto: l'ultimo versamento del/della partner su questo conto (o la quota mensile)
   const ultimoVersamento = useMemo(() => {
     let ultimo = null;
     for (const t of transazioni) {
-      if (t.conto_id === conto.id && isVersamentoPartner(t) && (!ultimo || t.data > ultimo.data)) ultimo = t;
+      if (t.conto_id === conto.id && isEntrataPartner(t) && (!ultimo || t.data > ultimo.data)) ultimo = t;
     }
     return ultimo;
   }, [transazioni, conto.id]);
-  const [importo, setImporto] = useState(() => String(ultimoVersamento ? Number(ultimoVersamento.importo) : 500));
+  const [importo, setImporto] = useState(() => String(ultimoVersamento ? Number(ultimoVersamento.importo) : mensile));
   const [data, setData] = useState(oggiYMD);
   const [salvataggio, setSalvataggio] = useState(false);
 
@@ -213,11 +271,13 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
           <span className="text-[10px] text-zinc-500 uppercase font-bold">Versato da te</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoMio, nascondiDati)}</p>
           <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoMioMese, nascondiDati)}</span>
+          <Copertura c={coperturaMia} nascondiDati={nascondiDati} />
         </div>
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
           <span className="text-[10px] text-zinc-500 uppercase font-bold">Versato da {partner}</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoPartner, nascondiDati)}</p>
           <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoPartnerMese, nascondiDati)}</span>
+          <Copertura c={coperturaPartner} nascondiDati={nascondiDati} />
         </div>
       </div>
 
