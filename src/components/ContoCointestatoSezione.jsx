@@ -25,6 +25,47 @@ const nomeMeseYM = v => {
   return new Date(a, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
 };
 
+const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+
+/**
+ * Primo mese dovuto ('AAAA-MM' o '' = automatico) con due menu mese/anno: <input type="month">
+ * non esiste in Firefox e Safari desktop (diventa testo libero e il valore andava perso).
+ */
+function SelettoreMese({ valore, onChange }) {
+  const [anno, mese] = valore ? valore.split('-') : ['', ''];
+  const annoCorrente = new Date().getFullYear();
+  const anni = [];
+  for (let a = annoCorrente + 1; a >= annoCorrente - 10; a--) anni.push(String(a));
+  if (anno && !anni.includes(anno)) anni.push(anno);
+  const classe = 'min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white';
+  return (
+    <div className="text-[11px] text-zinc-400 space-y-1">
+      <span>Primo mese dovuto</span>
+      <div className="grid grid-cols-[3fr_2fr] gap-1.5">
+        <select
+          aria-label="Mese"
+          value={mese}
+          onChange={e => onChange(e.target.value ? `${anno || annoCorrente}-${e.target.value}` : '')}
+          className={classe}
+        >
+          <option value="">Automatico</option>
+          {MESI.map((nome, i) => <option key={nome} value={String(i + 1).padStart(2, '0')}>{nome}</option>)}
+        </select>
+        <select
+          aria-label="Anno"
+          value={anno}
+          disabled={!mese}
+          onChange={e => onChange(`${e.target.value}-${mese}`)}
+          className={`${classe} disabled:opacity-40`}
+        >
+          {!anno && <option value="">—</option>}
+          {anni.map(a => <option key={a} value={a}>{a}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
+
 /** Riga "Coperto fino a …" con l'anticipo o i mesi mancanti rispetto al mese corrente. */
 function Copertura({ c, nascondiDati }) {
   if (!c) return null;
@@ -157,15 +198,10 @@ export default function ContoCointestatoSezione({
                           className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white"
                         />
                       </label>
-                      <label className="text-[11px] text-zinc-400 space-y-1">
-                        <span>Primo mese dovuto</span>
-                        <input
-                          type="month"
-                          value={v.dalMese}
-                          onChange={e => aggiorna(c.id, 'dalMese', e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white"
-                        />
-                      </label>
+                      <SelettoreMese
+                        valore={v.dalMese}
+                        onChange={val => aggiorna(c.id, 'dalMese', val)}
+                      />
                       <p className="col-span-2 text-[10px] text-zinc-500">
                         Servono a calcolare fino a quale mese ognuno ha già versato. Senza primo mese si parte da quello del primo versamento.
                       </p>
