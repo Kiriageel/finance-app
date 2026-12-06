@@ -12,7 +12,7 @@ import { CHIAVE_DIVISIONE_MUTUO, leggiDivisioneMutuo, calcolaDivisioneMutuo } fr
 const meseAnno = d => (d ? d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) : '—');
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito = '', nascondiDati }) {
+export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito = '', nascondiDati, onCambia }) {
   const rataIntera = parseDecimal(mutuoConfig.rataAttuale, 567.5);
   const rateTotali = Math.round(parseDecimal(mutuoConfig.durataAnni, 30) * 12);
 
@@ -55,6 +55,7 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
     setCfg(next);
     salvaImpostazione(CHIAVE_DIVISIONE_MUTUO, JSON.stringify(next));
     setSalvato(Date.now());
+    onCambia?.(next);
   }
 
   const calcolo = useMemo(() => calcolaDivisioneMutuo({

@@ -176,11 +176,15 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
  * ognuno versa la propria rata mensile finché non ha restituito la propria quota; poi l'altro
  * paga la rata intera fino a chiudere la sua. Le rate scadono ogni mese dal giorno della prima.
  *
+ * Per le simulazioni: `versamentoOggi` ({ mia, partner }) riduce i residui subito dopo l'ultima rata
+ * pagata e `rateFuture` ({ rataMia, rataPartner, rataIntera }) sostituisce le rate da lì in avanti.
+ *
  * @returns null se i dati non bastano, altrimenti lo stato a oggi e le proiezioni.
  */
 export function calcolaDivisioneMutuo({
   quotaMia, quotaPartner, rataMia, rataPartner, rataIntera,
-  dataPrimaRata, extraMia = 0, extraPartner = 0, oggi = new Date()
+  dataPrimaRata, extraMia = 0, extraPartner = 0, oggi = new Date(),
+  versamentoOggi = null, rateFuture = null
 }) {
   const qM = Number(quotaMia) || 0;
   const qP = Number(quotaPartner) || 0;
@@ -189,6 +193,20 @@ export function calcolaDivisioneMutuo({
   const rInt = Number(rataIntera) || rM + rP;
   const inizio = dataPrimaRata ? new Date(dataPrimaRata) : null;
   if (qM <= 0 || qP <= 0 || rM <= 0 || rP <= 0 || !inizio || isNaN(inizio)) return null;
+  // Rate dopo oggi (una rata può scendere a 0: chi ha versato il capitale aspetta che l'altro finisca)
+  const fM = rateFuture ? Math.max(0, Number(rateFuture.rataMia) || 0) : rM;
+  const fP = rateFuture ? Math.max(0, Number(rateFuture.rataPartner) || 0) : rP;
+  const fInt = rateFuture ? Number(rateFuture.rataIntera) || fM + fP : rInt;
+  let versamentoFatto = !versamentoOggi;
+  const applicaVersamento = () => {
+    versamentoFatto = true;
+    resM -= Math.min(resM, Math.max(0, Number(versamentoOggi.mia) || 0));
+    resP -= Math.min(resP, Math.max(0, Number(versamentoOggi.partner) || 0));
+    residuoOggi.mia = resM;
+    residuoOggi.partner = resP;
+    if (resM <= 0.005 && fineMia === undefined) fineMia = null;
+    if (resP <= 0.005 && finePartner === undefined) finePartner = null;
+  };
 
   let resM = Math.max(0, qM - (Number(extraMia) || 0));
   let resP = Math.max(0, qP - (Number(extraPartner) || 0));
@@ -205,9 +223,14 @@ export function calcolaDivisioneMutuo({
   let data = inizio;
   for (let k = 0; k < 1200 && (resM > 0.005 || resP > 0.005); k++) {
     const passata = data <= oggi;
+    if (!passata && !versamentoFatto) {
+      applicaVersamento();
+      if (resM <= 0.005 && resP <= 0.005) break;
+    }
+    const [m, p, intera] = passata ? [rM, rP, rInt] : [fM, fP, fInt];
     // Rata dovuta questo mese da ciascuno: la propria finché l'altro paga, altrimenti la rata intera
-    const dovutaM = resP > 0.005 ? rM : rInt;
-    const dovutaP = resM > 0.005 ? rP : rInt;
+    const dovutaM = resP > 0.005 ? m : intera;
+    const dovutaP = resM > 0.005 ? p : intera;
     const versaM = Math.min(resM, dovutaM);
     const versaP = Math.min(resP, dovutaP);
     resM -= versaM;
@@ -228,6 +251,7 @@ export function calcolaDivisioneMutuo({
     if (versaP > 0 && resP <= 0.005 && finePartner === undefined) finePartner = data;
     data = avanzaScadenza(data, 'Mensile');
   }
+  if (!versamentoFatto) applicaVersamento();
 
   const totale = qM + qP;
   const primaFinisce = !fineMia || !finePartner ? null : finePartner < fineMia ? 'partner' : fineMia < finePartner ? 'mia' : null;
@@ -259,4 +283,56 @@ export function rataMutuoPersonale(divisione = leggiDivisioneMutuo()) {
   if (!divisione?.attiva) return null;
   const r = parseFloat(String(divisione.rataMia ?? '').replace(',', '.'));
   return r > 0 ? r : null;
+}
+
+/**
+ * Versamento straordinario di capitale fatto da uno dei due (simulazione, nessuna scrittura).
+ * Chi versa riduce il PROPRIO residuo della somma versata e degli interessi che quella somma fa
+ * risparmiare alla banca (sono soldi suoi); il residuo dell'altro non cambia. Se il versamento supera
+ * il residuo di chi versa, l'eccedenza riduce quello dell'altro (di fatto un prestito: viene segnalato).
+ * - opzione 'durata': rate invariate, il mutuo finisce prima
+ * - opzione 'rata': la rata scende a \`rataNuova\`; l'altro continua a pagare la sua, chi ha versato paga
+ *   la differenza (anche 0, finché l'altro non ha finito)
+ *
+ * @param base parametri di calcolaDivisioneMutuo (numeri)
+ * @returns null se i dati non bastano, altrimenti { prima, dopo, chiVersa, importo, interessiRisparmiati,
+ *   eccedenza, costoTotale: { prima: {mia, partner}, dopo: {mia, partner} } }
+ */
+export function simulaVersamentoCapitale({ base, chiVersa = 'mia', importo, interessiRisparmiati = 0, opzione = 'durata', rataNuova = null }) {
+  const prima = calcolaDivisioneMutuo(base);
+  const E = Number(importo) || 0;
+  if (!prima || E <= 0) return null;
+  const S = Math.max(0, Number(interessiRisparmiati) || 0);
+  const altro = chiVersa === 'mia' ? 'partner' : 'mia';
+  const residuo = { mia: prima.residuoMio, partner: prima.residuoPartner };
+
+  const riduzione = E + S;
+  const versamento = { mia: 0, partner: 0 };
+  versamento[chiVersa] = Math.min(riduzione, residuo[chiVersa]);
+  const eccedenza = arrotonda(Math.max(0, riduzione - residuo[chiVersa]));
+  versamento[altro] = Math.min(eccedenza, residuo[altro]);
+
+  let rateFuture = null;
+  if (opzione === 'rata' && Number(rataNuova) > 0) {
+    const R = Number(rataNuova);
+    const rate = { mia: Number(base.rataMia), partner: Number(base.rataPartner) };
+    const nuove = { [altro]: Math.min(rate[altro], R) };
+    nuove[chiVersa] = arrotonda(Math.max(0, R - nuove[altro]));
+    rateFuture = { rataIntera: R, rataMia: nuove.mia, rataPartner: nuove.partner };
+  }
+
+  const dopo = calcolaDivisioneMutuo({ ...base, versamentoOggi: versamento, rateFuture });
+  // Quanto costa in tutto il mutuo a ciascuno: già pagato + extra + versamento di oggi + residuo
+  const contanti = { mia: 0, partner: 0 };
+  contanti[chiVersa] = E;
+  const costo = (r, oggi) => ({
+    mia: arrotonda(r.pagatoMio + (Number(base.extraMia) || 0) + oggi.mia + r.residuoMio),
+    partner: arrotonda(r.pagatoPartner + (Number(base.extraPartner) || 0) + oggi.partner + r.residuoPartner)
+  });
+
+  return {
+    prima, dopo, chiVersa, importo: E, interessiRisparmiati: S, eccedenza,
+    rateFuture,
+    costoTotale: { prima: costo(prima, { mia: 0, partner: 0 }), dopo: costo(dopo, contanti) }
+  };
 }

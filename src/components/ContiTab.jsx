@@ -8,6 +8,8 @@ import { salvaImpostazione } from '../utils/impostazioni';
 import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
 import ContoCointestatoSezione from './ContoCointestatoSezione';
 import DivisioneMutuoCard from './DivisioneMutuoCard';
+import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
+import { leggiDivisioneMutuo } from '../utils/cointestato';
 
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
@@ -44,6 +46,9 @@ export default function ContiTab({
 
   const [abbattimento, setAbbattimento] = useState('5000');
   const [opzioneRiduzione, setOpzioneRiduzione] = useState('durata'); // 'durata' | 'rata'
+  // Divisione del mutuo con il/la partner (aggiornata dalla card) e chi fa il versamento simulato
+  const [divisioneMutuo, setDivisioneMutuo] = useState(leggiDivisioneMutuo);
+  const [chiVersa, setChiVersa] = useState('mia');
 
   function salvaConfigMutuo(field, value) {
     setMutuoConfig(prev => {
@@ -495,6 +500,7 @@ export default function ContiTab({
             mutuoConfig={mutuoConfig}
             nomePartnerSuggerito={Object.values(cointestati).find(c => c.partner)?.partner || ''}
             nascondiDati={nascondiDati}
+            onCambia={setDivisioneMutuo}
           />
 
           {/* RIEPILOGO STATO ATTUALE DEL MUTUO */}
@@ -596,8 +602,8 @@ export default function ContiTab({
                 <p className="text-[11px] text-zinc-500 mt-0.5">Seleziona o digita quanto vorresti estinguere</p>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {[1000, 3000, 5000, 10000].map(val => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[1000, 5000, 10000, 50000].map(val => (
                   <button
                     key={val}
                     type="button"
@@ -689,6 +695,21 @@ export default function ContiTab({
                       <p className="text-[10px] text-zinc-400 mt-1">Mantenendo la scadenza invariata</p>
                     </div>
                   </div>
+                )}
+
+                {/* Mutuo diviso: effetto del versamento sulle quote di ciascuno */}
+                {divisioneMutuo?.attiva && (
+                  <VersamentoCapitaleDivisione
+                    divisione={divisioneMutuo}
+                    rataIntera={parseFloat(String(mutuoConfig.rataAttuale ?? '').replace(',', '.')) || 567.5}
+                    importo={parseFloat(String(abbattimento).replace(',', '.')) || 0}
+                    opzione={opzioneRiduzione}
+                    interessiRisparmiati={opzioneRiduzione === 'durata' ? calcoloMutuo.interessiRisparmiatiDurata : calcoloMutuo.interessiRisparmiatiRata}
+                    rataNuova={Number(calcoloMutuo.R_nuova)}
+                    chiVersa={chiVersa}
+                    onChiVersa={setChiVersa}
+                    nascondiDati={nascondiDati}
+                  />
                 )}
               </div>
             )}

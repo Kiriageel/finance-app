@@ -3,7 +3,7 @@
 const base = process.argv[2];
 const {
   leggiCointestati, quotaConto, saldoPersonale, transazioniPersonali, ricorrentiPersonali,
-  notaVersamentoPartner, isVersamentoPartner, isEntrataPartner, riepilogoCointestato, calcolaDivisioneMutuo, CHIAVE_COINTESTATI
+  notaVersamentoPartner, isVersamentoPartner, isEntrataPartner, riepilogoCointestato, calcolaDivisioneMutuo, simulaVersamentoCapitale, CHIAVE_COINTESTATI
 } = await import(`${base}/cointestato.js`);
 
 let ok = 0;
@@ -114,6 +114,32 @@ verifica('prima della prima rata: nulla pagato', prima.ratePagate === 0 && vicin
 const finito = calcolaDivisioneMutuo({ ...cfg, oggi: new Date(2070, 0, 1) });
 verifica('a mutuo finito: residui a zero', finito.residuoMio === 0 && finito.residuoPartner === 0 && !finito.prossimaRata);
 verifica('totale pagato = totale da restituire', vicino(finito.pagatoMio + finito.pagatoPartner, 204480));
+
+console.log('Versamento straordinario di capitale');
+const baseMutuo = { ...cfg };
+const v = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo: 50000, interessiRisparmiati: 20000, opzione: 'durata' });
+verifica('rate già pagate invariate', v.dopo.ratePagate === 19 && v.dopo.pagatoMio === v.prima.pagatoMio && v.dopo.pagatoPartner === v.prima.pagatoPartner);
+verifica('il mio residuo scende di capitale + interessi risparmiati', vicino(v.dopo.residuoMio, v.prima.residuoMio - 70000), v.dopo.residuoMio);
+verifica('il residuo del partner non cambia', vicino(v.dopo.residuoPartner, v.prima.residuoPartner));
+verifica('finito io, il partner paga la rata intera e chiude prima (219 rate)', v.dopo.rateResiduePartner === 219, v.dopo.rateResiduePartner);
+verifica('finisco prima del partner', v.dopo.rateResidueMie === 198 && v.dopo.primaFinisce === 'mia', JSON.stringify([v.dopo.rateResidueMie, v.dopo.primaFinisce]));
+verifica('il mio costo totale scende degli interessi risparmiati', vicino(v.costoTotale.dopo.mia, v.costoTotale.prima.mia - 20000) && vicino(v.costoTotale.dopo.partner, v.costoTotale.prima.partner));
+verifica('nessuna eccedenza', v.eccedenza === 0);
+
+const vr = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo: 50000, interessiRisparmiati: 15000, opzione: 'rata', rataNuova: 350 });
+verifica('riduci rata: il partner paga la sua, io la differenza', vr.rateFuture.rataPartner === 284 && vr.rateFuture.rataMia === 66, JSON.stringify(vr.rateFuture));
+verifica('riduci rata: prossima rata con i nuovi importi', vr.dopo.prossimaRata.mia === 66 && vr.dopo.prossimaRata.partner === 284);
+verifica('riduci rata: passato invariato', vr.dopo.pagatoMio === vr.prima.pagatoMio);
+
+const vp = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'partner', importo: 30000, interessiRisparmiati: 10000 });
+verifica('versa il partner: scende il suo residuo, non il mio', vicino(vp.dopo.residuoPartner, vp.prima.residuoPartner - 40000) && vicino(vp.dopo.residuoMio, vp.prima.residuoMio));
+
+const ve = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo: 130000, interessiRisparmiati: 10000 });
+verifica('versamento oltre la propria quota: eccedenza segnalata', vicino(ve.eccedenza, 140000 - ve.prima.residuoMio), ve.eccedenza);
+verifica('l\'eccedenza riduce il residuo dell\'altro', ve.dopo.residuoMio === 0 && vicino(ve.dopo.residuoPartner, ve.prima.residuoPartner - ve.eccedenza));
+const vz = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo: 50000, interessiRisparmiati: 15000, opzione: 'rata', rataNuova: 200 });
+verifica('rata nuova sotto quella del partner: io a 0, il partner paga tutta la rata nuova', vz.rateFuture.rataMia === 0 && vz.rateFuture.rataPartner === 200 && vz.dopo.prossimaRata.mia === 0);
+verifica('importo nullo → null', simulaVersamentoCapitale({ base: baseMutuo, importo: 0 }) === null);
 
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);
