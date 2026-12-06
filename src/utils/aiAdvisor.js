@@ -1,5 +1,5 @@
 // Servizio di Consulenza Finanziaria Avanzata basato su Google Gemini AI
-import { importoMensile } from './date';
+import { importoMensile, rateScaduteDalla } from './date';
 
 const num = (v, fallback) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
@@ -15,7 +15,7 @@ function statoMutuo(cfg = {}) {
   const dataStipula = cfg.dataStipula || '2025-04-28';
   const inizio = new Date(dataStipula);
   const oggi = new Date();
-  const ratePagate = Math.max(0, (oggi.getFullYear() - inizio.getFullYear()) * 12 + (oggi.getMonth() - inizio.getMonth()));
+  const ratePagate = rateScaduteDalla(inizio, oggi);
   const i = tan / 100 / 12;
   let debito = capitale;
   for (let m = 0; m < ratePagate && debito > 0; m++) debito -= Math.max(0, rata - debito * i);

@@ -50,3 +50,17 @@ export function parseAppleOrISODate(val) {
   const parsed = new Date(val);
   return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 }
+
+/**
+ * Rate mensili già scadute a `oggi` per un mutuo stipulato il `dataStipula`: la prima scade un
+ * mese dopo la stipula, poi ogni mese nello stesso giorno (31 → ultimo giorno dei mesi corti).
+ * Conta il giorno, non solo il mese: il 6 dicembre la rata del 28 dicembre non è ancora pagata.
+ */
+export function rateScaduteDalla(dataStipula, oggi = new Date()) {
+  const inizio = new Date(dataStipula);
+  if (isNaN(inizio)) return 0;
+  let mesi = (oggi.getFullYear() - inizio.getFullYear()) * 12 + (oggi.getMonth() - inizio.getMonth());
+  const ultimoGiorno = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
+  if (oggi.getDate() < Math.min(inizio.getDate(), ultimoGiorno)) mesi--;
+  return Math.max(0, mesi);
+}

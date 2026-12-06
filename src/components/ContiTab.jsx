@@ -3,7 +3,7 @@ import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
-import { avanzaScadenza } from '../utils/date';
+import { avanzaScadenza, rateScaduteDalla } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
 import ContoCointestatoSezione from './ContoCointestatoSezione';
@@ -74,7 +74,8 @@ export default function ContiTab({
     // Calcolo mesi trascorsi dalla stipula reale a oggi
     const dataInizio = new Date(mutuoConfig.dataStipula || '2025-04-28');
     const oggi = new Date();
-    const mesiTrascorsi = Math.max(0, (oggi.getFullYear() - dataInizio.getFullYear()) * 12 + (oggi.getMonth() - dataInizio.getMonth()));
+    // Rate già scadute (conta anche il giorno: prima del giorno della rata quella del mese non è pagata)
+    const mesiTrascorsi = rateScaduteDalla(dataInizio, oggi);
 
     // Calcolo ammortamento storico mese per mese
     let debito = capIniziale;

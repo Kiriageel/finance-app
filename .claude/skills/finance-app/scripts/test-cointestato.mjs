@@ -141,6 +141,15 @@ const vz = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo:
 verifica('rata nuova sotto quella del partner: io a 0, il partner paga tutta la rata nuova', vz.rateFuture.rataMia === 0 && vz.rateFuture.rataPartner === 200 && vz.dopo.prossimaRata.mia === 0);
 verifica('importo nullo → null', simulaVersamentoCapitale({ base: baseMutuo, importo: 0 }) === null);
 
+console.log('Rate del mutuo già scadute (date.js)');
+const { rateScaduteDalla } = await import(`${base}/date.js`);
+verifica('6 dicembre 2026: 19 rate (quella del 28 dicembre non ancora)', rateScaduteDalla('2025-04-28', new Date(2026, 11, 6)) === 19);
+verifica('28 dicembre 2026: 20 rate', rateScaduteDalla('2025-04-28', new Date(2026, 11, 28, 9)) === 20);
+verifica('prima della prima rata: 0', rateScaduteDalla('2025-04-28', new Date(2025, 4, 27)) === 0);
+verifica('stipula il 31: a fine febbraio la rata è scaduta', rateScaduteDalla('2025-01-31', new Date(2025, 1, 28, 9)) === 1);
+verifica('stessi conti della divisione del mutuo', rateScaduteDalla('2025-04-28', oggi) === d.ratePagate);
+verifica('data non valida: 0', rateScaduteDalla('boh') === 0);
+
 console.log('Mensilità coperte dai versamenti');
 const oggiM = new Date(2026, 11, 6);
 const pari = mensilitaCoperte({ versato: 10000, mensile: 500, dalMese: '2025-05', oggi: oggiM });
