@@ -3,7 +3,7 @@
 const base = process.argv[2];
 const {
   leggiCointestati, quotaConto, saldoPersonale, transazioniPersonali, ricorrentiPersonali,
-  notaVersamentoPartner, isVersamentoPartner, isEntrataPartner, riepilogoCointestato, calcolaDivisioneMutuo, simulaVersamentoCapitale, CHIAVE_COINTESTATI
+  notaVersamentoPartner, isVersamentoPartner, isEntrataPartner, riepilogoCointestato, calcolaDivisioneMutuo, simulaVersamentoCapitale, mensilitaCoperte, spostaMeseYM, CHIAVE_COINTESTATI
 } = await import(`${base}/cointestato.js`);
 
 let ok = 0;
@@ -140,6 +140,23 @@ verifica('l\'eccedenza riduce il residuo dell\'altro', ve.dopo.residuoMio === 0 
 const vz = simulaVersamentoCapitale({ base: baseMutuo, chiVersa: 'mia', importo: 50000, interessiRisparmiati: 15000, opzione: 'rata', rataNuova: 200 });
 verifica('rata nuova sotto quella del partner: io a 0, il partner paga tutta la rata nuova', vz.rateFuture.rataMia === 0 && vz.rateFuture.rataPartner === 200 && vz.dopo.prossimaRata.mia === 0);
 verifica('importo nullo → null', simulaVersamentoCapitale({ base: baseMutuo, importo: 0 }) === null);
+
+console.log('Mensilità coperte dai versamenti');
+const oggiM = new Date(2026, 11, 6);
+const pari = mensilitaCoperte({ versato: 10000, mensile: 500, dalMese: '2025-05', oggi: oggiM });
+verifica('20 mensilità da maggio 2025 = coperto fino a dicembre 2026, in pari', pari.mesiCoperti === 20 && pari.ultimoMese === '2026-12' && pari.anticipo === 0, JSON.stringify(pari));
+const avanti = mensilitaCoperte({ versato: 10500, mensile: 500, dalMese: '2025-05', oggi: oggiM });
+verifica('due versamenti a dicembre → coperto fino a gennaio, +1 mese', avanti.ultimoMese === '2027-01' && avanti.anticipo === 1);
+const indietro = mensilitaCoperte({ versato: 9750, mensile: 500, dalMese: '2025-05', oggi: oggiM });
+verifica('manca dicembre: fino a novembre, -1 mese e 250 € di resto', indietro.ultimoMese === '2026-11' && indietro.anticipo === -1 && indietro.resto === 250, JSON.stringify(indietro));
+const niente = mensilitaCoperte({ versato: 0, mensile: 500, dalMese: '2026-12', oggi: oggiM });
+verifica('nessun versamento: nessun mese coperto, -1', niente.ultimoMese === null && niente.anticipo === -1);
+verifica('dati mancanti → null', mensilitaCoperte({ versato: 100, mensile: 0, dalMese: '2025-05' }) === null && mensilitaCoperte({ versato: 100, mensile: 500, dalMese: 'boh' }) === null);
+verifica('sposta mese a cavallo d\'anno', spostaMeseYM('2026-12', 1) === '2027-01' && spostaMeseYM('2027-01', -1) === '2026-12');
+localStorage.setItem(CHIAVE_COINTESTATI, JSON.stringify({ joint: { quota: 50, partner: 'Sara', mensile: '500', dalMese: '2025-05' }, j2: { quota: 50, dalMese: '05/2025' } }));
+const lette = leggiCointestati();
+verifica('impostazioni con quota mensile e primo mese', lette.joint.mensile === 500 && lette.joint.dalMese === '2025-05' && !('dalMese' in lette.j2), JSON.stringify(lette));
+verifica('riepilogo: primo mese con versamenti', r.primoVersamento === '2026-06', r.primoVersamento);
 
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

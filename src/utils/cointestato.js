@@ -1,7 +1,9 @@
 // Conti cointestati e divisione del mutuo con il/la partner.
 //
 // Impostazioni sincronizzate (vedi CHIAVI_SINCRONIZZATE in impostazioni.js):
-//  - finance_app_conti_cointestati: { [contoId]: { quota: 50, partner: 'Nome' } }
+//  - finance_app_conti_cointestati: { [contoId]: { quota: 50, partner: 'Nome', mensile: 500, dalMese: 'AAAA-MM' } }
+//    mensile/dalMese (facoltativi): versamento mensile atteso da ciascuno e primo mese dovuto, per
+//    calcolare fino a quale mese ognuno è "coperto" (mensilitaCoperte).
 //    quota = percentuale del conto che appartiene all'utente. Patrimonio, liquidità e statistiche
 //    contano solo questa parte; la lista movimenti e i saldi dei conti restano quelli reali.
 //  - finance_app_divisione_mutuo: { attiva, partner, quotaMia, quotaPartner, rataMia, rataPartner,
@@ -37,7 +39,12 @@ export function leggiCointestati() {
   const validi = {};
   for (const [id, v] of Object.entries(grezzi)) {
     const quota = Number(v?.quota);
-    if (quota > 0 && quota < 100) validi[id] = { quota, partner: String(v.partner || '').trim() };
+    if (!(quota > 0 && quota < 100)) continue;
+    const voce = { quota, partner: String(v.partner || '').trim() };
+    const mensile = Number(v.mensile);
+    if (mensile > 0) voce.mensile = mensile;
+    if (/^\d{4}-\d{2}$/.test(v.dalMese || '')) voce.dalMese = v.dalMese;
+    validi[id] = voce;
   }
   return validi;
 }
@@ -117,7 +124,8 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
     usciteMese: 0,
     usciteFinestra: 0, versamentiFinestra: 0,
     perCategoria: {},
-    mesiConDati: 0
+    mesiConDati: 0,
+    primoVersamento: null
   };
   const mesiVisti = new Set();
 
@@ -130,6 +138,7 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
     if (inFinestra) mesiVisti.add(m);
 
     if (imp > 0) {
+      if (!r.primoVersamento || m < r.primoVersamento) r.primoVersamento = m;
       if (isEntrataPartner(t)) {
         r.versatoPartner += imp;
         if (nelMese) r.versatoPartnerMese += imp;
@@ -167,6 +176,7 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
     mediaVersamentiMensili: arrotonda(r.versamentiFinestra / n),
     copertura: arrotonda((r.versamentiFinestra - r.usciteFinestra) / n),
     mesiConDati: r.mesiConDati,
+    primoVersamento: r.primoVersamento,
     categorie
   };
 }
@@ -334,5 +344,38 @@ export function simulaVersamentoCapitale({ base, chiVersa = 'mia', importo, inte
     prima, dopo, chiVersa, importo: E, interessiRisparmiati: S, eccedenza,
     rateFuture,
     costoTotale: { prima: costo(prima, { mia: 0, partner: 0 }), dopo: costo(dopo, contanti) }
+  };
+}
+
+/** "AAAA-MM" spostato di n mesi. */
+export function spostaMeseYM(ymStr, n) {
+  const [a, m] = ymStr.split('-').map(Number);
+  const d = new Date(a, m - 1 + n, 1);
+  return ym(d);
+}
+
+/**
+ * Fino a quale mese è "coperto" chi versa una quota fissa al mese: conta le mensilità pagate
+ * (totale versato / quota mensile) a partire dal primo mese dovuto, indipendentemente da quando
+ * sono arrivati i soldi (due versamenti a dicembre = dicembre e gennaio).
+ *
+ * @returns null se mancano i dati, altrimenti { mesiCoperti, ultimoMese ('AAAA-MM' o null se nessuno),
+ *   resto (versato oltre l'ultima mensilità intera), anticipo (mesi rispetto al mese corrente:
+ *   0 = in pari, > 0 = in anticipo, < 0 = mensilità mancanti) }
+ */
+export function mensilitaCoperte({ versato, mensile, dalMese, oggi = new Date() }) {
+  const v = Number(versato) || 0;
+  const q = Number(mensile) || 0;
+  if (q <= 0 || !/^\d{4}-\d{2}$/.test(dalMese || '')) return null;
+  const mesiCoperti = Math.floor((v + 0.005) / q);
+  const ultimoMese = mesiCoperti > 0 ? spostaMeseYM(dalMese, mesiCoperti - 1) : null;
+  // Mensilità dovute fino al mese corrente compreso
+  const [a0, m0] = dalMese.split('-').map(Number);
+  const dovute = Math.max(0, (oggi.getFullYear() - a0) * 12 + (oggi.getMonth() + 1 - m0) + 1);
+  return {
+    mesiCoperti,
+    ultimoMese,
+    resto: arrotonda(v - mesiCoperti * q),
+    anticipo: mesiCoperti - dovute
   };
 }
