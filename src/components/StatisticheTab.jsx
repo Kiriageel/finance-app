@@ -15,6 +15,7 @@ import ManigliaFoglio from './ManigliaFoglio';
 import BadgeCategoria from './BadgeCategoria';
 import { coloreCategoria } from '../utils/aspetto';
 import { rataMutuoPersonale } from '../utils/cointestato';
+import NotaQuotaCointestato from './NotaQuotaCointestato';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
@@ -587,6 +588,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           </div>
         )}
       </div>
+
+      <NotaQuotaCointestato />
 
       {/* REPORT MENSILE */}
       {onApriReport && (

@@ -10,6 +10,7 @@ import {
 } from '../utils/reportMensile';
 import GraficoRisparmio from './GraficoRisparmio';
 import BadgeCategoria from './BadgeCategoria';
+import NotaQuotaCointestato from './NotaQuotaCointestato';
 
 function Variazione({ attuale, riferimento, inverti = false, nascondiDati }) {
   if (!(riferimento > 0)) return null;
@@ -114,6 +115,8 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
             <p className="text-sm text-zinc-400 text-center py-10">Nessun movimento registrato in {nomeMese(mese)}.</p>
           ) : (
             <>
+              <NotaQuotaCointestato />
+
               {/* Numeri principali */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
