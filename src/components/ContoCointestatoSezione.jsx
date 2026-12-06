@@ -281,6 +281,15 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
         </div>
       </div>
 
+      {dalMese && (
+        <p className="text-[10px] text-zinc-500 -mt-1">
+          Mensilità da {formatCurrency(mensile, nascondiDati)} contate da <span className="text-zinc-300 font-semibold">{nomeMeseYM(dalMese)}</span>
+          {impostazione.dalMese
+            ? ' (primo mese dovuto impostato).'
+            : ' (mese del primo versamento registrato). Se i versamenti valgono per il mese successivo o lo storico parte più tardi, imposta il "Primo mese dovuto" qui sopra.'}
+        </p>
+      )}
+
       {r.mesiConDati > 0 && (
         <div className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${coperturaNegativa ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}`}>
           {coperturaNegativa ? <AlertTriangle className="w-4 h-4 shrink-0 mt-px" /> : <ShieldCheck className="w-4 h-4 shrink-0 mt-px" />}
