@@ -1,8 +1,8 @@
 // Sezione "Cointestato" del tab Conti: quali conti sono condivisi (e la tua quota), riepilogo dei
 // versamenti di ciascuno, spese di casa per categoria e registrazione dei versamenti del/della partner.
 // Logica pura in utils/cointestato.js; le scritture di denaro passano da registraOAccoda.
-import React, { useMemo, useState } from 'react';
-import { Users, ShieldCheck, AlertTriangle, Plus, Info } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Users, ShieldCheck, AlertTriangle, Plus, Info, Check } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
 import { registraOAccoda } from '../utils/operazioni';
@@ -30,6 +30,14 @@ export default function ContoCointestatoSezione({
     return b;
   });
 
+  // Salvataggio automatico a ogni modifica: conferma visibile per 2 s
+  const [salvato, setSalvato] = useState(0);
+  useEffect(() => {
+    if (!salvato) return undefined;
+    const t = setTimeout(() => setSalvato(0), 2000);
+    return () => clearTimeout(t);
+  }, [salvato]);
+
   function aggiorna(contoId, campo, valore) {
     const next = { ...bozza, [contoId]: { ...(bozza[contoId] || { attivo: false, quota: '50', partner: '' }), [campo]: valore } };
     setBozza(next);
@@ -40,6 +48,7 @@ export default function ContoCointestatoSezione({
     }
     salvaImpostazione(CHIAVE_COINTESTATI, Object.keys(daSalvare).length ? JSON.stringify(daSalvare) : null);
     onCambiaCointestati(leggiCointestati());
+    setSalvato(Date.now());
   }
 
   const contiCointestati = conti.filter(c => cointestati[c.id]);
@@ -48,13 +57,20 @@ export default function ContoCointestatoSezione({
     <div className="space-y-5 animate-in fade-in duration-200">
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
         <div>
-          <h3 className="font-bold text-lg text-white flex items-center gap-2">
-            <Users className="w-5 h-5 text-pink-400" />
-            Conti cointestati
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-bold text-lg text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-pink-400" />
+              Conti cointestati
+            </h3>
+            {salvato > 0 && (
+              <span className="text-[11px] text-emerald-400 flex items-center gap-1 animate-in fade-in" role="status">
+                <Check className="w-3.5 h-3.5" /> Salvato
+              </span>
+            )}
+          </div>
           <p className="text-xs text-zinc-400 mt-0.5">
             Patrimonio, liquidità, statistiche, budget e report contano solo la tua quota di questi conti.
-            Saldi e lista movimenti restano quelli reali.
+            Saldi e lista movimenti restano quelli reali. Le modifiche si salvano da sole.
           </p>
         </div>
 
@@ -269,8 +285,8 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
         </div>
         <p className="text-[10px] text-zinc-500 flex items-start gap-1">
           <Info className="w-3 h-3 shrink-0 mt-px" />
-          Entra nel saldo del conto ma non nelle tue entrate. I tuoi versamenti registrali come giroconto dal tuo conto personale.
-          Per ripeterlo il mese dopo, scorri a destra la riga in Dashboard.
+          Sul conto cointestato i giroconti dai tuoi conti sono i tuoi versamenti; ogni altra entrata (anche con categoria,
+          es. "Versamento {partner}") è contata come versamento di {partner} e non finisce nelle tue entrate.
         </p>
       </form>
     </div>

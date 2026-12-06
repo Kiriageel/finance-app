@@ -48,8 +48,9 @@ Testi UI, commenti e messaggi di commit **in italiano**.
   **Versamento obiettivo** = una transazione senza categoria con nota `Versamento: <nome obiettivo>`
   (l'eliminazione dalla Dashboard usa quella nota per stornare l'obiettivo). Le transazioni senza
   categoria sono escluse dalle statistiche di spesa.
-  **Versamento del/della partner** sul conto cointestato = una transazione senza categoria, positiva,
-  con nota `Versamento di <nome>` (`isVersamentoPartner`): non ha gemella di giroconto e si può duplicare.
+  **Entrate sul conto cointestato**: giroconto (senza categoria) = versamento dell'utente; ogni altra entrata
+  (con categoria, o dal pulsante con nota `Versamento di <nome>`) = versamento del/della partner (`isEntrataPartner`),
+  esclusa dalle statistiche dell'utente.
 - **Conto cointestato**: patrimonio, liquidità, statistiche, budget e report contano solo la quota
   dell'utente (`utils/cointestato.js`); i calcoli usano le viste `*Analisi` di App, mai `transazioni` grezze.
 - Importi: negativi = uscite, positivi = entrate. Sempre in **EUR** nel DB (valuta estera → nota `[12.00 USD] …`).

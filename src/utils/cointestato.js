@@ -8,8 +8,11 @@
 //    dataPrimaRata, extraMia, extraPartner }
 //    quote = parte del totale da restituire (rate × numero rate) a carico di ciascuno.
 //
-// I versamenti del/della partner sul conto cointestato sono transazioni SENZA categoria con nota
-// "Versamento di <nome>": come i giroconti restano fuori dalle statistiche di entrate e spese.
+// Entrate su un conto cointestato:
+//  - giroconto (senza categoria) da un tuo conto → tuo versamento
+//  - qualsiasi altra entrata (con categoria, es. "Versamento Vanessa", oppure registrata dal pulsante
+//    della sezione Cointestato con nota "Versamento di <nome>") → versamento del/della partner.
+//    Non sono tue entrate: restano fuori dalle tue statistiche (vedi transazioniPersonali).
 
 import { avanzaScadenza } from './date';
 
@@ -51,16 +54,20 @@ export function saldoPersonale(conti = [], cointestati = {}) {
 }
 
 /**
- * Copia delle transazioni con gli importi dei conti cointestati ridotti alla quota dell'utente:
- * da usare SOLO per statistiche, budget e report (mai per la lista movimenti o per scrivere).
+ * Copia delle transazioni per statistiche, budget e report (mai per la lista movimenti o per scrivere):
+ * le spese dei conti cointestati pesano per la quota dell'utente, i versamenti del/della partner
+ * non sono entrate dell'utente e vengono tolti.
  * Senza conti cointestati ritorna lo stesso array (nessun ricalcolo a valle).
  */
 export function transazioniPersonali(transazioni = [], cointestati = {}) {
   if (Object.keys(cointestati).length === 0) return transazioni;
-  return transazioni.map(t => {
+  const risultato = [];
+  for (const t of transazioni) {
     const q = quotaConto(t.conto_id, cointestati);
-    return q === 1 ? t : { ...t, importo: arrotonda(Number(t.importo || 0) * q) };
-  });
+    if (q === 1) risultato.push(t);
+    else if (!isEntrataPartner(t)) risultato.push({ ...t, importo: arrotonda(Number(t.importo || 0) * q) });
+  }
+  return risultato;
 }
 
 /** Come transazioniPersonali, per le spese ricorrenti (costi fissi, indice di salute). */
@@ -78,15 +85,24 @@ export function notaVersamentoPartner(nome) {
   return `${PREFISSO_VERSAMENTO_PARTNER}${String(nome || '').trim() || 'partner'}`;
 }
 
+/** Versamento registrato dal pulsante della sezione Cointestato (senza categoria). */
 export function isVersamentoPartner(tx) {
   return !!tx && !tx.categoria_id && Number(tx.importo) > 0 && (tx.nota || '').startsWith(PREFISSO_VERSAMENTO_PARTNER);
+}
+
+/**
+ * Su un conto cointestato: l'entrata è del/della partner? Sì se non è un tuo giroconto, cioè se ha
+ * una categoria (es. entrata "Versamento Vanessa") o è un versamento registrato dal pulsante.
+ */
+export function isEntrataPartner(tx) {
+  return !!tx && Number(tx.importo) > 0 && (!!tx.categoria_id || isVersamentoPartner(tx));
 }
 
 const ym = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 /**
  * Riepilogo di un conto cointestato.
- * - versamenti: tuoi (giroconti in entrata) e del/della partner ("Versamento di …"), totali e nel mese
+ * - versamenti: tuoi (giroconti in entrata) e del/della partner (ogni altra entrata), totali e nel mese
  * - uscite: spese con categoria; media mensile e divisione per categoria sugli ultimi `mesi` mesi completi
  * - copertura: versamenti medi mensili meno uscite medie mensili (negativo = il conto si sta svuotando)
  */
@@ -98,7 +114,7 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
   const r = {
     versatoMio: 0, versatoPartner: 0,
     versatoMioMese: 0, versatoPartnerMese: 0,
-    usciteMese: 0, altreEntrate: 0,
+    usciteMese: 0,
     usciteFinestra: 0, versamentiFinestra: 0,
     perCategoria: {},
     mesiConDati: 0
@@ -113,23 +129,20 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
     const inFinestra = mesiFinestra.has(m);
     if (inFinestra) mesiVisti.add(m);
 
-    if (!t.categoria_id) {
-      if (imp <= 0) continue; // uscite verso altri conti/obiettivi: non sono spese di casa
-      if (isVersamentoPartner(t)) {
+    if (imp > 0) {
+      if (isEntrataPartner(t)) {
         r.versatoPartner += imp;
         if (nelMese) r.versatoPartnerMese += imp;
       } else {
+        // giroconto da un tuo conto
         r.versatoMio += imp;
         if (nelMese) r.versatoMioMese += imp;
       }
       if (inFinestra) r.versamentiFinestra += imp;
       continue;
     }
-
-    if (imp > 0) {
-      r.altreEntrate += imp;
-      continue;
-    }
+    // Uscite senza categoria (giroconti verso altri conti, obiettivi): non sono spese di casa
+    if (!t.categoria_id) continue;
     if (nelMese) r.usciteMese += -imp;
     if (inFinestra) {
       r.usciteFinestra += -imp;
@@ -150,7 +163,6 @@ export function riepilogoCointestato({ contoId, transazioni = [], oggi = new Dat
     versatoMioMese: arrotonda(r.versatoMioMese),
     versatoPartnerMese: arrotonda(r.versatoPartnerMese),
     usciteMese: arrotonda(r.usciteMese),
-    altreEntrate: arrotonda(r.altreEntrate),
     mediaUsciteMensili: arrotonda(r.usciteFinestra / n),
     mediaVersamentiMensili: arrotonda(r.versamentiFinestra / n),
     copertura: arrotonda((r.versamentiFinestra - r.usciteFinestra) / n),

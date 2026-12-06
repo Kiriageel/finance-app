@@ -3,7 +3,7 @@
 const base = process.argv[2];
 const {
   leggiCointestati, quotaConto, saldoPersonale, transazioniPersonali, ricorrentiPersonali,
-  notaVersamentoPartner, isVersamentoPartner, riepilogoCointestato, calcolaDivisioneMutuo, CHIAVE_COINTESTATI
+  notaVersamentoPartner, isVersamentoPartner, isEntrataPartner, riepilogoCointestato, calcolaDivisioneMutuo, CHIAVE_COINTESTATI
 } = await import(`${base}/cointestato.js`);
 
 let ok = 0;
@@ -35,6 +35,14 @@ verifica('senza cointestati stesso array (nessun ricalcolo)', transazioniPersona
 const pers = transazioniPersonali(txs, coint);
 verifica('transazioni del cointestato dimezzate', vicino(pers[1].importo, -50.175, 0.006) && pers[0] === txs[0], JSON.stringify(pers));
 verifica('l\'originale non viene toccato', txs[1].importo === -100.35);
+const conEntrate = transazioniPersonali([
+  { id: 3, conto_id: 'joint', importo: 500, categoria_id: 'entrate', nota: 'Versamento Sara' },
+  { id: 4, conto_id: 'joint', importo: 500, categoria_id: null, nota: 'Versamento di Sara' },
+  { id: 5, conto_id: 'joint', importo: 500, categoria_id: null, nota: 'Giroconto' },
+  { id: 6, conto_id: 'mio', importo: 2000, categoria_id: 'stipendio', nota: '' }
+], coint);
+verifica('versamenti del partner tolti dalle tue entrate', conEntrate.map(t => t.id).join() === '5,6', JSON.stringify(conEntrate));
+verifica('isEntrataPartner: con categoria sì, giroconto no', isEntrataPartner({ importo: 500, categoria_id: 'x' }) && !isEntrataPartner({ importo: 500, categoria_id: null, nota: 'Giroconto' }));
 
 const ric = ricorrentiPersonali([
   { conto_id: 'joint', importo: 567.5 },
@@ -57,7 +65,10 @@ const mov = [];
 for (let m = 5; m <= 11; m++) {
   const d = `2026-${String(m + 1).padStart(2, '0')}-02T10:00:00.000Z`;
   mov.push({ conto_id: 'joint', data: d, importo: 500, categoria_id: null, nota: 'Giroconto' });
-  mov.push({ conto_id: 'joint', data: d, importo: 500, categoria_id: null, nota: 'Versamento di Sara' });
+  // Il partner versa a volte come entrata con categoria (come nello storico reale), a volte dal pulsante
+  mov.push(m % 2
+    ? { conto_id: 'joint', data: d, importo: 500, categoria_id: 'entrate', nota: 'Versamento Sara' }
+    : { conto_id: 'joint', data: d, importo: 500, categoria_id: null, nota: 'Versamento di Sara' });
   mov.push({ conto_id: 'joint', data: d, importo: -567.5, categoria_id: 'mutuo', nota: '' });
   mov.push({ conto_id: 'joint', data: d, importo: -150, categoria_id: 'bollette', nota: '' });
 }
@@ -66,12 +77,12 @@ mov.push({ conto_id: 'joint', data: '2026-11-21T10:00:00.000Z', importo: -200, c
 mov.push({ conto_id: 'mio', data: '2026-11-21T10:00:00.000Z', importo: -999, categoria_id: 'bollette', nota: '' });
 const r = riepilogoCointestato({ contoId: 'joint', transazioni: mov, oggi });
 verifica('versato da me (tutto lo storico)', r.versatoMio === 3500, r.versatoMio);
-verifica('versato dal partner', r.versatoPartner === 3500, r.versatoPartner);
+verifica('versato dal partner: ogni entrata che non è un tuo giroconto', r.versatoPartner === 3530, r.versatoPartner);
 verifica('versamenti del mese', r.versatoMioMese === 500 && r.versatoPartnerMese === 500);
 verifica('uscite del mese', r.usciteMese === 717.5, r.usciteMese);
 verifica('media uscite su 6 mesi completi (esclusi altri conti e obiettivi)', r.mediaUsciteMensili === 717.5, r.mediaUsciteMensili);
-verifica('copertura mensile', r.copertura === 282.5, r.copertura);
-verifica('altre entrate separate', r.altreEntrate === 30);
+verifica('versamenti medi di entrambi', r.mediaVersamentiMensili === 1005, r.mediaVersamentiMensili);
+verifica('copertura mensile', r.copertura === 287.5, r.copertura);
 verifica('categorie ordinate per peso', r.categorie[0].categoria_id === 'mutuo' && vicino(r.categorie[0].quota, 79.09), JSON.stringify(r.categorie));
 const nuovo = riepilogoCointestato({ contoId: 'joint', transazioni: mov.filter(t => t.data >= '2026-11'), oggi });
 verifica('conto recente: media sui soli mesi con movimenti', nuovo.mesiConDati === 1 && nuovo.mediaUsciteMensili === 717.5, JSON.stringify(nuovo));
