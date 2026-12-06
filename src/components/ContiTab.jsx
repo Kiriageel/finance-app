@@ -1,13 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles, Users } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
+import ContoCointestatoSezione from './ContoCointestatoSezione';
+import DivisioneMutuoCard from './DivisioneMutuoCard';
 
-export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, onRefresh, notify }) {
+export default function ContiTab({
+  conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
+  nascondiDati, onRefresh, onPatch, notify
+}) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
   const coloriConti = useMemo(() => mappaColoriConti(conti, coloriScelti), [conti, coloriScelti]);
@@ -19,7 +24,7 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
 
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
-  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo'
+  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null);
 
   // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
@@ -342,10 +347,30 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
             onClick={() => setSezioneConti('mutuo')}
             className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'mutuo' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
           >
-            <Home className="w-3.5 h-3.5" /> Calcolo Mutuo
+            <Home className="w-3.5 h-3.5" /> Mutuo
+          </button>
+          <button
+            type="button"
+            onClick={() => setSezioneConti('cointestato')}
+            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'cointestato' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
+          >
+            <Users className="w-3.5 h-3.5" /> Cointestato
           </button>
         </div>
       </div>
+
+      {sezioneConti === 'cointestato' && (
+        <ContoCointestatoSezione
+          conti={conti}
+          transazioni={transazioni}
+          categorie={categorie}
+          cointestati={cointestati}
+          onCambiaCointestati={onCambiaCointestati}
+          nascondiDati={nascondiDati}
+          onPatch={onPatch}
+          notify={notify}
+        />
+      )}
 
       {/* VISTA CALENDARIO MENSILE SCADENZE */}
       {sezioneConti === 'scadenze' && (
@@ -464,6 +489,13 @@ export default function ContiTab({ conti, speseRicorrenti = [], nascondiDati, on
               </p>
             </div>
           </div>
+
+          {/* DIVISIONE CON IL/LA PARTNER (quote diverse, rata intera a chi resta) */}
+          <DivisioneMutuoCard
+            mutuoConfig={mutuoConfig}
+            nomePartnerSuggerito={Object.values(cointestati).find(c => c.partner)?.partner || ''}
+            nascondiDati={nascondiDati}
+          />
 
           {/* RIEPILOGO STATO ATTUALE DEL MUTUO */}
           {calcoloMutuo && (

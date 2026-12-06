@@ -3,9 +3,10 @@
 // Su dispositivi con mouse restano i pulsanti (visibili al passaggio del cursore).
 // Il trascinamento aggiorna il transform direttamente sul DOM (nessun render React per frame).
 import React, { memo, useRef } from 'react';
-import { ArrowLeftRight, Target, Copy, Pencil, Trash2, Clock } from 'lucide-react';
+import { ArrowLeftRight, Target, Users, Copy, Pencil, Trash2, Clock } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
+import { isVersamentoPartner } from '../utils/cointestato';
 
 const SOGLIA = 80;       // px oltre i quali al rilascio parte l'azione
 const MAX_SPOSTAMENTO = 120;
@@ -19,13 +20,16 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
 
   const isGiroconto = !tx.categoria_id;
   const isObiettivo = isGiroconto && tx.nota?.startsWith('Versamento:');
+  // Versamento del/della partner sul conto cointestato: si può duplicare (es. il mese dopo)
+  const isPartner = isVersamentoPartner(tx);
+  const puoDuplicare = !isGiroconto || isPartner;
   const importo = Number(tx.importo) || 0;
   const isPositivo = importo >= 0;
   const puoModificare = !isGiroconto;
 
-  const Icona = isObiettivo ? Target : isGiroconto ? ArrowLeftRight : iconaCategoria(cat);
+  const Icona = isObiettivo ? Target : isPartner ? Users : isGiroconto ? ArrowLeftRight : iconaCategoria(cat);
   const colore = isGiroconto ? '#60a5fa' : coloreCategoria(cat);
-  const titolo = isObiettivo ? 'Obiettivo' : isGiroconto ? 'Giroconto' : (cat?.nome || 'Senza Categoria');
+  const titolo = isObiettivo ? 'Obiettivo' : isPartner ? 'Conto cointestato' : isGiroconto ? 'Giroconto' : (cat?.nome || 'Senza Categoria');
   const ora = new Date(tx.data);
   const mostraOra = ora.getHours() !== 0 || ora.getMinutes() !== 0;
 
@@ -57,7 +61,7 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
     if (g.direzione !== 'orizzontale') return;
     // Il duplica (verso destra) non esiste per giroconti e versamenti
     let limitato = Math.max(-MAX_SPOSTAMENTO, Math.min(MAX_SPOSTAMENTO, dx));
-    if (limitato > 0 && isGiroconto) limitato = Math.min(limitato, 24);
+    if (limitato > 0 && !puoDuplicare) limitato = Math.min(limitato, 24);
     g.dx = limitato;
     if (!g.vibrato && Math.abs(limitato) >= SOGLIA) {
       g.vibrato = true;
@@ -74,7 +78,7 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
     setTimeout(() => { ignoraClick.current = false; }, 350);
     sposta(0, true);
     if (g.dx <= -SOGLIA) onElimina(tx);
-    else if (g.dx >= SOGLIA && !isGiroconto) onDuplica(tx);
+    else if (g.dx >= SOGLIA && puoDuplicare) onDuplica(tx);
   }
 
   function onClick() {
@@ -133,7 +137,7 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
           </span>
           {/* Pulsanti per mouse: nascosti sui dispositivi touch (lì si usa lo swipe) */}
           <div className="hidden [@media(hover:hover)]:flex items-center gap-0.5 ml-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-            {!isGiroconto && (
+            {puoDuplicare && (
               <button onClick={e => { e.stopPropagation(); onDuplica(tx); }} className="p-1.5 text-zinc-500 hover:text-emerald-400 transition" title="Duplica a oggi" aria-label="Duplica a oggi">
                 <Copy className="w-4 h-4" />
               </button>

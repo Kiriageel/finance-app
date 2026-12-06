@@ -39,6 +39,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/categorizer.js` | `creaSuggeritore(transazioni, categorie)`: categoria suggerita dalla nota imparando dallo storico (poi regole fisse). Usato dal pannello "+" e dall'import CSV |
 | `src/utils/registroErrori.js` + `DiagnosticaCard.jsx` | Errori imprevisti (ErrorBoundary, eccezioni, `console.error`) → tabella `errori_app`, coda locale se offline; letti in Impostazioni → Diagnostica |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
+| `src/utils/cointestato.js` + `ContoCointestatoSezione.jsx` + `DivisioneMutuoCard.jsx` | Conti cointestati (quota %, partner) e divisione del mutuo con quote diverse. App passa a Statistiche/Report/budget `transazioniAnalisi`/`ricorrentiAnalisi`/`contiAnalisi` (importi alla tua quota); lista movimenti e saldi restano reali |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
@@ -47,6 +48,10 @@ Testi UI, commenti e messaggi di commit **in italiano**.
   **Versamento obiettivo** = una transazione senza categoria con nota `Versamento: <nome obiettivo>`
   (l'eliminazione dalla Dashboard usa quella nota per stornare l'obiettivo). Le transazioni senza
   categoria sono escluse dalle statistiche di spesa.
+  **Versamento del/della partner** sul conto cointestato = una transazione senza categoria, positiva,
+  con nota `Versamento di <nome>` (`isVersamentoPartner`): non ha gemella di giroconto e si può duplicare.
+- **Conto cointestato**: patrimonio, liquidità, statistiche, budget e report contano solo la quota
+  dell'utente (`utils/cointestato.js`); i calcoli usano le viste `*Analisi` di App, mai `transazioni` grezze.
 - Importi: negativi = uscite, positivi = entrate. Sempre in **EUR** nel DB (valuta estera → nota `[12.00 USD] …`).
 - Prezzi ETF in `prezziLive` sono **già convertiti in EUR**; `valuteLive` contiene la valuta originale (solo per badge).
 - Vendita ETF: lotto con `quantita_comprata` e `importo_investito` negativi; il capitale si riduce al **costo (PMC)**, non al ricavo.
@@ -81,5 +86,5 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup` (sincronizzate) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup`, `_conti_cointestati`, `_divisione_mutuo` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_errori_in_coda` (errori da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.

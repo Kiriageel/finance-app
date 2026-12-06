@@ -14,6 +14,7 @@ import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
 import ManigliaFoglio from './ManigliaFoglio';
 import BadgeCategoria from './BadgeCategoria';
 import { coloreCategoria } from '../utils/aspetto';
+import { rataMutuoPersonale } from '../utils/cointestato';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
@@ -318,6 +319,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       const r = parseFloat(String(cfg.rataAttuale ?? '').replace(',', '.'));
       if (r > 0) mutuoRata = r;
     } catch {}
+    // Mutuo diviso con il/la partner: conta la tua parte della rata
+    mutuoRata = rataMutuoPersonale() ?? mutuoRata;
     const saldoLiquidoTotale = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
 
     // 1. Sostenibilità Debito (Debt-to-Income): Rata mutuo / Reddito netto contrattuale (2.180 €)

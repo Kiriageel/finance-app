@@ -22,6 +22,7 @@ import AggiungiTransazioneModal from './components/AggiungiTransazioneModal';
 import ContiTab from './components/ContiTab';
 import InvestimentiTab from './components/InvestimentiTab';
 import { avvisiBudget } from './utils/budget';
+import { leggiCointestati, saldoPersonale, transazioniPersonali, ricorrentiPersonali } from './utils/cointestato';
 import { salvaBackup } from './utils/backup';
 
 // I tab che usano Recharts (~560 KB) vengono caricati solo quando servono:
@@ -147,6 +148,8 @@ export default function App() {
   const [datiDaCache, setDatiDaCache] = useState(false);
   // Incrementato quando le impostazioni arrivano da un altro dispositivo: rimonta i tab
   const [versioneImpostazioni, setVersioneImpostazioni] = useState(0);
+  // Conti cointestati { contoId: { quota, partner } }: patrimonio e statistiche contano solo la tua quota
+  const [cointestati, setCointestati] = useState(leggiCointestati);
 
   const automazioniRunningRef = useRef(false);
   const loadedUserIdRef = useRef(null);
@@ -298,15 +301,21 @@ export default function App() {
    * le tabelle coinvolte (raggruppando salvataggi ravvicinati in una sola richiesta).
    */
   // Ultimi dati letti da onPatch (ref: onPatch resta stabile e non fa rirenderizzare i figli memo)
-  const datiPerAvvisiRef = useRef({ transazioni: [], categorie: [] });
-  datiPerAvvisiRef.current = { transazioni, categorie };
+  const datiPerAvvisiRef = useRef({ transazioni: [], categorie: [], cointestati: {} });
+  datiPerAvvisiRef.current = { transazioni, categorie, cointestati };
   const avvisoBudgetTimerRef = useRef(null);
 
   const onPatch = useCallback((patch) => {
     if (!patch) return;
     // Avviso budget in tempo reale: soglie 80% / 100% superate dai movimenti appena aggiunti
     if (patch.transazioniAggiunte?.length) {
-      const avvisi = avvisiBudget({ ...datiPerAvvisiRef.current, aggiunte: patch.transazioniAggiunte });
+      // Budget sulla tua parte: i movimenti del conto cointestato pesano per la tua quota
+      const { transazioni: tutte, categorie: cats, cointestati: coint } = datiPerAvvisiRef.current;
+      const avvisi = avvisiBudget({
+        transazioni: transazioniPersonali(tutte, coint),
+        categorie: cats,
+        aggiunte: transazioniPersonali(patch.transazioniAggiunte, coint)
+      });
       if (avvisi.length) {
         const a = avvisi.sort((x, y) => y.percentuale - x.percentuale)[0];
         const testo = a.soglia >= 100
@@ -573,7 +582,10 @@ export default function App() {
 
   // Impostazioni arrivate da un altro dispositivo (da qualunque sincronizzazione): rimonta i tab
   useEffect(() => {
-    const onAggiornate = () => setVersioneImpostazioni(v => v + 1);
+    const onAggiornate = () => {
+      setCointestati(leggiCointestati());
+      setVersioneImpostazioni(v => v + 1);
+    };
     window.addEventListener('finance-impostazioni-aggiornate', onAggiornate);
     return () => window.removeEventListener('finance-impostazioni-aggiornate', onAggiornate);
   }, []);
@@ -615,7 +627,14 @@ export default function App() {
     [caricaTutto, aggiornaPrezziETF]
   );
 
-  const saldoConti = useMemo(() => conti.reduce((acc, c) => acc + Number(c.saldo_iniziale || 0), 0), [conti]);
+  const saldoConti = useMemo(() => saldoPersonale(conti, cointestati), [conti, cointestati]);
+  // Viste "solo la tua parte" per statistiche, budget e report (la lista movimenti usa i dati reali)
+  const transazioniAnalisi = useMemo(() => transazioniPersonali(transazioni, cointestati), [transazioni, cointestati]);
+  const ricorrentiAnalisi = useMemo(() => ricorrentiPersonali(speseRicorrenti, cointestati), [speseRicorrenti, cointestati]);
+  const contiAnalisi = useMemo(
+    () => (Object.keys(cointestati).length ? conti.map(c => (cointestati[c.id] ? { ...c, saldo_iniziale: saldoPersonale([c], cointestati) } : c)) : conti),
+    [conti, cointestati]
+  );
   const valoreFisici = useMemo(() => invFisici.filter(i => !i.is_venduto).reduce((acc, i) => acc + Number(i.valore_stimato || 0), 0), [invFisici]);
   const valoreETF = useMemo(
     () => invFinanziari.reduce((tot, etf) => tot + riepilogoETF(etf, prezziLive).valore, 0),
@@ -713,6 +732,8 @@ export default function App() {
                       transazioni={transazioni}
                       obiettivi={obiettivi}
                       speseRicorrenti={speseRicorrenti}
+                      transazioniAnalisi={transazioniAnalisi}
+                      ricorrentiAnalisi={ricorrentiAnalisi}
                       saldoConti={saldoConti}
                       valoreFisici={valoreFisici}
                       valoreETF={valoreETF}
@@ -734,11 +755,23 @@ export default function App() {
                   )}
 
                   {activeTab === 'conti' && (
-                    <ContiTab conti={conti} speseRicorrenti={speseRicorrenti} nascondiDati={nascondiDati} onRefresh={refresh} notify={notify} />
+                    <ContiTab
+                      conti={conti}
+                      speseRicorrenti={speseRicorrenti}
+                      transazioni={transazioni}
+                      categorie={categorie}
+                      cointestati={cointestati}
+                      onCambiaCointestati={setCointestati}
+                      nascondiDati={nascondiDati}
+                      onRefresh={refresh}
+                      onPatch={onPatch}
+                      isOnline={isOnline}
+                      notify={notify}
+                    />
                   )}
 
                   {activeTab === 'statistiche' && (
-                    <StatisticheTab transazioni={transazioni} conti={conti} categorie={categorie} speseRicorrenti={speseRicorrenti} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
+                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
                   )}
 
                   {activeTab === 'investimenti' && (
@@ -817,7 +850,7 @@ export default function App() {
           <Suspense fallback={null}>
             <ReportMensileModal
               meseIniziale={reportAperto}
-              transazioni={transazioni}
+              transazioni={transazioniAnalisi}
               categorie={categorie}
               nascondiDati={nascondiDati}
               notify={notify}
