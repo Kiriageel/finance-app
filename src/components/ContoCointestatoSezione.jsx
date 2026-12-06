@@ -39,9 +39,9 @@ function SelettoreMese({ valore, onChange }) {
   if (anno && !anni.includes(anno)) anni.push(anno);
   const classe = 'min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white';
   return (
-    <div className="text-[11px] text-zinc-400 space-y-1">
+    <div className="col-span-2 text-[11px] text-zinc-400 space-y-1">
       <span>Primo mese dovuto</span>
-      <div className="grid grid-cols-[3fr_2fr] gap-1.5">
+      <div className="grid grid-cols-2 gap-2">
         <select
           aria-label="Mese"
           value={mese}
@@ -189,7 +189,7 @@ export default function ContoCointestatoSezione({
                         />
                       </label>
                       {quotaNonValida && <p className="col-span-2 text-[11px] text-red-400">La quota deve essere tra 0 e 100 (esclusi).</p>}
-                      <label className="text-[11px] text-zinc-400 space-y-1">
+                      <label className="col-span-2 text-[11px] text-zinc-400 space-y-1">
                         <span>Versamento mensile a testa (€)</span>
                         <input
                           inputMode="decimal"
