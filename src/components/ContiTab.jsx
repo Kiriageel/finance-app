@@ -9,6 +9,8 @@ import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfond
 import ContoCointestatoSezione from './ContoCointestatoSezione';
 import DivisioneMutuoCard from './DivisioneMutuoCard';
 import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
+import Detrazione730Banner from './Detrazione730Banner';
+import MutuoVsPacCard from './MutuoVsPacCard';
 import { leggiDivisioneMutuo } from '../utils/cointestato';
 
 export default function ContiTab({
@@ -49,6 +51,8 @@ export default function ContiTab({
   // Divisione del mutuo con il/la partner (aggiornata dalla card) e chi fa il versamento simulato
   const [divisioneMutuo, setDivisioneMutuo] = useState(leggiDivisioneMutuo);
   const [chiVersa, setChiVersa] = useState('mia');
+  // Quota di intestazione per la detrazione 730: di default 50% se il mutuo è diviso, altrimenti 100%
+  const quotaDetrazione = Number(mutuoConfig.quotaDetrazione) || (divisioneMutuo?.attiva ? 50 : 100);
 
   function salvaConfigMutuo(field, value) {
     setMutuoConfig(prev => {
@@ -530,6 +534,14 @@ export default function ContiTab({
             </div>
           )}
 
+          {/* RIMBORSO 730 STIMATO SUGLI INTERESSI DELL'ANNO */}
+          <Detrazione730Banner
+            mutuoConfig={mutuoConfig}
+            quota={quotaDetrazione}
+            onQuota={q => salvaConfigMutuo('quotaDetrazione', q)}
+            nascondiDati={nascondiDati}
+          />
+
           {/* PARAMETRI MUTUO CONFIGURABILI (Capitale, Data stipula, Durata, Tasso, Rata) */}
           <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3 overflow-hidden">
             <div className="flex items-center justify-between">
@@ -715,6 +727,16 @@ export default function ContiTab({
               </div>
             )}
           </div>
+
+          {/* CONVIENE IL PAC O ANTICIPARE IL MUTUO? */}
+          <MutuoVsPacCard
+            calcoloMutuo={calcoloMutuo}
+            mutuoConfig={mutuoConfig}
+            divisioneMutuo={divisioneMutuo}
+            speseRicorrenti={speseRicorrenti}
+            quotaDetrazione={quotaDetrazione}
+            nascondiDati={nascondiDati}
+          />
         </div>
       )}
 
