@@ -40,6 +40,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/registroErrori.js` + `DiagnosticaCard.jsx` | Errori imprevisti (ErrorBoundary, eccezioni, `console.error`) → tabella `errori_app`, coda locale se offline; letti in Impostazioni → Diagnostica |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `src/utils/cointestato.js` + `ContoCointestatoSezione.jsx` + `DivisioneMutuoCard.jsx` + `VersamentoCapitaleDivisione.jsx` | Conti cointestati (quota %, partner), divisione del mutuo con quote diverse e simulazione di un versamento di capitale di uno dei due (`simulaVersamentoCapitale`: riduce la quota di chi versa di capitale + interessi risparmiati). App passa a Statistiche/Report/budget `transazioniAnalisi`/`ricorrentiAnalisi`/`contiAnalisi` (importi alla tua quota); lista movimenti e saldi restano reali |
+| `src/utils/collezione.js` + `RivalutaSerieModal.jsx` | Collezione: link di ricerca prezzo già compilati (Cardmarket per gioco riconosciuto, eBay solo venduti, Google), "Rivaluta in serie" un oggetto alla volta dal più vecchio; "Invariato" registra comunque una valutazione nello storico. Nessuna API a pagamento |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
