@@ -12,6 +12,8 @@ import { riepilogoETF } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalancing } from '../utils/aiAdvisor';
 import ManigliaFoglio from './ManigliaFoglio';
+import RivalutaSerieModal from './RivalutaSerieModal';
+import { linkPrezzo, ordinePerRivalutazione, ultimaValutazione } from '../utils/collezione';
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
@@ -19,12 +21,6 @@ const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
 const GIORNI_PROMEMORIA_VALUTAZIONE = 180;
 
 // Timestamp dell'ultima valutazione nota (storico, altrimenti data di acquisto/creazione)
-function ultimaValutazione(item) {
-  const date = (item.storico_valori_fisici || []).map(v => new Date(v.data).getTime());
-  date.push(new Date(item.data_acquisto || item.created_at || 0).getTime());
-  return Math.max(...date.filter(Number.isFinite));
-}
-
 export default function InvestimentiTab({
   conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
   prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify
@@ -35,6 +31,7 @@ export default function InvestimentiTab({
 
   const [showAddFisico, setShowAddFisico] = useState(false);
   const [editFisico, setEditFisico] = useState(null);
+  const [serieRivaluta, setSerieRivaluta] = useState(null); // elenco fissato all'apertura
   const [showProjFisici, setShowProjFisici] = useState(false);
 
   const [showAddETF, setShowAddETF] = useState(false);
@@ -323,19 +320,31 @@ export default function InvestimentiTab({
               </button>
             </div>
             {!vistaFisiciVenduti && (
+              <div className="flex items-center gap-2">
+              {fisiciAttivi.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSerieRivaluta(ordinePerRivalutazione(fisiciAttivi))}
+                  className="px-3 py-2 bg-zinc-900 border border-zinc-800 hover:text-white text-zinc-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition"
+                  title="Rivaluta un oggetto alla volta, dal più vecchio"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Rivaluta
+                </button>
+              )}
               <button
                 onClick={() => setShowAddFisico(true)}
                 className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/20 transition"
               >
                 <Plus className="w-4 h-4" /> Nuovo Oggetto
               </button>
+              </div>
             )}
           </div>
 
           {!vistaFisiciVenduti && daRivalutare.size > 0 && (
             <button
               type="button"
-              onClick={() => setEditFisico(fisiciAttivi.find(i => daRivalutare.has(i.id)))}
+              onClick={() => setSerieRivaluta(ordinePerRivalutazione(fisiciAttivi.filter(i => daRivalutare.has(i.id))))}
               className="w-full text-left p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2.5 hover:bg-amber-500/15 transition"
             >
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
@@ -767,6 +776,14 @@ export default function InvestimentiTab({
           notify={notify}
         />
       )}
+      {serieRivaluta && (
+        <RivalutaSerieModal
+          items={serieRivaluta}
+          nascondiDati={nascondiDati}
+          onClose={cambiato => { setSerieRivaluta(null); if (cambiato) onRefresh(); }}
+          notify={notify}
+        />
+      )}
       {editFisico && (
         <EditFisicoModal
           asset={editFisico}
@@ -1073,6 +1090,17 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
                 <label className="text-xs text-zinc-400 block mb-1">Valore Attuale Stimato (€)</label>
                 <input required inputMode="decimal" value={valore} onChange={e => setValore(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-lg font-bold" />
                 <p className="text-[11px] text-zinc-500 mt-1">Aggiornando il valore verrà salvato un punto nello storico.</p>
+                {(() => {
+                  const link = linkPrezzo({ nome, categoria });
+                  if (!link) return null;
+                  return (
+                    <p className="text-[11px] text-zinc-400 mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                      <span>Cerca prezzo:</span>
+                      <a href={link.cardmarket || link.google} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">{link.cardmarket ? 'Cardmarket' : 'Google'}</a>
+                      <a href={link.ebay} target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">eBay venduti</a>
+                    </p>
+                  );
+                })()}
               </div>
             )}
 
