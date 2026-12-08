@@ -77,5 +77,28 @@ verifica('impronta SHA-256 nota', await app.improntaCodice('abc') === 'ba7816bf8
 const s = app.scriptApps({ url: 'https://esempio.app', codice: 'f'.repeat(64) });
 verifica('script con URL, codice e funzione installa', s.includes("URL_APP = 'https://esempio.app'") && s.includes('f'.repeat(64)) && s.includes('function installa()') && s.includes('/api/bollette'));
 
+// --- analisi per statistiche e report ---
+const fb = (fornitura, data_emissione, importo) => ({ fornitura, data_emissione, importo, scadenza: data_emissione });
+const storico = [
+  fb('gas', '2024-12-10', 100), fb('gas', '2025-01-10', 120), fb('luce', '2025-06-05', 40),
+  fb('gas', '2025-12-10', 80), fb('gas', '2026-01-10', 90), fb('luce', '2026-06-05', 50), fb('gas', '2026-11-10', 26.42)
+];
+verifica('analisi: nessuna bolletta → null', app.analisiBollette([], { mese: '2026-11' }) === null);
+const an = app.analisiBollette(storico, { mese: '2025-12' });
+verifica('analisi: gas nel mese e stesso mese anno prima', an.perFornitura.gas.nelMese === 80 && an.perFornitura.gas.stessoMeseAnnoPrima === 100, JSON.stringify(an.perFornitura.gas));
+verifica('analisi: 12 mesi precedenti non coperti dallo storico → null (non 0)', an.perFornitura.gas.precedenti12 === null && an.totale.variazione12 === null);
+verifica('analisi: 12 mesi gas = gen 25 + dic 25', an.perFornitura.gas.ultimi12 === 200 && an.perFornitura.gas.mesi.length === 12);
+verifica('analisi: media sui mesi coperti', an.perFornitura.gas.mediaMensile12 === Math.round((200 / 12) * 100) / 100, an.perFornitura.gas.mediaMensile12);
+const an2 = app.analisiBollette(storico, { mese: '2026-12' });
+verifica('analisi: confronto 12 mesi gas (gen-dic 2026: 116,42 vs 200)', an2.perFornitura.gas.ultimi12 === 116.42 && an2.perFornitura.gas.precedenti12 === 200 && an2.perFornitura.gas.variazione12 === -41.8, JSON.stringify(an2.perFornitura.gas));
+verifica('analisi: luce +25% e totale', an2.perFornitura.luce.variazione12 === 25 && an2.totale.ultimi12 === 166.42 && an2.totale.precedenti12 === 240, JSON.stringify(an2.totale));
+verifica('analisi: ordine gas, luce', Object.keys(an2.perFornitura).join() === 'gas,luce');
+verifica('analisi: storico corto → media sui soli mesi coperti', app.analisiBollette([fb('gas', '2026-10-10', 30), fb('gas', '2026-11-10', 30)], { mese: '2026-11' }).perFornitura.gas.mediaMensile12 === 30);
+verifica('analisi: senza data emissione usa la scadenza', app.analisiBollette([{ fornitura: 'gas', scadenza: '2026-11-30', importo: 10 }], { mese: '2026-11' }).perFornitura.gas.nelMese === 10);
+const eur = v => `${v} €`;
+const testo = app.testoBollette(an, eur);
+verifica('testo per Gemini: confronti mancanti dichiarati, non inventati', testo.includes('Gas: nel mese 80 €') && testo.includes('12 mesi precedenti: storico non disponibile') && testo.includes('Storico bollette disponibile da'), testo);
+verifica('testo per Gemini: vuoto senza bollette', app.testoBollette(null, eur) === '');
+
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

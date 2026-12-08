@@ -5,6 +5,7 @@
 // non sono né entrate né uscite; i mesi si confrontano sul prefisso 'YYYY-MM' di t.data.
 
 import { chiamaGeminiJSON } from './aiAdvisor';
+import { analisiBollette, testoBollette } from './bollette';
 
 const CHIAVE_REPORT = 'finance_app_report_mensili'; // { 'YYYY-MM': { data, impronta, commento } }
 const CHIAVE_VISTO = 'finance_app_report_visto';     // ultimo mese di cui l'utente ha aperto il report
@@ -49,7 +50,7 @@ const arrotonda = v => Math.round(v * 100) / 100;
  * Numeri del mese `ym`: entrate, uscite, risparmio, confronto con il mese prima e con la media dei
  * 3 mesi precedenti, categorie principali, spese più alte e budget superati.
  */
-export function calcolaReportMensile({ transazioni = [], categorie = [], budget = {}, mese }) {
+export function calcolaReportMensile({ transazioni = [], categorie = [], budget = {}, mese, bollette = [] }) {
   const nomiCat = new Map(categorie.map(c => [c.id, c.nome]));
   const corrente = totaliMese(transazioni, mese);
   const precedente = totaliMese(transazioni, spostaMese(mese, -1));
@@ -104,13 +105,15 @@ export function calcolaReportMensile({ transazioni = [], categorie = [], budget 
     categorieTop,
     speseMaggiori,
     budgetSuperati,
+    // Bollette lette dalle email (importi interi delle fatture, per mese di emissione)
+    bollette: analisiBollette(bollette, { mese }),
     vuoto: corrente.entrate === 0 && corrente.uscite === 0
   };
 }
 
 /** Impronta dei numeri: se cambiano (es. movimento aggiunto dopo), il commento AI è da rigenerare. */
 export function improntaReport(r) {
-  return JSON.stringify([r.mese, Math.round(r.entrate), Math.round(r.uscite), r.numeroMovimenti]);
+  return JSON.stringify([r.mese, Math.round(r.entrate), Math.round(r.uscite), r.numeroMovimenti, Math.round(r.bollette?.totale.ultimi12 || 0)]);
 }
 
 function leggiArchivio() {
@@ -145,6 +148,13 @@ export async function generaCommentoReport(report) {
   ).join('\n');
   const righeSpese = report.speseMaggiori.map(s => `- ${eur(s.importo)} ${s.categoria}${s.nota ? ` (${s.nota.slice(0, 60)})` : ''}`).join('\n');
   const righeBudget = report.budgetSuperati.map(b => `- ${b.nome}: speso ${eur(b.speso)} su ${eur(b.limite)}`).join('\n') || '- nessuno';
+  const righeBollette = testoBollette(report.bollette, eur);
+  const regolaBollette = righeBollette
+    ? ' per le bollette tieni conto della stagionalità (il gas costa di più in inverno): confronta con lo stesso mese dell’anno prima e tra periodi di 12 mesi, mai con il mese precedente; se un confronto non è disponibile dillo senza inventarlo;'
+    : '';
+  const sezioneBollette = righeBollette
+    ? `\nBOLLETTE LUCE E GAS (fatture per mese di emissione; importi interi della casa):\n${righeBollette}\n`
+    : '';
 
   const prompt = `Sei un consulente di finanza personale italiano, concreto e sintetico. Scrivi il commento al REPORT MENSILE di ${nomeMese(report.mese)}.
 
@@ -162,8 +172,8 @@ ${righeSpese || '- nessuna'}
 
 BUDGET SUPERATI:
 ${righeBudget}
-
-REGOLE: usa solo questi numeri, non inventarne altri; cita importi e categorie precise; niente consigli di investimento su singoli titoli; tono incoraggiante ma onesto; frasi brevi.
+${sezioneBollette}
+REGOLE: usa solo questi numeri, non inventarne altri;${regolaBollette} cita importi e categorie precise; niente consigli di investimento su singoli titoli; tono incoraggiante ma onesto; frasi brevi.
 
 Rispondi SOLO con questo JSON:
 {
