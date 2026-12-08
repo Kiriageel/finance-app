@@ -15,10 +15,13 @@ import { leggiDivisioneMutuo } from '../utils/cointestato';
 import { eseguitaNelMese } from '../utils/automazioni';
 import { leggiPiani, rateNelMese, CHIAVE_SCADENZE_IRREGOLARI } from '../utils/scadenzeIrregolari';
 import ScadenzeIrregolariCard from './ScadenzeIrregolariCard';
+import BolletteEmailCard from './BolletteEmailCard';
+import { NOMI_FORNITURA } from '../utils/bollette';
 
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
-  nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify
+  nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify,
+  bollette = [], statoBollette, onRicaricaBollette
 }) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
@@ -201,6 +204,21 @@ export default function ContiTab({
       }
     });
 
+    // Bollette lette dalle email con scadenza in questo mese
+    const prefissoMese = `${annoCorrente}-${String(meseCorrente + 1).padStart(2, '0')}-`;
+    for (const b of bollette) {
+      if (!b.scadenza?.startsWith(prefissoMese)) continue;
+      mappaGiorni[Number(b.scadenza.slice(8, 10))]?.push({
+        id: `bolletta-${b.id}`,
+        nome: `Bolletta ${b.fornitore} ${NOMI_FORNITURA[b.fornitura] || ''}`.trim(),
+        importo: Number(b.importo),
+        frequenza: b.domiciliata ? 'addebito automatico' : 'da pagare',
+        bolletta: true,
+        irregolare: false,
+        fatta: Boolean(b.pagata_il)
+      });
+    }
+
     // Rate delle scadenze irregolari che cadono in questo mese
     const irregolari = rateNelMese(pianiIrregolari, annoCorrente, meseCorrente);
     for (const [g, voci] of Object.entries(irregolari)) {
@@ -222,7 +240,7 @@ export default function ContiTab({
       mappaGiorni,
       nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     };
-  }, [speseRicorrenti, pianiIrregolari]);
+  }, [speseRicorrenti, pianiIrregolari, bollette]);
 
   // Addebiti del giorno selezionato, sempre dai dati aggiornati (dopo un anticipo si vede subito "già eseguito")
   const dettaglioGiorno = giornoDettaglio ? (calendarioScadenze.mappaGiorni[giornoDettaglio] || []) : [];
@@ -494,7 +512,7 @@ export default function ContiTab({
                         {addebiti.slice(0, 3).map((a, i) => (
                           <span
                             key={i}
-                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.irregolare ? 'bg-violet-400' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
+                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.bolletta ? 'bg-teal-400' : a.irregolare ? 'bg-violet-400' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
                           />
                         ))}
                       </div>
@@ -523,8 +541,8 @@ export default function ContiTab({
                     <div className="min-w-0">
                       <p className={`font-semibold truncate ${a.fatta ? 'text-zinc-400' : 'text-zinc-200'}`}>{a.nome}</p>
                       <p className="text-[10px] text-zinc-500">
-                        {a.irregolare ? 'Piano di scadenze' : a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
-                        {a.fatta && <> • <span className="text-emerald-400">{a.irregolare ? 'pagata' : 'già eseguito questo mese'}</span></>}
+                        {a.bolletta ? 'Bolletta da email' : a.irregolare ? 'Piano di scadenze' : a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
+                        {a.fatta && <> • <span className="text-emerald-400">{a.irregolare || a.bolletta ? 'pagata' : 'già eseguito questo mese'}</span></>}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -538,7 +556,7 @@ export default function ContiTab({
                           Paga
                         </button>
                       )}
-                      {!a.fatta && !a.irregolare && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
+                      {!a.fatta && !a.irregolare && !a.bolletta && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
                         <button
                           type="button"
                           onClick={() => anticipa(a)}
@@ -566,6 +584,19 @@ export default function ContiTab({
               setInPagamento={setRataInPagamento}
               nascondiDati={nascondiDati}
               onPatch={onPatch}
+              notify={notify}
+            />
+          </div>
+
+          <div className="pt-2 border-t border-zinc-800">
+            <BolletteEmailCard
+              bollette={bollette}
+              stato={statoBollette}
+              conti={conti}
+              categorie={categorie}
+              onRicarica={onRicaricaBollette}
+              onPatch={onPatch}
+              nascondiDati={nascondiDati}
               notify={notify}
             />
           </div>
