@@ -368,7 +368,7 @@ export default function App() {
   // Carica le bollette e, all'avvio, registra quelle domiciliate arrivate a scadenza
   // (paga_bolletta: prenotazione + movimento in un'unica transazione, niente doppioni tra dispositivi).
   const caricaBollette = useCallback(async (contiList, addebita = false) => {
-    const res = await supabase.from('bollette').select('*').order('scadenza', { ascending: false }).limit(200);
+    const res = await supabase.from('bollette').select('*').order('scadenza', { ascending: false }).limit(500);
     if (res.error) {
       const mancante = ['42P01', 'PGRST205'].includes(res.error.code) || /does not exist|could not find the table/i.test(res.error.message || '');
       setStatoBollette(mancante ? 'mancante' : 'errore');
