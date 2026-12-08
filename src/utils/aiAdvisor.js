@@ -1,5 +1,6 @@
 // Servizio di Consulenza Finanziaria Avanzata basato su Google Gemini AI
 import { importoMensile, rateScaduteDalla } from './date';
+import { analisiBollette, testoBollette } from './bollette';
 
 const num = (v, fallback) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
@@ -38,7 +39,8 @@ export async function generaCheckupFinanziarioAI({
   valoreFisici = 0,
   valoreETF = 0,
   stipendioNetto = 2180,
-  mutuoConfig = {}
+  mutuoConfig = {},
+  bollette = []
 }) {
   const apiKey = (localStorage.getItem('finance_app_gemini_api_key') || '').trim();
   if (!apiKey) {
@@ -118,6 +120,11 @@ export async function generaCheckupFinanziarioAI({
     })
     .join('\n');
 
+  // Bollette luce e gas lette dalle email: confronti stagionali (stesso mese dell'anno prima, 12 mesi)
+  const primoDelMesePrima = new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1);
+  const meseConcluso = `${primoDelMesePrima.getFullYear()}-${String(primoDelMesePrima.getMonth() + 1).padStart(2, '0')}`;
+  const testoUtenze = testoBollette(analisiBollette(bollette, { mese: meseConcluso }), v => `${Math.round(v)}€`);
+
   // 4. Dossier Knowledge Base Completo per Gemini
   const promptKnowledgeBase = `
 Sei un esperto Senior Wealth Advisor e Private Banking Auditor di massimo livello.
@@ -145,7 +152,10 @@ Analizza con estrema intelligenza e precisione finanziaria la seguente KNOWLEDGE
 --- KNOWLEDGE BASE STORICA TRANSAZIONI (MESI RECENTI) ---
 ${storicoMesiTesto || 'Dati storici ordinari stabili con entrate regolari e risparmio costante.'}
 
---- EVENTI STRAORDINARI / OUTLIER MEMORIZZATI ---
+${testoUtenze ? `--- BOLLETTE LUCE E GAS (fatture lette dalle email, importi interi della casa; "nel mese" = ultimo mese concluso) ---
+${testoUtenze}
+
+` : ''}--- EVENTI STRAORDINARI / OUTLIER MEMORIZZATI ---
 ${outliersEventi.length > 0 ? outliersEventi.join('\n') : 'Nessuna spesa o entrata anomala da segnalare.'}
 
 ISTRUZIONI DI VALUTAZIONE:
@@ -155,7 +165,8 @@ ISTRUZIONI DI VALUTAZIONE:
    - Disciplina di Risparmio & PAC: ${fmt(pacMensile)}€/mese di PAC su ${fmt(stipendioNetto)}€ = saving rate strutturale ~${savingRatePac.toFixed(0)}%.
    - Diversificazione Patrimonio: valuta il peso di liquidità, ETF e collezionismo sul patrimonio netto.
 2. Considera che i primi giorni del mese mostrano solo entrate provvisorie; basati sul reddito contrattuale consolidato.
-3. Riconosci le entrate o uscite eccezionali come una tantum senza distorcere la gestione ordinaria.
+3. Riconosci le entrate o uscite eccezionali come una tantum senza distorcere la gestione ordinaria.${testoUtenze ? `
+4. Se ci sono dati sulle bollette, commenta in uno dei consigli se luce e gas stanno costando di più o di meno: il gas è stagionale, quindi confronta solo con lo stesso mese dell’anno prima o tra periodi di 12 mesi; se lo storico non basta, dillo senza inventare.` : ''}
 
 RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, senza blocchi markdown) con questa struttura esatta:
 {

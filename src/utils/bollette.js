@@ -80,31 +80,63 @@ export async function improntaCodice(codice) {
 export function scriptApps({ url, codice }) {
   return `// FinanceApp — bollette dalle email (Illumia). Incolla tutto in un nuovo progetto su script.google.com,
 // salva, scegli la funzione "installa" e premi Esegui (la prima volta Google chiede il permesso di leggere Gmail).
+// Per i confronti con gli anni passati esegui UNA volta anche "importaStorico": legge le fatture più vecchie.
 // Il codice qui sotto è personale: non condividerlo. Se lo perdi, rigeneralo dall'app.
 const URL_APP = '${url}';
 const CODICE = '${codice}';
 const RICERCA = 'from:(illumia.it) subject:(fattura) newer_than:90d -label:FinanceApp';
+const RICERCA_STORICO = 'from:(illumia.it) subject:(fattura) -label:FinanceApp';
 
-function controllaBollette() {
+// Invia all'app le email dei thread (a blocchi da 30) e li etichetta. Ritorna { registrate, scartate }.
+function inviaThread(thread) {
   const etichetta = GmailApp.getUserLabelByName('FinanceApp') || GmailApp.createLabel('FinanceApp');
-  const thread = GmailApp.search(RICERCA, 0, 20);
-  if (!thread.length) return;
   const messaggi = [];
   thread.forEach(t => t.getMessages().forEach(m => messaggi.push({
     id: m.getId(), mittente: m.getFrom(), oggetto: m.getSubject(), data: m.getDate().toISOString(), testo: m.getPlainBody()
   })));
-  const r = UrlFetchApp.fetch(URL_APP + '/api/bollette', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + CODICE },
-    payload: JSON.stringify({ messaggi: messaggi.slice(0, 30) })
-  });
-  if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
-  thread.forEach(t => t.addLabel(etichetta));
-  const esito = JSON.parse(r.getContentText());
-  // Un'email non riconosciuta fa fallire l'esecuzione: Google te lo segnala per email.
-  if (esito.scartate && esito.scartate.length) {
-    throw new Error('FinanceApp: email da controllare a mano → ' + esito.scartate.map(s => s.oggetto + ' (' + s.motivo + ')').join('; '));
+  const esito = { registrate: 0, scartate: [] };
+  for (let i = 0; i < messaggi.length; i += 30) {
+    const r = UrlFetchApp.fetch(URL_APP + '/api/bollette', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + CODICE },
+      payload: JSON.stringify({ messaggi: messaggi.slice(i, i + 30) })
+    });
+    if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
+    const parziale = JSON.parse(r.getContentText());
+    esito.registrate += parziale.registrate || 0;
+    esito.scartate = esito.scartate.concat(parziale.scartate || []);
   }
+  thread.forEach(t => t.addLabel(etichetta));
+  return esito;
+}
+
+const elencoScartate = (s) => s.map(x => x.oggetto + ' (' + x.motivo + ')').join('; ');
+
+function controllaBollette() {
+  const thread = GmailApp.search(RICERCA, 0, 20);
+  if (!thread.length) return;
+  const esito = inviaThread(thread);
+  // Un'email non riconosciuta fa fallire l'esecuzione: Google te lo segnala per email.
+  if (esito.scartate.length) throw new Error('FinanceApp: email da controllare a mano → ' + elencoScartate(esito.scartate));
+}
+
+// Da eseguire a mano, una volta: importa tutte le fatture ancora in Gmail. Quelle già scadute entrano come
+// "precedenti al collegamento" (solo per statistiche e confronti: nessun movimento). Se si ferma per il
+// tempo massimo di Google, rieseguila: riparte da dove era rimasta.
+function importaStorico() {
+  const inizio = Date.now();
+  let registrate = 0;
+  let scartate = [];
+  let finito = false;
+  while (Date.now() - inizio < 4.5 * 60 * 1000) {
+    const thread = GmailApp.search(RICERCA_STORICO, 0, 20);
+    if (!thread.length) { finito = true; break; }
+    const esito = inviaThread(thread);
+    registrate += esito.registrate;
+    scartate = scartate.concat(esito.scartate);
+  }
+  console.log('Bollette importate: ' + registrate + (finito ? ' — finito.' : ' — non ancora finito: esegui di nuovo importaStorico.'));
+  if (scartate.length) console.log('Email non riconosciute (' + scartate.length + '): ' + elencoScartate(scartate));
 }
 
 function installa() {
@@ -113,4 +145,94 @@ function installa() {
   controllaBollette();
 }
 `;
+}
+
+// ---------------------------------------------------------------------------
+// Analisi per statistiche e report: importi delle fatture per mese di EMISSIONE (fallback: scadenza).
+// Il gas è stagionale: i confronti sono con lo stesso mese dell'anno prima e tra finestre di 12 mesi,
+// mai con il mese precedente. Un confronto senza storico sufficiente vale null (non "0 €").
+// ---------------------------------------------------------------------------
+const spostaYM = (ym, delta) => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const meseFattura = (b) => String(b.data_emissione || b.scadenza || '').slice(0, 7);
+const cent = (v) => Math.round(v * 100) / 100;
+
+/**
+ * @param bollette righe della tabella bollette
+ * @param mese     'YYYY-MM': ultimo mese della finestra (es. il mese del report)
+ * @returns null se non ci sono bollette, altrimenti
+ *   { mese, primoMese, perFornitura: { gas: {...}, luce: {...} }, totale: { ultimi12, precedenti12, variazione12 } }
+ *   ogni fornitura: { nelMese, stessoMeseAnnoPrima, ultimi12, precedenti12, variazione12, mediaMensile12,
+ *                     ultimaFattura: { data, importo } | null, mesi: [{ mese, importo }] (12 mesi) }
+ */
+export function analisiBollette(bollette = [], { mese } = {}) {
+  const valide = bollette.filter(b => /^\d{4}-\d{2}$/.test(meseFattura(b)) && Number(b.importo) > 0);
+  if (!valide.length || !/^\d{4}-\d{2}$/.test(mese || '')) return null;
+  const primoMese = valide.map(meseFattura).sort()[0];
+  const coperto = (ym) => primoMese <= ym; // c'erano già bollette registrate in quel mese?
+  const finestra = Array.from({ length: 12 }, (_, i) => spostaYM(mese, i - 11));
+  const inizioPrec = spostaYM(mese, -23);
+  const fineprec = spostaYM(mese, -12);
+  const variazione = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 1000) / 10 : null);
+
+  const forniture = [...new Set(valide.map(b => b.fornitura || 'altro'))]
+    .sort((a, b) => ['gas', 'luce', 'acqua', 'altro'].indexOf(a) - ['gas', 'luce', 'acqua', 'altro'].indexOf(b));
+  const perFornitura = {};
+  let tot12 = 0;
+  let totPrec = 0;
+  for (const f of forniture) {
+    const sue = valide.filter(b => (b.fornitura || 'altro') === f);
+    const somma = (pred) => cent(sue.filter(b => pred(meseFattura(b))).reduce((s, b) => s + Number(b.importo), 0));
+    const ultimi12 = somma(ym => ym >= finestra[0] && ym <= mese);
+    const precedenti12 = coperto(inizioPrec) ? somma(ym => ym >= inizioPrec && ym <= fineprec) : null;
+    const annoPrima = spostaYM(mese, -12);
+    const ultima = [...sue].sort((a, b) => String(b.data_emissione || b.scadenza).localeCompare(String(a.data_emissione || a.scadenza)))[0];
+    perFornitura[f] = {
+      nelMese: somma(ym => ym === mese),
+      stessoMeseAnnoPrima: coperto(annoPrima) ? somma(ym => ym === annoPrima) : null,
+      ultimi12,
+      precedenti12,
+      variazione12: precedenti12 === null ? null : variazione(ultimi12, precedenti12),
+      // media sui mesi effettivamente coperti dallo storico (non divide per 12 se ho 3 mesi di dati)
+      mediaMensile12: cent(ultimi12 / Math.max(1, finestra.filter(coperto).length)),
+      ultimaFattura: ultima ? { data: ultima.data_emissione || ultima.scadenza, importo: Number(ultima.importo) } : null,
+      mesi: finestra.map(ym => ({ mese: ym, importo: somma(x => x === ym) }))
+    };
+    tot12 += ultimi12;
+    if (precedenti12 !== null) totPrec += precedenti12;
+  }
+  const precOk = coperto(inizioPrec);
+  return {
+    mese,
+    primoMese,
+    perFornitura,
+    totale: {
+      ultimi12: cent(tot12),
+      precedenti12: precOk ? cent(totPrec) : null,
+      variazione12: precOk ? variazione(tot12, totPrec) : null
+    }
+  };
+}
+
+const nomeMeseBreve = (ym) => {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+};
+
+/** Righe del prompt sulle bollette ('' se non ce ne sono). */
+export function testoBollette(analisi, eur) {
+  if (!analisi) return '';
+  const righe = Object.entries(analisi.perFornitura).map(([f, d]) => {
+    const parti = [
+      `nel mese ${eur(d.nelMese)}`,
+      d.stessoMeseAnnoPrima === null ? 'stesso mese dell’anno prima: storico non disponibile' : `stesso mese dell’anno prima ${eur(d.stessoMeseAnnoPrima)}`,
+      `ultimi 12 mesi ${eur(d.ultimi12)} (media ${eur(d.mediaMensile12)} al mese)`,
+      d.precedenti12 === null ? '12 mesi precedenti: storico non disponibile' : `12 mesi precedenti ${eur(d.precedenti12)} (${d.variazione12 > 0 ? '+' : ''}${d.variazione12}%)`
+    ];
+    return `- ${NOMI_FORNITURA[f] || f}: ${parti.join('; ')}`;
+  });
+  return [...righe, `- Storico bollette disponibile da ${nomeMeseBreve(analisi.primoMese)}`].join('\n');
 }

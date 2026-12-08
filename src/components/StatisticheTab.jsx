@@ -16,10 +16,11 @@ import BadgeCategoria from './BadgeCategoria';
 import { coloreCategoria } from '../utils/aspetto';
 import { rataMutuoPersonale } from '../utils/cointestato';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
+import BolletteStatisticheCard from './BolletteStatisticheCard';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
-export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, nascondiDati, notify, onApriReport }) {
+export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
 
@@ -50,7 +51,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         valoreFisici,
         valoreETF,
         stipendioNetto: stipendioConfigurato,
-        mutuoConfig: mutuoCfg
+        mutuoConfig: mutuoCfg,
+        bollette
       });
 
       setAiCheckup(res);
@@ -610,6 +612,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           <ChevronRight className="w-5 h-5 text-zinc-500" />
         </button>
       )}
+
+      <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
 
       {/* SELETTORE VISTA PRINCIPALE */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">

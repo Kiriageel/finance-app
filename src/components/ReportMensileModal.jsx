@@ -11,6 +11,35 @@ import {
 import GraficoRisparmio from './GraficoRisparmio';
 import BadgeCategoria from './BadgeCategoria';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
+import { NOMI_FORNITURA } from '../utils/bollette';
+
+/** Bollette luce e gas del mese: confronto con lo stesso mese dell'anno prima e tra finestre di 12 mesi. */
+function SezioneBollette({ analisi, fc, nascondiDati }) {
+  return (
+    <div className="space-y-1.5">
+      <h4 className="text-xs uppercase font-bold tracking-wider text-zinc-500">Bollette luce e gas</h4>
+      {Object.entries(analisi.perFornitura).map(([f, d]) => (
+        <div key={f} className="text-xs py-1.5 border-b border-zinc-800/60 last:border-0 space-y-0.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-zinc-200 font-semibold">{NOMI_FORNITURA[f] || f}</span>
+            <span className="tabular-nums text-zinc-300">
+              fatture del mese <strong className="text-white">{fc(d.nelMese)}</strong>
+            </span>
+          </div>
+          <p className="text-[11px] text-zinc-500 flex flex-wrap gap-x-3">
+            <span>
+              stesso mese anno prima: {d.stessoMeseAnnoPrima === null ? 'n.d.' : <>{fc(d.stessoMeseAnnoPrima)} <Variazione attuale={d.nelMese} riferimento={d.stessoMeseAnnoPrima} inverti nascondiDati={nascondiDati} /></>}
+            </span>
+            <span>
+              12 mesi: {fc(d.ultimi12)}{d.precedenti12 !== null && <> <Variazione attuale={d.ultimi12} riferimento={d.precedenti12} inverti nascondiDati={nascondiDati} /></>}
+            </span>
+          </p>
+        </div>
+      ))}
+      <p className="text-[10px] text-zinc-500">Importi interi delle fatture per mese di emissione. Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
+    </div>
+  );
+}
 
 function Variazione({ attuale, riferimento, inverti = false, nascondiDati }) {
   if (!(riferimento > 0)) return null;
@@ -26,7 +55,7 @@ function Variazione({ attuale, riferimento, inverti = false, nascondiDati }) {
   );
 }
 
-export default function ReportMensileModal({ meseIniziale, transazioni, categorie, nascondiDati, onClose, notify }) {
+export default function ReportMensileModal({ meseIniziale, transazioni, categorie, bollette = [], nascondiDati, onClose, notify }) {
   const [mese, setMese] = useState(meseIniziale || meseDaRiportare());
   const [salvato, setSalvato] = useState(() => leggiCommentoSalvato(meseIniziale || meseDaRiportare()));
   const [caricamento, setCaricamento] = useState(false);
@@ -48,8 +77,8 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
   const report = useMemo(() => {
     let budget = {};
     try { budget = JSON.parse(localStorage.getItem('finance_app_budget_categorie') || '{}') || {}; } catch { budget = {}; }
-    return calcolaReportMensile({ transazioni, categorie, budget, mese });
-  }, [transazioni, categorie, mese]);
+    return calcolaReportMensile({ transazioni, categorie, budget, mese, bollette });
+  }, [transazioni, categorie, mese, bollette]);
 
   // Andamento: ultimi 12 mesi conclusi (fisso, così toccando una barra il grafico non "scorre")
   const serie = useMemo(() => serieRisparmio({ transazioni, fino: ultimoMese }), [transazioni, ultimoMese]);
@@ -182,6 +211,8 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                   ))}
                 </div>
               )}
+
+              {report.bollette && <SezioneBollette analisi={report.bollette} fc={fc} nascondiDati={nascondiDati} />}
 
               {report.speseMaggiori.length > 0 && (
                 <div className="space-y-1.5">
