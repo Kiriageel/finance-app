@@ -28,6 +28,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
   const [copiato, setCopiato] = useState(false);
   const [lavoro, setLavoro] = useState(null); // 'codice' | id bolletta in pagamento
   const [mostraConfig, setMostraConfig] = useState(false);
+  const [mostraStorico, setMostraStorico] = useState(false); // tutte le registrate, non solo le ultime 4
 
   useEffect(() => {
     if (stato !== 'attiva') return;
@@ -104,7 +105,9 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
   if (stato !== 'attiva') return null;
 
   const daPagare = bollette.filter(b => !b.pagata_il).sort((a, b) => a.scadenza.localeCompare(b.scadenza));
-  const recenti = bollette.filter(b => b.pagata_il).slice(0, 4);
+  const registrate = bollette.filter(b => b.pagata_il); // già dalla più recente (ordine per scadenza)
+  const recenti = mostraStorico ? registrate : registrate.slice(0, 4);
+  const fattura = (b) => (b.data_emissione ? `fattura del ${dataBreve(b.data_emissione)} · ` : '');
   const uscite = categorie.filter(c => !c.is_entrata);
 
   return (
@@ -209,7 +212,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-zinc-200 truncate">{b.fornitore} {NOMI_FORNITURA[b.fornitura] || ''}</p>
                 <p className="text-[11px] text-zinc-500">
-                  scade il {dataBreve(b.scadenza)} · {b.domiciliata ? <span className="text-teal-300">addebito automatico</span> : 'da pagare'}
+                  {fattura(b)}scade il {dataBreve(b.scadenza)} · {b.domiciliata ? <span className="text-teal-300">addebito automatico</span> : 'da pagare'}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -232,12 +235,22 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
               <div className="min-w-0">
                 <p className="text-sm truncate">{b.fornitore} {NOMI_FORNITURA[b.fornitura] || ''}</p>
                 <p className="text-[11px]">
-                  {b.storica ? 'precedente al collegamento' : `registrata · scadenza ${dataBreve(b.scadenza)}`}
+                  {fattura(b)}scadenza {dataBreve(b.scadenza)}{b.storica ? ' · precedente al collegamento' : ''}
                 </p>
               </div>
               <span className="text-sm text-emerald-400/80 shrink-0">✓ {formatCurrency(b.importo, nascondiDati)}</span>
             </div>
           ))}
+          {registrate.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setMostraStorico(v => !v)}
+              className="w-full p-3 text-xs font-semibold text-zinc-400 hover:text-zinc-200"
+              aria-expanded={mostraStorico}
+            >
+              {mostraStorico ? 'Mostra solo le ultime' : `Mostra tutte le registrate (${registrate.length})`}
+            </button>
+          )}
         </div>
       )}
 
