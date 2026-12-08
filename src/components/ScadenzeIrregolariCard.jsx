@@ -7,7 +7,7 @@ import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
 import { registraOAccoda } from '../utils/operazioni';
 import {
-  rateDaPagare, segnaPagata, salvaPianoIn, eliminaPianoDa, duplicaPerAnnoSuccessivo, dataLocaleISO
+  rateDaPagare, segnaPagata, salvaPianoIn, eliminaPianoDa, duplicaPerAnnoSuccessivo, dataLocaleISO, aggiornaRata
 } from '../utils/scadenzeIrregolari';
 import ManigliaFoglio from './ManigliaFoglio';
 import SelettoreCategoria from './SelettoreCategoria';
@@ -16,6 +16,36 @@ const dataBreve = (iso) => {
   const [a, m, g] = iso.split('-').map(Number);
   return new Date(a, m - 1, g).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/** Modifica di una singola rata (importo e data) senza pagarla. */
+function ModificaRata({ rata, onSalva, onAnnulla }) {
+  const [importo, setImporto] = useState(rata.importo ? String(rata.importo).replace('.', ',') : '');
+  const [data, setData] = useState(rata.data);
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); onSalva({ data, importo: parseDecimal(importo, 0) || null }); }}
+      className="grid grid-cols-2 gap-2 pt-1"
+    >
+      <div>
+        <label className="text-[10px] text-zinc-400 block mb-0.5">Importo (€)</label>
+        <input
+          autoFocus
+          inputMode="decimal"
+          value={importo}
+          onChange={e => setImporto(e.target.value)}
+          placeholder="da definire"
+          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm font-bold"
+        />
+      </div>
+      <div>
+        <label className="text-[10px] text-zinc-400 block mb-0.5">Scadenza</label>
+        <input type="date" value={data} onChange={e => setData(e.target.value || data)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <button type="button" onClick={onAnnulla} className="py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold">Annulla</button>
+      <button type="submit" className="py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Salva rata</button>
+    </form>
+  );
+}
 
 function quando(giorni) {
   if (giorni < 0) return { testo: `in ritardo di ${-giorni} ${giorni === -1 ? 'giorno' : 'giorni'}`, classe: 'text-red-400' };
@@ -29,6 +59,13 @@ export default function ScadenzeIrregolariCard({
 }) {
   const [editor, setEditor] = useState(null); // piano in modifica (nuovo o esistente)
   const [aperto, setAperto] = useState(null); // id del piano espanso nell'elenco
+  const [inModifica, setInModifica] = useState(null); // 'l-<rata>' (elenco da pagare) o 'p-<rata>' (dettaglio piano)
+
+  function salvaRata(pianoId, rataId, valori) {
+    onCambia(aggiornaRata(piani, pianoId, rataId, valori));
+    setInModifica(null);
+    notify('Rata aggiornata');
+  }
   const daPagare = useMemo(() => rateDaPagare(piani, new Date(), 60), [piani]);
   const nomeConto = (id) => conti.find(c => c.id === id)?.nome || 'conto non trovato';
 
@@ -70,12 +107,15 @@ export default function ScadenzeIrregolariCard({
         <div className="rounded-2xl bg-zinc-950 border border-zinc-800 divide-y divide-zinc-800/60">
           {daPagare.map(({ piano, rata, giorni }) => (
             <RigaDaPagare
-              key={rata.id}
+              key={`${rata.id}-${rata.importo}`}
               piano={piano}
               rata={rata}
               giorni={giorni}
               aperta={inPagamento === rata.id}
-              onApri={() => setInPagamento(inPagamento === rata.id ? null : rata.id)}
+              onApri={() => { setInModifica(null); setInPagamento(inPagamento === rata.id ? null : rata.id); }}
+              inModifica={inModifica === `l-${rata.id}`}
+              onModifica={() => { setInPagamento(null); setInModifica(inModifica === `l-${rata.id}` ? null : `l-${rata.id}`); }}
+              onSalvaModifica={(valori) => salvaRata(piano.id, rata.id, valori)}
               conti={conti}
               nascondiDati={nascondiDati}
               onPagata={(pagamento) => {
@@ -120,13 +160,30 @@ export default function ScadenzeIrregolariCard({
                     <div className="divide-y divide-zinc-800/60 text-xs">
                       {piano.rate.length === 0 && <p className="py-2 text-zinc-500">Nessuna rata: tocca Modifica per aggiungerle.</p>}
                       {piano.rate.map(r => (
-                        <div key={r.id} className="py-1.5 flex justify-between gap-2">
-                          <span className={r.pagata ? 'text-zinc-500' : 'text-zinc-300'}>{dataBreve(r.data)}</span>
-                          <span className={r.pagata ? 'text-emerald-400' : r.importo ? 'text-zinc-200 font-semibold' : 'text-zinc-500 italic'}>
-                            {r.pagata
-                              ? <>✓ {formatCurrency(r.pagata.importo, nascondiDati)}</>
-                              : r.importo ? formatCurrency(r.importo, nascondiDati) : 'da definire'}
-                          </span>
+                        <div key={r.id} className="py-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={r.pagata ? 'text-zinc-500' : 'text-zinc-300'}>{dataBreve(r.data)}</span>
+                            <div className="flex items-center gap-1">
+                              <span className={r.pagata ? 'text-emerald-400' : r.importo ? 'text-zinc-200 font-semibold' : 'text-zinc-500 italic'}>
+                                {r.pagata
+                                  ? <>✓ {formatCurrency(r.pagata.importo, nascondiDati)}</>
+                                  : r.importo ? formatCurrency(r.importo, nascondiDati) : 'da definire'}
+                              </span>
+                              {!r.pagata && (
+                                <button
+                                  type="button"
+                                  onClick={() => setInModifica(inModifica === `p-${r.id}` ? null : `p-${r.id}`)}
+                                  className="p-2 -my-1 rounded-lg text-zinc-500 hover:text-violet-300"
+                                  aria-label="Modifica rata"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {inModifica === `p-${r.id}` && !r.pagata && (
+                            <ModificaRata rata={r} onSalva={(v) => salvaRata(piano.id, r.id, v)} onAnnulla={() => setInModifica(null)} />
+                          )}
                         </div>
                       ))}
                     </div>
@@ -170,7 +227,7 @@ export default function ScadenzeIrregolariCard({
   );
 }
 
-function RigaDaPagare({ piano, rata, giorni, aperta, onApri, conti, nascondiDati, onPagata, onPatch, notify }) {
+function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModifica, onSalvaModifica, conti, nascondiDati, onPagata, onPatch, notify }) {
   const q = quando(giorni);
   const [importo, setImporto] = useState(rata.importo ? String(rata.importo).replace('.', ',') : '');
   const [data, setData] = useState(() => dataLocaleISO());
@@ -219,9 +276,15 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, conti, nascondiDati
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className={`text-sm font-bold ${rata.importo ? 'text-white' : 'text-zinc-500 italic text-xs'}`}>
+          <button
+            type="button"
+            onClick={onModifica}
+            className={`text-sm font-bold flex items-center gap-1 rounded-lg px-1.5 py-2 -my-1 ${rata.importo ? 'text-white' : 'text-zinc-500 italic text-xs'} ${inModifica ? 'bg-zinc-800' : ''}`}
+            title="Modifica importo e data"
+          >
             {rata.importo ? formatCurrency(rata.importo, nascondiDati) : 'importo da inserire'}
-          </span>
+            <Pencil className="w-3 h-3 text-zinc-500 not-italic" />
+          </button>
           <button
             type="button"
             onClick={onApri}
@@ -231,6 +294,7 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, conti, nascondiDati
           </button>
         </div>
       </div>
+      {inModifica && <ModificaRata rata={rata} onSalva={onSalvaModifica} onAnnulla={onModifica} />}
       {aperta && (
         <form onSubmit={registra} className="grid grid-cols-2 gap-2 pt-1">
           <div className="col-span-2 sm:col-span-1">

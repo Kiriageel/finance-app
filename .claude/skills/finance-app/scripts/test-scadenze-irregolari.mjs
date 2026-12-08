@@ -2,7 +2,7 @@
 // Uso: node --import ./register.mjs test-scadenze-irregolari.mjs file:///C:/Progetti/finance-app/src/utils
 const base = process.argv[2];
 const m = await import(`${base}/scadenzeIrregolari.js`);
-const { normalizzaPiani, salvaPianoIn, eliminaPianoDa, segnaPagata, annullaPagamento, duplicaPerAnnoSuccessivo,
+const { normalizzaPiani, salvaPianoIn, eliminaPianoDa, segnaPagata, annullaPagamento, duplicaPerAnnoSuccessivo, aggiornaRata,
   rateDaPagare, rateNelMese, totaleDaPagareNelMese, dataLocaleISO } = m;
 
 let ok = 0;
@@ -42,6 +42,12 @@ verifica('segna pagata con importo vero', pagato[0].rate[0].pagata.importo === 8
 verifica('annulla pagamento', annullaPagamento(pagato, 'p', 'a')[0].rate[0].pagata === null);
 verifica('elimina piano', eliminaPianoDa(piani, 'p').length === 0);
 
+console.log('Modifica di una rata');
+const mod = aggiornaRata(piani, 'p', 'b', { importo: '112.5', data: '2026-11-30' });
+verifica('importo e data aggiornati, rate riordinate', mod[0].rate[0].id === 'b' && mod[0].rate[0].importo === 112.5 && mod[0].rate[0].data === '2026-11-30', JSON.stringify(mod[0].rate[0]));
+verifica('importo vuoto → da definire', aggiornaRata(piani, 'p', 'b', { importo: null })[0].rate[1].importo === null);
+verifica('data non valida ignorata', aggiornaRata(piani, 'p', 'b', { data: '' })[0].rate[1].data === '2026-12-20');
+verifica('rata pagata intoccabile', aggiornaRata(pagato, 'p', 'a', { importo: 1 })[0].rate[0].importo === null && pagato[0].rate[0].pagata.importo === 84.3);
 console.log('Da pagare');
 const oggi = new Date(2026, 11, 10); // 10 dicembre 2026
 const lista = rateDaPagare(piani, oggi, 60);

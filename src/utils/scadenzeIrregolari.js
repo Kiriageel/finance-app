@@ -149,3 +149,21 @@ export function totaleDaPagareNelMese(piani, oggi = new Date()) {
   }
   return Math.round(tot * 100) / 100;
 }
+
+/**
+ * Modifica una singola rata non ancora pagata (data e/o importo; importo vuoto = da definire).
+ * Le rate pagate non si toccano: il movimento è già registrato.
+ */
+export function aggiornaRata(piani, pianoId, rataId, { data, importo }) {
+  return piani.map(p => {
+    if (p.id !== pianoId) return p;
+    const rate = p.rate
+      .map(r => (r.id !== rataId || r.pagata ? r : {
+        ...r,
+        data: typeof data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : r.data,
+        importo: importo === undefined ? r.importo : (Number(importo) > 0 ? Math.round(Number(importo) * 100) / 100 : null)
+      }))
+      .sort((a, b) => a.data.localeCompare(b.data));
+    return { ...p, rate };
+  });
+}
