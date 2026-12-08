@@ -8,6 +8,7 @@ import PullToRefreshIndicator from './components/PullToRefreshIndicator';
 import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import { avanzaScadenza } from './utils/date';
+import { movimentiScadenza, anticipabile } from './utils/automazioni';
 import { processaScadenza, svuotaCoda, leggiCoda, patchCoda } from './utils/operazioni';
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
@@ -451,41 +452,18 @@ export default function App() {
 
           // Prenotazione della scadenza + scrittura dei movimenti in UN'UNICA transazione DB
           // (compare-and-swap: se un altro dispositivo l'ha già processata non scrive nulla).
-          const scadenzaISO = scadenza.toISOString();
-          let transazioniOcc;
-          let obiettivoId = null;
-          let movimentiEtf = [];
-
-          if (spesa.conto_destinazione_id && spesa.conto_id) {
-            transazioniOcc = [
-              { importo: -importoAssoluto, data: scadenzaISO, nota: `Giroconto auto: ${spesa.nome}`, conto_id: spesa.conto_id, categoria_id: null },
-              { importo: importoAssoluto, data: scadenzaISO, nota: `Giroconto auto: ${spesa.nome}`, conto_id: spesa.conto_destinazione_id, categoria_id: null }
-            ];
-          } else {
-            const ob = spesa.obiettivo_collegato_id ? obList.find(o => o.id === spesa.obiettivo_collegato_id) : null;
-            // Nota "Versamento: <obiettivo>" così l'eliminazione dalla Dashboard ripristina anche l'obiettivo
-            const nota = ob && !spesa.categoria_id ? `Versamento: ${ob.nome}` : `Addebito automatico: ${spesa.nome}`;
-            transazioniOcc = [{ importo: -importoAssoluto, data: scadenzaISO, nota, conto_id: spesa.conto_id, categoria_id: spesa.categoria_id }];
-            if (ob) obiettivoId = ob.id;
-            if (etfTarget) {
-              movimentiEtf = [{
-                etf_id: etfTarget.id,
-                data: scadenzaISO,
-                importo_investito: importoAssoluto,
-                prezzo_eseguito: prezzoEtf,
-                quantita_comprata: importoAssoluto / prezzoEtf
-              }];
-            }
-          }
+          const mov = movimentiScadenza(spesa, {
+            dataISO: scadenza.toISOString(),
+            obiettivi: obList,
+            etf: etfTarget,
+            prezzoEtf
+          });
 
           const eseguita = await processaScadenza({
             spesaId: spesa.id,
             scadenzaAttesa: scadenzaRaw,
             prossima: prossima.toISOString(),
-            transazioni: transazioniOcc,
-            obiettivoId,
-            obiettivoDelta: obiettivoId ? importoAssoluto : 0,
-            movimentiEtf
+            ...mov
           });
           if (!eseguita) break;
 
@@ -510,6 +488,68 @@ export default function App() {
     if (haAggiornato) await caricaTutto(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notify]);
+
+  // Esegue OGGI la prossima scadenza di un'automazione e la sposta al periodo successivo
+  // (es. giroconto del 28 fatto prima). Stesso compare-and-swap dell'esecuzione automatica:
+  // se nel frattempo un altro dispositivo l'ha già processata non registra nulla.
+  const anticipaAutomazione = useCallback(async (spesa) => {
+    if (automazioniRunningRef.current) {
+      notify('Automazioni in corso: riprova tra qualche secondo.', 'error');
+      return false;
+    }
+    if (!navigator.onLine) {
+      notify('Serve la connessione per anticipare un\'automazione.', 'error');
+      return false;
+    }
+    if (!anticipabile(spesa)) {
+      notify('Questa scadenza è già passata: viene registrata in automatico.', 'error');
+      return false;
+    }
+    const prossima = avanzaScadenza(new Date(spesa.data_prossima_scadenza), spesa.frequenza);
+    if (!prossima) return false;
+
+    automazioniRunningRef.current = true;
+    try {
+      const etfTarget = spesa.etf_collegato_id ? invFinanziari.find(e => e.id === spesa.etf_collegato_id) : null;
+      let prezzoEtf = null;
+      if (etfTarget) {
+        const quotazione = await fetchYahooPrice(etfTarget.simbolo);
+        if (quotazione?.price > 0) await aggiornaTassi([quotazione.currency]);
+        prezzoEtf = quotazione?.price > 0 ? convertiInEUR(quotazione.price, quotazione.currency) : null;
+        if (!(prezzoEtf > 0)) {
+          notify(`Quotazione non disponibile per ${etfTarget.simbolo}: riprova più tardi.`, 'error');
+          return false;
+        }
+      }
+      const mov = movimentiScadenza(spesa, {
+        dataISO: new Date().toISOString(),
+        obiettivi,
+        etf: etfTarget,
+        prezzoEtf,
+        anticipata: true
+      });
+      if (!mov) return false;
+      const eseguita = await processaScadenza({
+        spesaId: spesa.id,
+        scadenzaAttesa: spesa.data_prossima_scadenza,
+        prossima: prossima.toISOString(),
+        ...mov
+      });
+      if (!eseguita) {
+        notify('Scadenza già registrata da un altro dispositivo: dati aggiornati.', 'error');
+      } else {
+        notify(`"${spesa.nome}" registrato oggi: prossima scadenza ${prossima.toLocaleDateString('it-IT')}.`);
+      }
+      return eseguita;
+    } catch (err) {
+      console.error(err);
+      notify(err.message || 'Errore nell\'anticipo dell\'automazione', 'error');
+      return false;
+    } finally {
+      automazioniRunningRef.current = false;
+      await caricaTutto(false);
+    }
+  }, [invFinanziari, obiettivi, notify, caricaTutto]);
 
   useEffect(() => {
     const uid = session?.user?.id;
@@ -767,6 +807,7 @@ export default function App() {
                       nascondiDati={nascondiDati}
                       onRefresh={refresh}
                       onPatch={onPatch}
+                      onAnticipa={anticipaAutomazione}
                       isOnline={isOnline}
                       notify={notify}
                     />
@@ -821,7 +862,7 @@ export default function App() {
         <button
           onClick={() => setShowAddTx(true)}
           className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
-          aria-label="Nuova Transazione"
+          aria-label="Nuova transazione"
         >
           <Plus className="w-7 h-7" />
         </button>

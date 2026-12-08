@@ -12,10 +12,11 @@ import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
 import Detrazione730Banner from './Detrazione730Banner';
 import MutuoVsPacCard from './MutuoVsPacCard';
 import { leggiDivisioneMutuo } from '../utils/cointestato';
+import { eseguitaNelMese } from '../utils/automazioni';
 
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
-  nascondiDati, onRefresh, onPatch, notify
+  nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify
 }) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
@@ -29,7 +30,8 @@ export default function ContiTab({
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
   const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
-  const [giornoDettaglio, setGiornoDettaglio] = useState(null);
+  const [giornoDettaglio, setGiornoDettaglio] = useState(null); // numero del giorno selezionato
+  const [anticipoInCorso, setAnticipoInCorso] = useState(null); // id dell'automazione in anticipo
 
   // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
   const [mutuoConfig, setMutuoConfig] = useState(() => {
@@ -185,7 +187,8 @@ export default function ContiTab({
       if (s.frequenza !== 'Mensile' && (dt.getMonth() !== meseCorrente || dt.getFullYear() !== annoCorrente)) return;
       const gm = dt.getDate();
       if (mappaGiorni[gm]) {
-        mappaGiorni[gm].push(s);
+        // Mensile con prossima scadenza dopo questo mese = già eseguita (o anticipata) questo mese
+        mappaGiorni[gm].push({ ...s, fatta: eseguitaNelMese(s, oggi) });
       }
     });
 
@@ -196,6 +199,21 @@ export default function ContiTab({
       nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     };
   }, [speseRicorrenti]);
+
+  // Addebiti del giorno selezionato, sempre dai dati aggiornati (dopo un anticipo si vede subito "già eseguito")
+  const dettaglioGiorno = giornoDettaglio ? (calendarioScadenze.mappaGiorni[giornoDettaglio] || []) : [];
+
+  async function anticipa(a) {
+    const scadenza = new Date(a.data_prossima_scadenza).toLocaleDateString('it-IT');
+    const tipo = a.conto_destinazione_id ? 'il giroconto' : 'l\'addebito';
+    if (!confirm(`Registrare oggi ${tipo} "${a.nome}" (${formatCurrency(Math.abs(Number(a.importo)), false)})?\n\nLa scadenza del ${scadenza} non partirà: l'automazione passa direttamente alla successiva.`)) return;
+    setAnticipoInCorso(a.id);
+    try {
+      await onAnticipa(a);
+    } finally {
+      setAnticipoInCorso(null);
+    }
+  }
   const [nome, setNome] = useState('');
   const [saldo, setSaldo] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -336,7 +354,7 @@ export default function ContiTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">I Miei Conti</h2>
+        <h2 className="text-2xl font-bold">I miei conti</h2>
         <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
           <button
             type="button"
@@ -389,7 +407,7 @@ export default function ContiTab({
             <div>
               <h3 className="font-bold text-base text-white flex items-center gap-2">
                 <CalendarDays className="w-5 h-5 text-blue-400" />
-                Scadenzario Pagamenti Mensile
+                Scadenzario pagamenti mensile
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5 capitalize">{calendarioScadenze.nomeMese}</p>
             </div>
@@ -415,20 +433,24 @@ export default function ContiTab({
               const g = idx + 1;
               const addebiti = calendarioScadenze.mappaGiorni[g] || [];
               const hasAddebiti = addebiti.length > 0;
+              const daFare = addebiti.filter(a => !a.fatta);
+              const tuttiFatti = hasAddebiti && daFare.length === 0;
               const isOggi = new Date().getDate() === g;
-              const totaleGiorno = addebiti.reduce((s, a) => s + Number(a.importo || 0), 0);
-              const isSelezionato = giornoDettaglio?.giorno === g;
+              const totaleGiorno = (tuttiFatti ? addebiti : daFare).reduce((s, a) => s + Number(a.importo || 0), 0);
+              const isSelezionato = giornoDettaglio === g;
 
               return (
                 <button
                   key={g}
                   type="button"
-                  onClick={() => setGiornoDettaglio(hasAddebiti ? (isSelezionato ? null : { giorno: g, addebiti, totaleGiorno }) : null)}
+                  onClick={() => setGiornoDettaglio(hasAddebiti && !isSelezionato ? g : null)}
                   className={`h-14 rounded-xl p-1 flex flex-col justify-between items-center transition relative border ${
                     isSelezionato
                       ? 'bg-blue-600/25 border-blue-500 ring-2 ring-blue-500/30'
                       : isOggi
                       ? 'bg-zinc-800/90 border-blue-500/60 text-white'
+                      : tuttiFatti
+                      ? 'bg-zinc-950 border-emerald-500/30 cursor-pointer'
                       : hasAddebiti
                       ? 'bg-zinc-950 border-amber-500/40 hover:border-amber-500/80 cursor-pointer'
                       : 'bg-zinc-950/60 border-zinc-800/60 text-zinc-400'
@@ -437,14 +459,18 @@ export default function ContiTab({
                   <span className={`text-[11px] font-bold ${isOggi ? 'text-blue-400' : 'text-zinc-300'}`}>{g}</span>
                   {hasAddebiti && (
                     <div className="w-full text-center">
-                      <span className="block text-[9px] font-extrabold text-amber-400 truncate">
-                        -{Math.round(totaleGiorno)}€
-                      </span>
+                      {tuttiFatti ? (
+                        <Check className="w-3.5 h-3.5 mx-auto text-emerald-400" aria-label="Già eseguito" />
+                      ) : (
+                        <span className="block text-[10px] font-extrabold text-amber-400 truncate">
+                          -{Math.round(totaleGiorno)}€
+                        </span>
+                      )}
                       <div className="flex justify-center gap-0.5 mt-0.5">
                         {addebiti.slice(0, 3).map((a, i) => (
                           <span
                             key={i}
-                            className={`w-1.5 h-1.5 rounded-full ${a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
+                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
                           />
                         ))}
                       </div>
@@ -456,27 +482,41 @@ export default function ContiTab({
           </div>
 
           {/* DETTAGLIO ADDEBITI DEL GIORNO SELEZIONATO */}
-          {giornoDettaglio && (
+          {dettaglioGiorno.length > 0 && (
             <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2 animate-in fade-in duration-150">
               <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                  Pagamenti del giorno {giornoDettaglio.giorno} ({giornoDettaglio.addebiti.length})
+                  Pagamenti del giorno {giornoDettaglio} ({dettaglioGiorno.length})
                 </span>
                 <span className="text-xs font-bold text-amber-400">
-                  Totale: -{formatCurrency(giornoDettaglio.totaleGiorno, nascondiDati)}
+                  Da pagare: -{formatCurrency(dettaglioGiorno.filter(a => !a.fatta).reduce((s, a) => s + Number(a.importo || 0), 0), nascondiDati)}
                 </span>
               </div>
               <div className="divide-y divide-zinc-800/60 text-xs">
-                {giornoDettaglio.addebiti.map((a, i) => (
-                  <div key={i} className="py-2 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-zinc-200">{a.nome}</p>
+                {dettaglioGiorno.map(a => (
+                  <div key={a.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`font-semibold truncate ${a.fatta ? 'text-zinc-400' : 'text-zinc-200'}`}>{a.nome}</p>
                       <p className="text-[10px] text-zinc-500">
                         {a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
+                        {a.fatta && <> • <span className="text-emerald-400">già eseguito questo mese</span></>}
                       </p>
                     </div>
-                    <span className="font-bold text-white">-{formatCurrency(a.importo, nascondiDati)}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`font-bold ${a.fatta ? 'text-zinc-500 line-through' : 'text-white'}`}>-{formatCurrency(a.importo, nascondiDati)}</span>
+                      {!a.fatta && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
+                        <button
+                          type="button"
+                          onClick={() => anticipa(a)}
+                          disabled={!isOnline || anticipoInCorso !== null}
+                          className="px-2.5 py-2 rounded-lg bg-blue-600/15 text-blue-300 font-semibold disabled:opacity-40"
+                          title={isOnline ? 'Registra oggi e passa alla scadenza successiva' : 'Serve la connessione'}
+                        >
+                          {anticipoInCorso === a.id ? '…' : 'Fatto oggi'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -492,7 +532,7 @@ export default function ContiTab({
             <div>
               <h3 className="font-bold text-lg text-white flex items-center gap-2">
                 <Home className="w-5 h-5 text-amber-400" />
-                Calcolatore Rimborso Anticipato Mutuo
+                Calcolatore rimborso anticipato mutuo
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Valuta il risparmio reale in interessi bancari e anni di debito con un abbattimento straordinario
@@ -512,22 +552,22 @@ export default function ContiTab({
           {calcoloMutuo && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Debito Residuo Oggi</span>
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Debito residuo oggi</span>
                 <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(calcoloMutuo.debitoResiduoOggi, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">Iniziale: {formatCurrency(calcoloMutuo.capIniziale, nascondiDati)}</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Durata Residua</span>
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Durata residua</span>
                 <p className="text-base font-extrabold text-amber-400 mt-0.5">~{calcoloMutuo.anniRimanentiAttuali} Anni</p>
                 <span className="text-[10px] text-zinc-500">{calcoloMutuo.rateRimanentiAttuali} rate rimaste</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Capitale Restituito</span>
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Capitale restituito</span>
                 <p className="text-base font-extrabold text-emerald-400 mt-0.5">{formatCurrency(calcoloMutuo.capitaleGiaRimborsato, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">{calcoloMutuo.mesiTrascorsi} rate già pagate</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Interessi Già Versati</span>
+                <span className="text-[10px] text-zinc-500 uppercase font-bold">Interessi già versati</span>
                 <p className="text-base font-extrabold text-zinc-300 mt-0.5">{formatCurrency(calcoloMutuo.interessiGiaPagati, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">Alla banca</span>
               </div>
@@ -553,7 +593,7 @@ export default function ContiTab({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 overflow-hidden">
               <div className="min-w-0 overflow-hidden">
-                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Capitale Iniziale Finanziato (€)</label>
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Capitale iniziale finanziato (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.capitaleIniziale || '140000'}
@@ -563,7 +603,7 @@ export default function ContiTab({
               </div>
 
               <div className="min-w-0 overflow-hidden">
-                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Data di Stipula alla Firma</label>
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Data di stipula alla firma</label>
                 <input
                   type="date"
                   value={mutuoConfig.dataStipula || '2025-04-28'}
@@ -573,7 +613,7 @@ export default function ContiTab({
               </div>
 
               <div className="min-w-0 overflow-hidden">
-                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Rata Mensile Attuale (€)</label>
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Rata mensile attuale (€)</label>
                 <input
                   type="text"
                   value={mutuoConfig.rataAttuale || '567.50'}
@@ -583,7 +623,7 @@ export default function ContiTab({
               </div>
 
               <div className="min-w-0 overflow-hidden">
-                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Durata Iniziale alla Firma (Anni)</label>
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Durata iniziale alla firma (anni)</label>
                 <input
                   type="text"
                   value={mutuoConfig.durataAnni || '30'}
@@ -593,7 +633,7 @@ export default function ContiTab({
               </div>
 
               <div className="min-w-0 sm:col-span-2 md:col-span-1 overflow-hidden">
-                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Tasso di Interesse (% TAN/TAEG)</label>
+                <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Tasso di interesse (% TAN/TAEG)</label>
                 <input
                   type="text"
                   value={mutuoConfig.tan || '2.83'}
@@ -610,7 +650,7 @@ export default function ContiTab({
               <div>
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Calculator className="w-4 h-4 text-blue-400" />
-                  Quota Straordinaria da Versare
+                  Quota straordinaria da versare
                 </span>
                 <p className="text-[11px] text-zinc-500 mt-0.5">Seleziona o digita quanto vorresti estinguere</p>
               </div>
@@ -654,7 +694,7 @@ export default function ContiTab({
                   onClick={() => setOpzioneRiduzione('rata')}
                   className={`py-1.5 rounded-lg transition ${opzioneRiduzione === 'rata' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
                 >
-                  Riduci Rata Mensile
+                  Riduci rata mensile
                 </button>
               </div>
             </div>
@@ -671,7 +711,7 @@ export default function ContiTab({
                 {opzioneRiduzione === 'durata' ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Interessi Risparmiati alla Banca</span>
+                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Interessi risparmiati alla banca</span>
                       <p className="text-2xl font-black text-emerald-300 mt-0.5">
                         {formatCurrency(calcoloMutuo.interessiRisparmiatiDurata, nascondiDati)}
                       </p>
@@ -679,7 +719,7 @@ export default function ContiTab({
                     </div>
 
                     <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Tempo Risparmiato</span>
+                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Tempo risparmiato</span>
                       <p className="text-2xl font-black text-blue-300 mt-0.5">
                         {calcoloMutuo.anniRisparmiati} Anni
                       </p>
@@ -691,7 +731,7 @@ export default function ContiTab({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Nuova Rata Mensile Più Leggera</span>
+                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Nuova rata mensile più leggera</span>
                       <p className="text-2xl font-black text-emerald-300 mt-0.5">
                         {calcoloMutuo.R_nuova} € / mese
                       </p>
@@ -701,7 +741,7 @@ export default function ContiTab({
                     </div>
 
                     <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Interessi Totali Risparmiati</span>
+                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Interessi totali risparmiati</span>
                       <p className="text-2xl font-black text-blue-300 mt-0.5">
                         {formatCurrency(calcoloMutuo.interessiRisparmiatiRata, nascondiDati)}
                       </p>
@@ -748,7 +788,7 @@ export default function ContiTab({
             <div>
               <h3 className="font-bold text-base text-white flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-blue-400" />
-                Previsione Saldo Futuro
+                Previsione saldo futuro
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Stima dell'evoluzione della liquidità basata su {proiezioneLiquidita.conteggioEventi} addebiti pianificati
@@ -781,7 +821,7 @@ export default function ContiTab({
               onChange={e => setContoSelezionatoId(e.target.value)}
               className="w-full sm:w-auto bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200"
             >
-              <option value="tutti">Tutti i conti (Liquidità Complessiva)</option>
+              <option value="tutti">Tutti i conti (liquidità complessiva)</option>
               {conti.map(c => (
                 <option key={c.id} value={c.id}>{c.nome} ({formatCurrency(c.saldo_iniziale)})</option>
               ))}
@@ -792,7 +832,7 @@ export default function ContiTab({
         {/* METRICHE PREVISIONALI */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-            <span className="text-[11px] text-zinc-400">Saldo Odierno</span>
+            <span className="text-[11px] text-zinc-400">Saldo odierno</span>
             <p className="text-lg font-bold text-white mt-0.5">{formatCurrency(proiezioneLiquidita.saldoPartenza, nascondiDati)}</p>
           </div>
 
@@ -807,7 +847,7 @@ export default function ContiTab({
           </div>
 
           <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-            <span className="text-[11px] text-zinc-400">Punto Minimo Raggiunto</span>
+            <span className="text-[11px] text-zinc-400">Punto minimo raggiunto</span>
             <p className={`text-lg font-bold mt-0.5 ${proiezioneLiquidita.rischioScoperto ? 'text-red-400' : 'text-emerald-400'}`}>
               {formatCurrency(proiezioneLiquidita.saldoMinimo, nascondiDati)}
             </p>
@@ -838,7 +878,7 @@ export default function ContiTab({
       <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
         <input
           type="text"
-          placeholder="Nome Conto (es. Intesa, Revolut)"
+          placeholder="Nome conto (es. Intesa, Revolut)"
           value={nome}
           onChange={e => setNome(e.target.value)}
           className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
@@ -846,7 +886,7 @@ export default function ContiTab({
         <input
           type="text"
           inputMode="decimal"
-          placeholder="Saldo Attuale (€)"
+          placeholder="Saldo attuale (€)"
           value={saldo}
           onChange={e => setSaldo(e.target.value)}
           className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"

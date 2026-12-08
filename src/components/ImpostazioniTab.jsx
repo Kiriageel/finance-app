@@ -407,7 +407,7 @@ export default function ImpostazioniTab({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Impostazioni & Backup</h2>
+      <h2 className="text-2xl font-bold">Impostazioni & backup</h2>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
         <button onClick={() => setSezione('categorie')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
@@ -454,7 +454,7 @@ export default function ImpostazioniTab({
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
         <div>
-          <h3 className="font-bold">Backup & Migrazione dall'App iOS</h3>
+          <h3 className="font-bold">Backup & migrazione dall'App iOS</h3>
           <p className="text-xs text-zinc-400 mt-1">
             Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
           </p>
@@ -544,7 +544,7 @@ export default function ImpostazioniTab({
         <form onSubmit={handleSalvaTariffa} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Il tuo Valore Orario Netto (€/ora)</label>
+              <label className="text-xs text-zinc-400 block mb-1">Il tuo valore orario netto (€/ora)</label>
               <input
                 type="text"
                 placeholder="es. 16.50"
@@ -557,24 +557,24 @@ export default function ImpostazioniTab({
               type="submit"
               className="py-2.5 px-4 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold rounded-xl transition"
             >
-              Salva Valore Orario
+              Salva valore orario
             </button>
           </div>
 
           {/* Calcolatore rapido da CCNL bancario / ore mensili */}
           <div className="pt-2 border-t border-zinc-800/80">
-            <p className="text-[11px] text-zinc-400 font-medium mb-1.5">Oppure calcola dal tuo stipendio netto (CCNL Bancario / indennità):</p>
+            <p className="text-[11px] text-zinc-400 font-medium mb-1.5">Oppure calcola dal tuo stipendio netto (CCNL bancario / indennità):</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
-                placeholder="Stipendio Netto (€)"
+                placeholder="Stipendio netto (€)"
                 value={stipendioCalc}
                 onChange={e => setStipendioCalc(e.target.value)}
                 className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
               />
               <input
                 type="text"
-                placeholder="Ore Mensili (es. 150)"
+                placeholder="Ore mensili (es. 150)"
                 value={oreMeseCalc}
                 onChange={e => setOreMeseCalc(e.target.value)}
                 className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
@@ -585,7 +585,7 @@ export default function ImpostazioniTab({
                 onClick={calcolaDaStipendio}
                 className="py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl transition"
               >
-                Calcola e Applica
+                Calcola e applica
               </button>
             </div>
           </div>
@@ -766,7 +766,7 @@ export default function ImpostazioniTab({
             <div className="relative">
               <input
                 type={showGeminiKey ? 'text' : 'password'}
-                placeholder="Incolla qui la tua API Key..."
+                placeholder="Incolla qui la tua API key..."
                 value={geminiApiKey}
                 onChange={e => setGeminiApiKey(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
@@ -794,7 +794,7 @@ export default function ImpostazioniTab({
               type="submit"
               className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition active:scale-95"
             >
-              Salva Chiave API
+              Salva chiave API
             </button>
           </div>
         </form>
@@ -827,7 +827,7 @@ export default function ImpostazioniTab({
           <div>
             <h3 className="font-bold flex items-center gap-2 text-base">
               <Lock className="w-5 h-5 text-amber-400" />
-              Sicurezza & Blocco PIN
+              Sicurezza & blocco PIN
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
               Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
@@ -912,7 +912,7 @@ export default function ImpostazioniTab({
         <div>
           <h3 className="font-bold flex items-center gap-2 text-base">
             <Database className="w-5 h-5 text-indigo-400" />
-            Diagnostica Dati & Riconciliazione Saldi
+            Diagnostica dati & riconciliazione saldi
           </h3>
           <p className="text-xs text-zinc-400 mt-1">
             Verifica l'integrità del database e la corrispondenza tra saldi dei conti e transazioni collegate.
@@ -960,7 +960,7 @@ export default function ImpostazioniTab({
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
         <div>
-          <p className="text-xs text-zinc-400">Connesso su Supabase Cloud</p>
+          <p className="text-xs text-zinc-400">Connesso su Supabase cloud</p>
           <p className="font-semibold text-sm">{userEmail}</p>
         </div>
         <button
@@ -992,8 +992,8 @@ export default function ImpostazioniTab({
           <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
             <ManigliaFoglio onClose={() => setShowPinModal(false)} />
             <div className="flex justify-between items-center">
-              <h3 className="font-bold text-lg text-white">Imposta PIN di Sicurezza</h3>
-              <button onClick={() => setShowPinModal(false)}><X className="w-5 h-5 text-zinc-400" /></button>
+              <h3 className="font-bold text-lg text-white">Imposta PIN di sicurezza</h3>
+              <button onClick={() => setShowPinModal(false)} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSalvaPin} className="space-y-4">
               <div>
@@ -1080,11 +1080,11 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
 
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
-      <h3 className="text-xl font-bold">Categorie Spese & Entrate</h3>
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a impostazioni</button>
+      <h3 className="text-xl font-bold">Categorie spese & entrate</h3>
 
       <form onSubmit={aggiungi} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
-        <input required placeholder="Nome (es. Spesa, Stipendio, Ristoranti)" value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <input required placeholder="Nome (es. Spesa, stipendio, ristoranti)" value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <SceltaTipoCategoria entrata={isEntrata} onChange={setIsEntrata} />
         <button type="submit" className="bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Salva</button>
       </form>
@@ -1163,11 +1163,11 @@ function GestioneCatInvView({ categorieInv, onBack, onRefresh, notify }) {
 
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
-      <h3 className="text-xl font-bold">Categorie Collezionismo</h3>
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a impostazioni</button>
+      <h3 className="text-xl font-bold">Categorie collezionismo</h3>
 
       <form onSubmit={aggiungi} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex gap-3">
-        <input required placeholder="Es. Carte Pokémon, Orologi, Lego..." value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <input required placeholder="Es. Carte Pokémon, orologi, lego..." value={nome} onChange={e => setNome(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <button type="submit" className="bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Salva</button>
       </form>
 
@@ -1286,12 +1286,12 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
 
   return (
     <div className="space-y-6">
-      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a Impostazioni</button>
-      <h3 className="text-2xl font-bold">Le tue Automazioni</h3>
+      <button onClick={onBack} className="text-sm text-blue-400 font-semibold">← Torna a impostazioni</button>
+      <h3 className="text-2xl font-bold">Le tue automazioni</h3>
 
       {impegniReali.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4">
-          <p className="text-xs text-zinc-400">Impegni Totali (Uscite + PAC + Risparmi)</p>
+          <p className="text-xs text-zinc-400">Impegni totali (uscite + PAC + Risparmi)</p>
           <p className="text-3xl font-extrabold">{formatCurrency(totaleMensile)} / mese</p>
           <div className="h-36">
             <ResponsiveContainer width="100%" height="100%">
@@ -1307,7 +1307,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
       )}
 
       <form onSubmit={salvaAutomazione} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-        <p className="font-bold text-sm">Aggiungi Nuova Automazione</p>
+        <p className="font-bold text-sm">Aggiungi nuova automazione</p>
         <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl text-xs font-semibold">
           {['Bolletta', 'Giroconto', 'PAC ETF', 'Obiettivo'].map((l, idx) => (
             <button type="button" key={l} onClick={() => setTipo(idx)} className={`py-2 rounded-lg ${tipo === idx ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}>{l}</button>
@@ -1328,7 +1328,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-zinc-400">Da Conto</label>
+            <label className="text-xs text-zinc-400">Da conto</label>
             <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
               {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
@@ -1342,7 +1342,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
           )}
           {tipo === 1 && (
             <div>
-              <label className="text-xs text-zinc-400">Verso Conto</label>
+              <label className="text-xs text-zinc-400">Verso conto</label>
               <select value={contoDestId} onChange={e => setContoDestId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
                 {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
@@ -1358,7 +1358,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
           )}
           {tipo === 3 && (
             <div>
-              <label className="text-xs text-zinc-400">Versa in Obiettivo</label>
+              <label className="text-xs text-zinc-400">Versa in obiettivo</label>
               <select value={obiettivoId} onChange={e => setObiettivoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm mt-1">
                 {obiettivi.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
               </select>

@@ -73,7 +73,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
             <h3 className="font-bold text-lg">Rivaluta in serie</h3>
             <p className="text-[11px] text-zinc-500">{indice + 1} di {items.length}{aggiornati > 0 ? ` · ${aggiornati} fatti` : ''}</p>
           </div>
-          <button type="button" onClick={chiudi} aria-label="Chiudi"><X className="w-5 h-5 text-zinc-400" /></button>
+          <button type="button" onClick={chiudi} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
           <div className="h-full bg-amber-500" style={{ width: `${(indice / items.length) * 100}%` }} />
@@ -132,7 +132,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
             <Check className="w-3.5 h-3.5" /> Salva
           </button>
         </div>
-        <p className="text-[10px] text-zinc-600">
+        <p className="text-[10px] text-zinc-500">
           "Invariato" conferma il valore attuale come nuova valutazione. Su Cardmarket guarda il prezzo di tendenza nella lingua giusta; su eBay solo le vendite concluse.
         </p>
       </div>

@@ -77,7 +77,7 @@ export default class ErrorBoundary extends React.Component {
                 onClick={() => window.location.reload()}
                 className="py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs rounded-xl transition"
               >
-                Ricarica App
+                Ricarica app
               </button>
             </div>
           </div>

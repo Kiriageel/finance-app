@@ -288,7 +288,7 @@ export default function InvestimentiTab({
             className="cursor-pointer bg-zinc-900 hover:bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 transition"
           >
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-zinc-400 font-medium">Valore Collezione</span>
+              <span className="text-sm text-zinc-400 font-medium">Valore collezione</span>
               <span className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 text-xs font-bold flex items-center gap-1">
                 <TrendingUp className="w-3.5 h-3.5" /> Proiezioni
               </span>
@@ -450,7 +450,7 @@ export default function InvestimentiTab({
             className="cursor-pointer bg-zinc-900 hover:bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 transition"
           >
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-zinc-400 font-medium">Valore Portafoglio ETF</span>
+              <span className="text-sm text-zinc-400 font-medium">Valore portafoglio ETF</span>
               <span className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 text-xs font-bold flex items-center gap-1">
                 <TrendingUp className="w-3.5 h-3.5" /> Proiezioni
               </span>
@@ -468,7 +468,7 @@ export default function InvestimentiTab({
               <div className="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs">
                 <span className="text-zinc-400 flex items-center gap-1 text-[11px]" title="Imposta stimata al 26% sulle plusvalenze in caso di vendita">
                   <Percent className="w-3.5 h-3.5 text-blue-400" />
-                  Netto Liquidabile (post 26% tax):
+                  Netto se vendi tutto (dopo le tasse):
                 </span>
                 <div className="text-right">
                   <span className="font-bold text-emerald-300">
@@ -599,7 +599,7 @@ export default function InvestimentiTab({
                       {caricamentoAI ? 'Gemini sta analizzando il portafoglio…' : v ? 'Aggiorna valutazione AI' : 'Chiedi una valutazione a Gemini'}
                     </button>
                     {!haChiave && (
-                      <p className="text-[11px] text-zinc-500 text-center">Configura la chiave API Gemini in Impostazioni per attivarla.</p>
+                      <p className="text-[11px] text-zinc-500 text-center">Configura la chiave API Gemini in impostazioni per attivarla.</p>
                     )}
 
                     {v && (
@@ -915,20 +915,20 @@ function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-lg">Nuovo Asset Fisico</h3>
-          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-lg">Nuovo asset fisico</h3>
+          <button type="button" onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <input required placeholder="Nome (es. Charizard 151 ITA)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <div>
           <label className="text-xs text-zinc-400">Categoria</label>
-          <input list="cat-inv-list" required value={categoria} onChange={e => setCategoria(e.target.value)} placeholder="Es. Carte Pokémon, Orologi..." className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm mt-1" />
+          <input list="cat-inv-list" required value={categoria} onChange={e => setCategoria(e.target.value)} placeholder="Es. Carte Pokémon, orologi..." className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm mt-1" />
           <datalist id="cat-inv-list">
             {categorieInv.map(c => <option key={c.id} value={c.nome} />)}
           </datalist>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <input required inputMode="decimal" placeholder="Prezzo Acquisto (€)" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
-          <input required inputMode="decimal" placeholder="Valore Attuale (€)" value={valore} onChange={e => setValore(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+          <input required inputMode="decimal" placeholder="Prezzo acquisto (€)" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+          <input required inputMode="decimal" placeholder="Valore attuale (€)" value={valore} onChange={e => setValore(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
         </div>
         <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
@@ -1037,14 +1037,14 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <h3 className="font-bold text-lg">Dettaglio Asset</h3>
+            <h3 className="font-bold text-lg">Dettaglio asset</h3>
             {asset.is_venduto && (
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
                 Venduto
               </span>
             )}
           </div>
-          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <button type="button" onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
 
         {/* Form Vendita Rapida */}
@@ -1060,12 +1060,12 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
             </div>
 
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Prezzo Effettivo di Vendita (€)</label>
+              <label className="text-xs text-zinc-400 block mb-1">Prezzo effettivo di vendita (€)</label>
               <input required inputMode="decimal" value={prezzoVendita} onChange={e => setPrezzoVendita(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-bold" />
             </div>
 
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Accredita Ricavo su Conto</label>
+              <label className="text-xs text-zinc-400 block mb-1">Accredita ricavo su conto</label>
               <select value={contoAccredito} onChange={e => setContoAccredito(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs">
                 <option value="">Nessun accredito automatico</option>
                 {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -1073,7 +1073,7 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
             </div>
 
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Data Vendita</label>
+              <label className="text-xs text-zinc-400 block mb-1">Data vendita</label>
               <input type="date" value={dataVendita} onChange={e => setDataVendita(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
             </div>
 
@@ -1098,7 +1098,7 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
 
             {!asset.is_venduto && (
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Valore Attuale Stimato (€)</label>
+                <label className="text-xs text-zinc-400 block mb-1">Valore attuale stimato (€)</label>
                 <input required inputMode="decimal" value={valore} onChange={e => setValore(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-lg font-bold" />
                 <p className="text-[11px] text-zinc-500 mt-1">Aggiornando il valore verrà salvato un punto nello storico.</p>
                 {(() => {
@@ -1119,7 +1119,7 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
               {!asset.is_venduto ? (
                 <>
                   <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-xs transition">
-                    Salva Modifiche
+                    Salva modifiche
                   </button>
                   <button
                     type="button"
@@ -1135,7 +1135,7 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
                   onClick={ripristinaInCollezione}
                   className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold rounded-xl text-xs transition"
                 >
-                  Ripristina in Collezione
+                  Ripristina in collezione
                 </button>
               )}
             </div>
@@ -1145,7 +1145,7 @@ function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati, onClos
         {/* Storico Valutazioni */}
         {storico.length > 0 && (
           <div className="border-t border-zinc-800 pt-3">
-            <p className="text-xs font-semibold text-zinc-400 mb-2">Storico Valutazioni</p>
+            <p className="text-xs font-semibold text-zinc-400 mb-2">Storico valutazioni</p>
             <div className="space-y-1.5 max-h-32 overflow-y-auto text-xs">
               {storico.map(s => (
                 <div key={s.id} className="flex justify-between text-zinc-300">
@@ -1173,8 +1173,8 @@ function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, nascond
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-xl">Apprezzamento Collezione</h3>
-          <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-xl">Apprezzamento collezione</h3>
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-xs text-zinc-400">
           Lasciando maturare i tuoi asset fisici all'attuale tasso storico del <strong className="text-white">{cagrReale.toFixed(1)}%</strong> annuo:
@@ -1193,11 +1193,11 @@ function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, nascond
               <div key={anni} className="p-4 space-y-1">
                 <p className={`font-bold text-sm ${color}`}>Tra {anni} Anni</p>
                 <div className="flex justify-between text-xs text-zinc-400">
-                  <span>Puro Guadagno Est. (Esentasse)</span>
+                  <span>Guadagno stimato (esentasse)</span>
                   <span className="font-bold text-emerald-400">{nascondiDati ? '' : '+'}{formatCurrency(d.guadagno, nascondiDati)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold pt-1">
-                  <span>Valore Collezione</span>
+                  <span>Valore collezione</span>
                   <span>{formatCurrency(d.tot, nascondiDati)}</span>
                 </div>
               </div>
@@ -1255,13 +1255,13 @@ function AddETFModal({ onClose, onSaved, notify }) {
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-lg">Nuovo ETF</h3>
-          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <button type="button" onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <input required placeholder="Simbolo Yahoo (es. VWCE.MI)" value={simbolo} onChange={e => setSimbolo(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm uppercase" />
         <input required placeholder="Nome (es. Vanguard All-World)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <div className="grid grid-cols-2 gap-3">
-          <input required inputMode="decimal" placeholder="Importo Primo Lotto (€)" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
-          <input required inputMode="decimal" placeholder="Prezzo Quota (€)" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+          <input required inputMode="decimal" placeholder="Importo primo lotto (€)" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
+          <input required inputMode="decimal" placeholder="Prezzo quota (€)" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
         </div>
         <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
@@ -1418,11 +1418,11 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0
 
         <div className="grid grid-cols-2 gap-3 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-sm">
           <div>
-            <p className="text-zinc-400 text-xs">Quote Nette Accumulate</p>
+            <p className="text-zinc-400 text-xs">Quote nette accumulate</p>
             <p className="font-bold text-lg">{nascondiDati ? '****' : quoteTotali.toFixed(4)}</p>
           </div>
           <div className="text-right">
-            <p className="text-zinc-400 text-xs">Capitale Versato Netto</p>
+            <p className="text-zinc-400 text-xs">Capitale versato netto</p>
             <p className="font-bold text-lg">{formatCurrency(spesoTotale, nascondiDati)}</p>
           </div>
         </div>
@@ -1456,17 +1456,17 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0
 
         {modalita === 'acquisto' ? (
           <form onSubmit={aggiungiLotto} className="space-y-3 bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4">
-            <p className="text-xs font-bold text-zinc-300">Aggiungi Nuovo Lotto PAC</p>
+            <p className="text-xs font-bold text-zinc-300">Aggiungi nuovo lotto PAC</p>
             <div className="grid grid-cols-3 gap-2">
               <input required inputMode="decimal" placeholder="Importo €" value={importo} onChange={e => setImporto(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
               <input required inputMode="decimal" placeholder="Prezzo €" value={prezzo} onChange={e => setPrezzo(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
               <input type="date" value={data} onChange={e => setData(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
             </div>
-            <button type="submit" className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold">+ Registra Lotto</button>
+            <button type="submit" className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold">+ Registra lotto</button>
           </form>
         ) : (
           <form onSubmit={disinvesti} className="space-y-3 bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4">
-            <p className="text-xs font-bold text-red-400">Registra Disinvestimento / Vendita</p>
+            <p className="text-xs font-bold text-red-400">Registra disinvestimento / vendita</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[10px] text-zinc-400 block mb-0.5">Quote da Vendere (Max: {quoteTotali.toFixed(4)})</label>
@@ -1480,7 +1480,7 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0
                 />
               </div>
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Prezzo Eseguito (€)</label>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Prezzo eseguito (€)</label>
                 <input
                   required
                   inputMode="decimal"
@@ -1494,14 +1494,14 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Accredita Ricavo su Conto</label>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Accredita ricavo su conto</label>
                 <select value={contoAccredito} onChange={e => setContoAccredito(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs">
                   <option value="">Nessun accredito conto</option>
                   {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Data Esecuzione</label>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Data esecuzione</label>
                 <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
               </div>
             </div>
@@ -1644,8 +1644,8 @@ function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nascondiDa
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-xl">Il Tuo Futuro (ETF)</h3>
-          <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-xl">Il tuo futuro (ETF)</h3>
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-xs text-zinc-400">
           Versando <strong className="text-white">{nascondiDati ? '****' : pacAttuale.toFixed(0)} € / mese</strong> con il tuo storico del <strong className="text-white">{cagrReale.toFixed(1)}%</strong> annuo (al netto del 26% di tasse):
@@ -1661,15 +1661,15 @@ function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nascondiDa
               <div key={anni} className="p-4 space-y-1 text-xs">
                 <p className={`font-bold text-sm ${color}`}>Tra {anni} Anni</p>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Capitale Versato</span>
+                  <span>Capitale versato</span>
                   <span>{formatCurrency(d.versato, nascondiDati)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Guadagno Netto (dopo tasse 26%)</span>
+                  <span>Guadagno netto (dopo tasse 26%)</span>
                   <span className="font-bold text-emerald-400">{nascondiDati ? '' : '+'}{formatCurrency(d.guadagno, nascondiDati)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold pt-1 text-white">
-                  <span>Totale in Tasca</span>
+                  <span>Totale in tasca</span>
                   <span>{formatCurrency(d.netto, nascondiDati)}</span>
                 </div>
               </div>
@@ -1701,16 +1701,16 @@ function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIniziale, 
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-xl">Simulatore Libero 🔮</h3>
-          <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-xl">Simulatore libero 🔮</h3>
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 text-center space-y-3">
-          <p className="text-xs text-zinc-400">Capitale Netto Stimato</p>
+          <p className="text-xs text-zinc-400">Capitale netto stimato</p>
           <p className="text-4xl font-extrabold text-emerald-400">{formatCurrency(netto, nascondiDati)}</p>
           <div className="border-t border-zinc-800 pt-3 flex justify-between text-xs">
             <div className="text-left">
-              <p className="text-zinc-500">Soldi Versati</p>
+              <p className="text-zinc-500">Soldi versati</p>
               <p className="font-bold">{formatCurrency(versato, nascondiDati)}</p>
             </div>
             <div className="text-right">
@@ -1734,7 +1734,7 @@ function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIniziale, 
 
           <div>
             <div className="flex justify-between text-sm mb-1">
-              <span>Orizzonte Temporale</span>
+              <span>Orizzonte temporale</span>
               <span className="font-bold text-purple-400">{anni} Anni</span>
             </div>
             <input type="range" min={5} max={40} step={1} value={anni} onChange={e => setAnni(Number(e.target.value))} className="w-full accent-purple-500" />
@@ -1742,7 +1742,7 @@ function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIniziale, 
 
           <div>
             <div className="flex justify-between text-sm mb-1">
-              <span>Rendimento Annuo Atteso</span>
+              <span>Rendimento annuo atteso</span>
               <span className="font-bold text-blue-400">{rendimento.toFixed(1)} %</span>
             </div>
             <input type="range" min={1} max={15} step={0.1} value={rendimento} onChange={e => setRendimento(Number(e.target.value))} className="w-full accent-blue-500" />
@@ -1778,11 +1778,11 @@ function AddObiettivoModal({ onClose, onSaved, notify }) {
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-lg">Nuovo Obiettivo</h3>
-          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-lg">Nuovo obiettivo</h3>
+          <button type="button" onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
-        <input required placeholder="Nome (es. Fondo Emergenza, Viaggio)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
-        <input required inputMode="decimal" placeholder="Importo Target (€)" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <input required placeholder="Nome (es. Fondo emergenza, viaggio)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <input required inputMode="decimal" placeholder="Importo target (€)" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
           {saving ? 'Creazione...' : 'Crea Obiettivo'}
         </button>
@@ -1823,17 +1823,17 @@ function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
-          <h3 className="font-bold text-lg">Modifica Obiettivo</h3>
-          <button type="button" onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <h3 className="font-bold text-lg">Modifica obiettivo</h3>
+          <button type="button" onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
 
         <div>
-          <label className="text-xs text-zinc-400 block mb-1">Nome Obiettivo</label>
+          <label className="text-xs text-zinc-400 block mb-1">Nome obiettivo</label>
           <input required value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         </div>
 
         <div>
-          <label className="text-xs text-zinc-400 block mb-1">Importo Target (€)</label>
+          <label className="text-xs text-zinc-400 block mb-1">Importo target (€)</label>
           <input required inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-bold" />
         </div>
 
