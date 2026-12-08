@@ -12,10 +12,11 @@ import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
 import Detrazione730Banner from './Detrazione730Banner';
 import MutuoVsPacCard from './MutuoVsPacCard';
 import { leggiDivisioneMutuo } from '../utils/cointestato';
+import { eseguitaNelMese } from '../utils/automazioni';
 
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
-  nascondiDati, onRefresh, onPatch, notify
+  nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify
 }) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
@@ -29,7 +30,8 @@ export default function ContiTab({
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
   const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
-  const [giornoDettaglio, setGiornoDettaglio] = useState(null);
+  const [giornoDettaglio, setGiornoDettaglio] = useState(null); // numero del giorno selezionato
+  const [anticipoInCorso, setAnticipoInCorso] = useState(null); // id dell'automazione in anticipo
 
   // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
   const [mutuoConfig, setMutuoConfig] = useState(() => {
@@ -185,7 +187,8 @@ export default function ContiTab({
       if (s.frequenza !== 'Mensile' && (dt.getMonth() !== meseCorrente || dt.getFullYear() !== annoCorrente)) return;
       const gm = dt.getDate();
       if (mappaGiorni[gm]) {
-        mappaGiorni[gm].push(s);
+        // Mensile con prossima scadenza dopo questo mese = già eseguita (o anticipata) questo mese
+        mappaGiorni[gm].push({ ...s, fatta: eseguitaNelMese(s, oggi) });
       }
     });
 
@@ -196,6 +199,21 @@ export default function ContiTab({
       nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     };
   }, [speseRicorrenti]);
+
+  // Addebiti del giorno selezionato, sempre dai dati aggiornati (dopo un anticipo si vede subito "già eseguito")
+  const dettaglioGiorno = giornoDettaglio ? (calendarioScadenze.mappaGiorni[giornoDettaglio] || []) : [];
+
+  async function anticipa(a) {
+    const scadenza = new Date(a.data_prossima_scadenza).toLocaleDateString('it-IT');
+    const tipo = a.conto_destinazione_id ? 'il giroconto' : 'l\'addebito';
+    if (!confirm(`Registrare oggi ${tipo} "${a.nome}" (${formatCurrency(Math.abs(Number(a.importo)), false)})?\n\nLa scadenza del ${scadenza} non partirà: l'automazione passa direttamente alla successiva.`)) return;
+    setAnticipoInCorso(a.id);
+    try {
+      await onAnticipa(a);
+    } finally {
+      setAnticipoInCorso(null);
+    }
+  }
   const [nome, setNome] = useState('');
   const [saldo, setSaldo] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -415,20 +433,24 @@ export default function ContiTab({
               const g = idx + 1;
               const addebiti = calendarioScadenze.mappaGiorni[g] || [];
               const hasAddebiti = addebiti.length > 0;
+              const daFare = addebiti.filter(a => !a.fatta);
+              const tuttiFatti = hasAddebiti && daFare.length === 0;
               const isOggi = new Date().getDate() === g;
-              const totaleGiorno = addebiti.reduce((s, a) => s + Number(a.importo || 0), 0);
-              const isSelezionato = giornoDettaglio?.giorno === g;
+              const totaleGiorno = (tuttiFatti ? addebiti : daFare).reduce((s, a) => s + Number(a.importo || 0), 0);
+              const isSelezionato = giornoDettaglio === g;
 
               return (
                 <button
                   key={g}
                   type="button"
-                  onClick={() => setGiornoDettaglio(hasAddebiti ? (isSelezionato ? null : { giorno: g, addebiti, totaleGiorno }) : null)}
+                  onClick={() => setGiornoDettaglio(hasAddebiti && !isSelezionato ? g : null)}
                   className={`h-14 rounded-xl p-1 flex flex-col justify-between items-center transition relative border ${
                     isSelezionato
                       ? 'bg-blue-600/25 border-blue-500 ring-2 ring-blue-500/30'
                       : isOggi
                       ? 'bg-zinc-800/90 border-blue-500/60 text-white'
+                      : tuttiFatti
+                      ? 'bg-zinc-950 border-emerald-500/30 cursor-pointer'
                       : hasAddebiti
                       ? 'bg-zinc-950 border-amber-500/40 hover:border-amber-500/80 cursor-pointer'
                       : 'bg-zinc-950/60 border-zinc-800/60 text-zinc-400'
@@ -437,14 +459,18 @@ export default function ContiTab({
                   <span className={`text-[11px] font-bold ${isOggi ? 'text-blue-400' : 'text-zinc-300'}`}>{g}</span>
                   {hasAddebiti && (
                     <div className="w-full text-center">
-                      <span className="block text-[10px] font-extrabold text-amber-400 truncate">
-                        -{Math.round(totaleGiorno)}€
-                      </span>
+                      {tuttiFatti ? (
+                        <Check className="w-3.5 h-3.5 mx-auto text-emerald-400" aria-label="Già eseguito" />
+                      ) : (
+                        <span className="block text-[10px] font-extrabold text-amber-400 truncate">
+                          -{Math.round(totaleGiorno)}€
+                        </span>
+                      )}
                       <div className="flex justify-center gap-0.5 mt-0.5">
                         {addebiti.slice(0, 3).map((a, i) => (
                           <span
                             key={i}
-                            className={`w-1.5 h-1.5 rounded-full ${a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
+                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
                           />
                         ))}
                       </div>
@@ -456,27 +482,41 @@ export default function ContiTab({
           </div>
 
           {/* DETTAGLIO ADDEBITI DEL GIORNO SELEZIONATO */}
-          {giornoDettaglio && (
+          {dettaglioGiorno.length > 0 && (
             <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2 animate-in fade-in duration-150">
               <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                  Pagamenti del giorno {giornoDettaglio.giorno} ({giornoDettaglio.addebiti.length})
+                  Pagamenti del giorno {giornoDettaglio} ({dettaglioGiorno.length})
                 </span>
                 <span className="text-xs font-bold text-amber-400">
-                  Totale: -{formatCurrency(giornoDettaglio.totaleGiorno, nascondiDati)}
+                  Da pagare: -{formatCurrency(dettaglioGiorno.filter(a => !a.fatta).reduce((s, a) => s + Number(a.importo || 0), 0), nascondiDati)}
                 </span>
               </div>
               <div className="divide-y divide-zinc-800/60 text-xs">
-                {giornoDettaglio.addebiti.map((a, i) => (
-                  <div key={i} className="py-2 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-zinc-200">{a.nome}</p>
+                {dettaglioGiorno.map(a => (
+                  <div key={a.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`font-semibold truncate ${a.fatta ? 'text-zinc-400' : 'text-zinc-200'}`}>{a.nome}</p>
                       <p className="text-[10px] text-zinc-500">
                         {a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
+                        {a.fatta && <> • <span className="text-emerald-400">già eseguito questo mese</span></>}
                       </p>
                     </div>
-                    <span className="font-bold text-white">-{formatCurrency(a.importo, nascondiDati)}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`font-bold ${a.fatta ? 'text-zinc-500 line-through' : 'text-white'}`}>-{formatCurrency(a.importo, nascondiDati)}</span>
+                      {!a.fatta && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
+                        <button
+                          type="button"
+                          onClick={() => anticipa(a)}
+                          disabled={!isOnline || anticipoInCorso !== null}
+                          className="px-2.5 py-2 rounded-lg bg-blue-600/15 text-blue-300 font-semibold disabled:opacity-40"
+                          title={isOnline ? 'Registra oggi e passa alla scadenza successiva' : 'Serve la connessione'}
+                        >
+                          {anticipoInCorso === a.id ? '…' : 'Fatto oggi'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
