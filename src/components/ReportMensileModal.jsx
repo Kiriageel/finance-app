@@ -36,7 +36,7 @@ function SezioneBollette({ analisi, fc, nascondiDati }) {
           </p>
         </div>
       ))}
-      <p className="text-[10px] text-zinc-500">Importi interi per mese di pagamento (email Illumia e, prima, i tuoi movimenti). Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
+      <p className="text-[10px] text-zinc-500">Importi interi delle fatture per mese di emissione. Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
     </div>
   );
 }

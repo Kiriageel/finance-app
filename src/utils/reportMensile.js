@@ -105,7 +105,7 @@ export function calcolaReportMensile({ transazioni = [], categorie = [], budget 
     categorieTop,
     speseMaggiori,
     budgetSuperati,
-    // Bollette lette dalle email + storico dalle transazioni (importi interi, per mese di pagamento)
+    // Bollette lette dalle email (importi interi delle fatture, per mese di emissione)
     bollette: analisiBollette(bollette, { mese }),
     vuoto: corrente.entrate === 0 && corrente.uscite === 0
   };
@@ -153,7 +153,7 @@ export async function generaCommentoReport(report) {
     ? ' per le bollette tieni conto della stagionalità (il gas costa di più in inverno): confronta con lo stesso mese dell’anno prima e tra periodi di 12 mesi, mai con il mese precedente; se un confronto non è disponibile dillo senza inventarlo;'
     : '';
   const sezioneBollette = righeBollette
-    ? `\nBOLLETTE LUCE E GAS (per mese di pagamento; importi interi della casa):\n${righeBollette}\n`
+    ? `\nBOLLETTE LUCE E GAS (fatture per mese di emissione; importi interi della casa):\n${righeBollette}\n`
     : '';
 
   const prompt = `Sei un consulente di finanza personale italiano, concreto e sintetico. Scrivi il commento al REPORT MENSILE di ${nomeMese(report.mese)}.

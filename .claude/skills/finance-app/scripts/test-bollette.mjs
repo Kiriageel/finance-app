@@ -101,29 +101,5 @@ const testo = app.testoBollette(an, eur);
 verifica('testo per Gemini: confronti mancanti dichiarati, non inventati', testo.includes('Gas: nel mese 80 €') && testo.includes('12 mesi precedenti: storico non disponibile') && testo.includes('Storico bollette disponibile da'), testo);
 verifica('testo per Gemini: vuoto senza bollette', app.testoBollette(null, eur) === '');
 
-// --- storico dalle transazioni ---
-const cat = [{ id: 'B', nome: 'Bollette' }, { id: 'S', nome: 'Spesa' }, { id: 'E', nome: 'Energia elettrica' }];
-const mov = [
-  { id: 1, data: '2025-11-28T12:00:00', importo: -60, nota: 'Bolletta gas Illumia', categoria_id: 'B' },
-  { id: 2, data: '2025-11-20', importo: -45.5, nota: 'luce novembre', categoria_id: 'B' },
-  { id: 3, data: '2025-10-05', importo: -30, nota: 'bolletta', categoria_id: 'E' },
-  { id: 4, data: '2025-11-02', importo: -40, nota: 'Distributore gas auto', categoria_id: 'S' },
-  { id: 5, data: '2025-11-03', importo: -370.15, nota: 'Tassa agenzia entrate', categoria_id: 'B' },
-  { id: 6, data: '2025-12-01', importo: -20, nota: 'Giroconto luce', categoria_id: null },
-  { id: 7, data: '2025-12-02', importo: 15, nota: 'Rimborso bolletta gas', categoria_id: 'B' },
-  { id: 8, data: '2025-12-03', importo: -80, nota: 'Bolletta luce e gas', categoria_id: 'B' },
-  { id: 9, data: '2026-11-30T12:00:00', importo: -26.42, nota: 'Bolletta Illumia Gas n. 1', categoria_id: 'B' }
-];
-const dm = app.bolletteDaMovimenti(mov, cat);
-verifica('movimenti: riconosce gas e luce (nota o categoria), importo positivo, data a giorno', dm.map(x => `${x.id}:${x.fornitura}:${x.importo}:${x.scadenza}`).join() === 'mov-1:gas:60:2025-11-28,mov-2:luce:45.5:2025-11-20,mov-3:luce:30:2025-10-05,mov-8:altro:80:2025-12-03,mov-9:gas:26.42:2026-11-30', JSON.stringify(dm));
-verifica('movimenti: esclusi gas auto, tasse, giroconti e rimborsi', !dm.some(x => ['mov-4', 'mov-5', 'mov-6', 'mov-7'].includes(x.id)));
-const email = [{ id: 'illumia-1', fornitura: 'gas', scadenza: '2026-11-30', data_emissione: '2026-11-10', importo: 26.42 }];
-const st = app.storicoBollette(email, mov, cat);
-verifica('storico: niente doppione della bolletta pagata dall’app', st.filter(x => x.fornitura === 'gas' && x.scadenza.startsWith('2026-11')).length === 1, JSON.stringify(st));
-verifica('storico: transazioni gas prima delle email e luce (senza email) tenute', st.some(x => x.id === 'mov-1') && st.some(x => x.id === 'mov-2'));
-const an3 = app.analisiBollette(st, { mese: '2026-11' });
-verifica('storico: novembre confrontabile con l’anno prima', an3.perFornitura.gas.nelMese === 26.42 && an3.perFornitura.gas.stessoMeseAnnoPrima === 60 && an3.daMovimenti === 4, JSON.stringify(an3.perFornitura.gas));
-verifica('storico: mese di pagamento (scadenza), non di emissione', app.analisiBollette(email, { mese: '2026-11' }).perFornitura.gas.nelMese === 26.42 && app.analisiBollette([{ ...email[0], scadenza: '2026-12-02' }], { mese: '2026-11' }).perFornitura.gas.nelMese === 0);
-
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

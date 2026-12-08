@@ -10,7 +10,7 @@ import { assertOk } from './utils/db';
 import { avanzaScadenza } from './utils/date';
 import { movimentiScadenza, anticipabile } from './utils/automazioni';
 import { processaScadenza, svuotaCoda, leggiCoda, patchCoda, pagaBolletta } from './utils/operazioni';
-import { leggiConfigBollette, bolletteDaAddebitare, movimentoBolletta, storicoBollette } from './utils/bollette';
+import { leggiConfigBollette, bolletteDaAddebitare, movimentoBolletta } from './utils/bollette';
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
 import { assegnaColoriCategorie } from './utils/aspetto';
@@ -721,8 +721,6 @@ export default function App() {
   const saldoConti = useMemo(() => saldoPersonale(conti, cointestati), [conti, cointestati]);
   // Viste "solo la tua parte" per statistiche, budget e report (la lista movimenti usa i dati reali)
   const transazioniAnalisi = useMemo(() => transazioniPersonali(transazioni, cointestati), [transazioni, cointestati]);
-  // Bollette per statistiche/report/AI: email + storico dalle transazioni (importi interi, come le fatture)
-  const bolletteAnalisi = useMemo(() => storicoBollette(bollette, transazioni, categorie), [bollette, transazioni, categorie]);
   const ricorrentiAnalisi = useMemo(() => ricorrentiPersonali(speseRicorrenti, cointestati), [speseRicorrenti, cointestati]);
   const contiAnalisi = useMemo(
     () => (Object.keys(cointestati).length ? conti.map(c => (cointestati[c.id] ? { ...c, saldo_iniziale: saldoPersonale([c], cointestati) } : c)) : conti),
@@ -869,7 +867,7 @@ export default function App() {
                   )}
 
                   {activeTab === 'statistiche' && (
-                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bolletteAnalisi} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
+                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
                   )}
 
                   {activeTab === 'investimenti' && (
@@ -950,7 +948,7 @@ export default function App() {
               meseIniziale={reportAperto}
               transazioni={transazioniAnalisi}
               categorie={categorie}
-              bollette={bolletteAnalisi}
+              bollette={bollette}
               nascondiDati={nascondiDati}
               notify={notify}
               onClose={() => {
