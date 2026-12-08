@@ -170,7 +170,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                       </div>
                     );
                   })}
-                  <p className="text-[10px] text-zinc-600">Percentuale accanto: confronto con la media dei 3 mesi precedenti.</p>
+                  <p className="text-[10px] text-zinc-500">Percentuale accanto: confronto con la media dei 3 mesi precedenti.</p>
                 </div>
               )}
 
@@ -242,8 +242,8 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                   {caricamento ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                   {caricamento ? 'Gemini sta scrivendo…' : c ? 'Rigenera commento' : 'Genera commento AI'}
                 </button>
-                {!haChiave && <p className="text-[11px] text-zinc-500 text-center">Configura la chiave Gemini in Impostazioni per il commento AI.</p>}
-                <p className="text-[10px] text-zinc-600 text-center">Generato da un'AI: non è consulenza finanziaria.</p>
+                {!haChiave && <p className="text-[11px] text-zinc-500 text-center">Configura la chiave Gemini in impostazioni per il commento AI.</p>}
+                <p className="text-[10px] text-zinc-500 text-center">Generato da un'AI: non è consulenza finanziaria.</p>
               </div>
             </>
           )}

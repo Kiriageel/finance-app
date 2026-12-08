@@ -474,7 +474,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Statistiche & Report</h2>
+        <h2 className="text-2xl font-bold">Statistiche & report</h2>
         <button
           type="button"
           onClick={() => window.print()}
@@ -495,7 +495,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Indice di Salute Finanziaria</h3>
+                <h3 className="text-base font-bold text-white">Indice di salute finanziaria</h3>
                 <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold">
                   {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
                 </span>
@@ -575,7 +575,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         {aiCheckup?.consigliPratici?.length > 0 && (
           <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-2 text-xs">
             <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
-              Consigli Strategici Personalizzati:
+              Consigli strategici personalizzati:
             </span>
             <ul className="space-y-1.5 text-zinc-300">
               {aiCheckup.consigliPratici.map((consiglio, i) => (
@@ -694,7 +694,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 onChange={e => setContoFiltro(e.target.value)}
                 className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
               >
-                <option value="">Tutti i Conti</option>
+                <option value="">Tutti i conti</option>
                 {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
@@ -778,7 +778,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'cashflow' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Trend Entrate vs Uscite</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Trend entrate vs uscite</span>
             <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setMesiCashFlow(6)}
@@ -827,7 +827,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           {/* CRONOLOGIA MENSILE CASH FLOW */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
             <div className="p-4 bg-zinc-950/40 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Dettaglio Mensile Cash Flow
+              Dettaglio mensile cash flow
             </div>
             {datiCashFlow.slice().reverse().map(m => {
               const hasData = m.entrate > 0 || m.uscite > 0;
@@ -874,14 +874,14 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <LineIcon className="w-5 h-5 text-blue-400" />
-                  Evoluzione Patrimonio Netto
+                  Evoluzione patrimonio netto
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
                   Andamento storico cumulativo di liquidità e investimenti negli ultimi 6 mesi
                 </p>
               </div>
               <div className="text-left sm:text-right">
-                <p className="text-xs text-zinc-400">Patrimonio Attuale</p>
+                <p className="text-xs text-zinc-400">Patrimonio attuale</p>
                 <p className="text-2xl font-black text-white">{formatCurrency(patrimonioNetto, nascondiDati)}</p>
               </div>
             </div>
@@ -952,9 +952,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <div className="space-y-3 pt-3 border-t border-zinc-800/80">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-white uppercase tracking-wider text-[11px]">
-                      Asset Allocation del Portafoglio
+                      Asset allocation del portafoglio
                     </span>
-                    <span className="text-zinc-500 text-[11px]">Diversificazione Capitale</span>
+                    <span className="text-zinc-500 text-[11px]">Diversificazione capitale</span>
                   </div>
 
                   {/* BARRA MULTI-SEGMENTO */}
@@ -968,7 +968,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
                       <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
-                        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Liquidità Conti</span>
+                        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Liquidità conti</span>
                         <span className="font-bold text-blue-400">{percLiq.toFixed(1)}%</span>
                       </div>
                       <p className="text-sm font-bold text-white">{formatCurrency(totLiquidita, nascondiDati)}</p>
@@ -1008,7 +1008,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                   <Target className="w-4 h-4 text-blue-400" />
-                  Budget Globale Mensile
+                  Budget globale mensile
                 </span>
                 <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
                   budgetTotali.percTot > 100
@@ -1056,7 +1056,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
             <div className="p-4 bg-zinc-950/40 flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Budget Categorie di Spesa
+                Budget categorie di spesa
               </span>
               <span className="text-xs text-zinc-500">Mese corrente</span>
             </div>
@@ -1137,7 +1137,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <Compass className="w-5 h-5 text-blue-400" />
-                  Ripartizione Mensile 50 / 30 / 20
+                  Ripartizione mensile 50 / 30 / 20
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5 capitalize">Mese di {dati503020.meseNome}</p>
               </div>
@@ -1186,7 +1186,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-xs text-blue-400 font-bold uppercase tracking-wider">50% Bisogni</p>
-                    <p className="text-[11px] text-zinc-500">Spesa, Casa, Utenze, Auto</p>
+                    <p className="text-[11px] text-zinc-500">Spesa, casa, utenze, auto</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                     dati503020.percBisogni <= 50 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
@@ -1206,7 +1206,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-xs text-amber-400 font-bold uppercase tracking-wider">30% Desideri</p>
-                    <p className="text-[11px] text-zinc-500">Ristoranti, Svago, Shopping</p>
+                    <p className="text-[11px] text-zinc-500">Ristoranti, svago, shopping</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                     dati503020.percDesideri <= 30 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
@@ -1226,7 +1226,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="text-xs text-emerald-400 font-bold uppercase tracking-wider">20% Risparmio</p>
-                    <p className="text-[11px] text-zinc-500">Investimenti, PAC & Fondo</p>
+                    <p className="text-[11px] text-zinc-500">Investimenti, PAC & fondo</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                     dati503020.percRisparmio >= 20 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
@@ -1276,7 +1276,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <div className="space-y-3">
               <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 flex justify-between items-center">
                 <div>
-                  <p className="text-xs text-zinc-400">Impatto Mensile</p>
+                  <p className="text-xs text-zinc-400">Impatto mensile</p>
                   <p className="text-lg font-bold">{formatCurrency(dettaglioCat.mediaMensile, nascondiDati)} / mese</p>
                 </div>
                 <Calendar className="w-6 h-6 text-blue-400" />
@@ -1379,7 +1379,7 @@ function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
             <Target className="w-4 h-4 text-blue-500" />
             Budget Mensile: {categoria.nome}
           </h3>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -1422,7 +1422,7 @@ function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
               type="submit"
               className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs shadow-lg shadow-blue-600/25 transition"
             >
-              Salva Budget
+              Salva budget
             </button>
           </div>
         </form>

@@ -117,7 +117,7 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
         </div>
 
         <div className="space-y-1">
-          <h2 className="text-xl font-bold text-white">App Protetta</h2>
+          <h2 className="text-xl font-bold text-white">App protetta</h2>
           <p className="text-xs text-zinc-400">
             {error
               ? 'PIN errato, riprova'

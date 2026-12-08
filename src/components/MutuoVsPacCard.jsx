@@ -134,7 +134,7 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
               Anticipare il mutuo invece "rende" un {tanNetto.toFixed(2)}% certo{conDetrazione ? ' (il TAN al netto della detrazione)' : ''}.
             </p>
           )}
-          <p className="text-[10px] text-zinc-600">
+          <p className="text-[10px] text-zinc-500">
             Stima: il rendimento degli ETF non è garantito e varia di anno in anno, mentre anticipare il mutuo è un risparmio certo e riduce il rischio.
             {parte.diviso && ' Con il mutuo diviso il calcolo usa le tue rate e il valore attuale della tua parte.'} Non è consulenza finanziaria.
           </p>

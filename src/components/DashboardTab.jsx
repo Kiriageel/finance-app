@@ -658,7 +658,7 @@ export default function DashboardTab({
           <button
             onClick={onOpenSettings}
             className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition"
-            title="Backup & Impostazioni"
+            title="Backup & impostazioni"
           >
             <Settings className="w-4 h-4 text-zinc-300" />
           </button>
@@ -668,7 +668,7 @@ export default function DashboardTab({
       {/* CARD PATRIMONIO NETTO */}
       <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/60 border border-zinc-800 rounded-3xl p-6 shadow-xl">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-zinc-400">Patrimonio Netto</span>
+          <span className="text-sm font-medium text-zinc-400">Patrimonio netto</span>
           <button
             onClick={() => setNascondiDati(!nascondiDati)}
             className="p-2 rounded-xl hover:bg-zinc-800 text-blue-400 transition"
@@ -692,7 +692,7 @@ export default function DashboardTab({
             </div>
             <div className="mt-3 -mx-1" title={nascondiDati ? undefined : andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
               <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#34d399' : '#f87171'} />
-              <div className="flex justify-between text-[10px] text-zinc-600 px-1 mt-0.5">
+              <div className="flex justify-between text-[10px] text-zinc-500 px-1 mt-0.5">
                 <span>{andamento.etichette[0]}</span>
                 <span>oggi</span>
               </div>
@@ -709,12 +709,12 @@ export default function DashboardTab({
                 Safe: <span className="text-emerald-400 font-medium">{formatCurrency(liquiditaLibera, nascondiDati)}</span>
               </p>
             )}
-            <p className="text-[9px] text-blue-400/90 mt-0.5 font-semibold" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
+            <p className="text-[10px] text-blue-400/90 mt-0.5 font-semibold" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
               {stimaBudgetOperativo.isSurplus
                 ? `${formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}/gg (${stimaBudgetOperativo.giorniRimanenti}gg)`
                 : `Budget esaurito (${stimaBudgetOperativo.giorniRimanenti}gg)`}
             </p>
-            <p className="text-[9px] text-emerald-400/80 mt-0.5 font-medium" title="Copertura spese impreviste in assenza di entrate">
+            <p className="text-[10px] text-emerald-400/80 mt-0.5 font-medium" title="Copertura spese impreviste in assenza di entrate">
               🛡️ {mesiFondoEmergenza} mesi cuscinetto
             </p>
           </div>
@@ -830,7 +830,7 @@ export default function DashboardTab({
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-bold text-white">Backup di {new Date().toLocaleDateString('it-IT', { month: 'long' })}</span>
-              <span className="block text-xs text-zinc-400">Un tocco per salvare una copia su Google Drive o File</span>
+              <span className="block text-xs text-zinc-400">Un tocco per salvare una copia su Google Drive o file</span>
             </span>
           </span>
           <button
@@ -1079,7 +1079,7 @@ export default function DashboardTab({
                   }`}
                 >
                   <span>{tag}</span>
-                  <span className={`text-[9px] px-1.5 py-0.2 rounded-full ${active ? 'bg-blue-700 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-blue-700 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
                     {count}
                   </span>
                 </button>
@@ -1092,7 +1092,7 @@ export default function DashboardTab({
         {showFiltri && (
           <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-in fade-in duration-150">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Filtra Movimenti</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Filtra movimenti</span>
               {filtriAttiviCount > 0 && (
                 <button
                   onClick={resetFiltri}
@@ -1140,7 +1140,7 @@ export default function DashboardTab({
 
               {/* Tipo */}
               <div>
-                <label className="text-[11px] text-zinc-400 block mb-1">Tipo Movimento</label>
+                <label className="text-[11px] text-zinc-400 block mb-1">Tipo movimento</label>
                 <select
                   value={filtroTipo}
                   onChange={e => {
@@ -1150,9 +1150,9 @@ export default function DashboardTab({
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs focus:outline-none focus:border-blue-500"
                 >
                   <option value="tutti">Tutti i tipi</option>
-                  <option value="uscite">Solo Uscite (Spese)</option>
-                  <option value="entrate">Solo Entrate</option>
-                  <option value="giroconti">Solo Giroconti</option>
+                  <option value="uscite">Solo uscite (spese)</option>
+                  <option value="entrate">Solo entrate</option>
+                  <option value="giroconti">Solo giroconti</option>
                 </select>
               </div>
 
@@ -1341,8 +1341,8 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h3 className="font-bold text-lg">Modifica Transazione</h3>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400">
+          <h3 className="font-bold text-lg">Modifica transazione</h3>
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
             <X className="w-5 h-5" />
           </button>
         </div>

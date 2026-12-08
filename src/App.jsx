@@ -821,7 +821,7 @@ export default function App() {
         <button
           onClick={() => setShowAddTx(true)}
           className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
-          aria-label="Nuova Transazione"
+          aria-label="Nuova transazione"
         >
           <Plus className="w-7 h-7" />
         </button>

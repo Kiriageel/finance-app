@@ -297,7 +297,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
           <div className="w-10 h-1.5 rounded-full bg-zinc-600 mx-auto mb-4 md:hidden" />
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold text-white tracking-tight">Nuova Operazione</h3>
+              <h3 className="text-xl font-bold text-white tracking-tight">Nuova operazione</h3>
               <p className="text-xs text-zinc-400">Registra un movimento nei tuoi conti</p>
             </div>
             <button

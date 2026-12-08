@@ -255,16 +255,16 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
               <Upload className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-white">Importa Estratto Conto</h3>
-              <p className="text-xs text-zinc-400">CSV da Revolut, Banche italiane, carte di credito</p>
+              <h3 className="font-bold text-lg text-white">Importa estratto conto</h3>
+              <p className="text-xs text-zinc-400">CSV da Revolut, banche italiane, carte di credito</p>
             </div>
           </div>
-          <button onClick={onClose}><X className="w-5 h-5 text-zinc-400" /></button>
+          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
 
         {/* SELEZIONE CONTO DESTINAZIONE */}
         <div className="space-y-1">
-          <label className="text-xs text-zinc-400 block font-medium">Conto di Destinazione</label>
+          <label className="text-xs text-zinc-400 block font-medium">Conto di destinazione</label>
           <select
             value={contoId}
             onChange={e => setContoId(e.target.value)}
@@ -325,7 +325,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
                 {senzaCategoria > 0 && <p className="text-[10px] text-zinc-500 mt-0.5">{senzaCategoria} senza categoria riconosciuta (modificabili dopo)</p>}
               </div>
               <div className="text-right">
-                <p className="text-xs text-zinc-400 font-medium">Delta Totale</p>
+                <p className="text-xs text-zinc-400 font-medium">Delta totale</p>
                 <p className={`text-base font-bold ${totaleImporto >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                   {totaleImporto >= 0 ? '+' : ''}{formatCurrency(totaleImporto)}
                 </p>
@@ -342,7 +342,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
                       <div className="flex items-center gap-1.5">
                         <p className="font-medium text-zinc-200 truncate">{r.nota}</p>
                         {r.categoria_nome && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold shrink-0 flex items-center gap-0.5">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold shrink-0 flex items-center gap-0.5">
                             <Sparkles className="w-2.5 h-2.5" /> {r.categoria_nome}
                           </span>
                         )}
