@@ -13,6 +13,8 @@ import Detrazione730Banner from './Detrazione730Banner';
 import MutuoVsPacCard from './MutuoVsPacCard';
 import { leggiDivisioneMutuo } from '../utils/cointestato';
 import { eseguitaNelMese } from '../utils/automazioni';
+import { leggiPiani, rateNelMese, CHIAVE_SCADENZE_IRREGOLARI } from '../utils/scadenzeIrregolari';
+import ScadenzeIrregolariCard from './ScadenzeIrregolariCard';
 
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
@@ -32,6 +34,13 @@ export default function ContiTab({
   const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null); // numero del giorno selezionato
   const [anticipoInCorso, setAnticipoInCorso] = useState(null); // id dell'automazione in anticipo
+  // Scadenze irregolari (condominio, bollette): preferenza sincronizzata, usata dal calendario e dalla card
+  const [pianiIrregolari, setPianiIrregolari] = useState(leggiPiani);
+  const [rataInPagamento, setRataInPagamento] = useState(null);
+  function cambiaPianiIrregolari(next) {
+    setPianiIrregolari(next);
+    salvaImpostazione(CHIAVE_SCADENZE_IRREGOLARI, JSON.stringify(next));
+  }
 
   // Configurazione Mutuo Personale (Default: 140k stipulato il 28/04/2025 a 30 anni, 2.83% TAEG/TAN, rata 567.50€)
   const [mutuoConfig, setMutuoConfig] = useState(() => {
@@ -192,13 +201,28 @@ export default function ContiTab({
       }
     });
 
+    // Rate delle scadenze irregolari che cadono in questo mese
+    const irregolari = rateNelMese(pianiIrregolari, annoCorrente, meseCorrente);
+    for (const [g, voci] of Object.entries(irregolari)) {
+      for (const { piano, rata } of voci) {
+        mappaGiorni[g]?.push({
+          id: rata.id,
+          nome: piano.nome,
+          importo: rata.pagata ? rata.pagata.importo : (rata.importo || 0),
+          frequenza: rata.importo || rata.pagata ? 'scadenza irregolare' : 'importo da definire',
+          irregolare: true,
+          fatta: Boolean(rata.pagata)
+        });
+      }
+    }
+
     return {
       giorniNelMese,
       offsetLunedi,
       mappaGiorni,
       nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     };
-  }, [speseRicorrenti]);
+  }, [speseRicorrenti, pianiIrregolari]);
 
   // Addebiti del giorno selezionato, sempre dai dati aggiornati (dopo un anticipo si vede subito "già eseguito")
   const dettaglioGiorno = giornoDettaglio ? (calendarioScadenze.mappaGiorni[giornoDettaglio] || []) : [];
@@ -470,7 +494,7 @@ export default function ContiTab({
                         {addebiti.slice(0, 3).map((a, i) => (
                           <span
                             key={i}
-                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
+                            className={`w-1.5 h-1.5 rounded-full ${a.fatta ? 'bg-emerald-500/60' : a.irregolare ? 'bg-violet-400' : a.conto_destinazione_id ? 'bg-blue-400' : 'bg-amber-400'}`}
                           />
                         ))}
                       </div>
@@ -499,13 +523,22 @@ export default function ContiTab({
                     <div className="min-w-0">
                       <p className={`font-semibold truncate ${a.fatta ? 'text-zinc-400' : 'text-zinc-200'}`}>{a.nome}</p>
                       <p className="text-[10px] text-zinc-500">
-                        {a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
-                        {a.fatta && <> • <span className="text-emerald-400">già eseguito questo mese</span></>}
+                        {a.irregolare ? 'Piano di scadenze' : a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
+                        {a.fatta && <> • <span className="text-emerald-400">{a.irregolare ? 'pagata' : 'già eseguito questo mese'}</span></>}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className={`font-bold ${a.fatta ? 'text-zinc-500 line-through' : 'text-white'}`}>-{formatCurrency(a.importo, nascondiDati)}</span>
-                      {!a.fatta && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
+                      {!a.fatta && a.irregolare && (
+                        <button
+                          type="button"
+                          onClick={() => setRataInPagamento(a.id)}
+                          className="px-2.5 py-2 rounded-lg bg-violet-500/15 text-violet-300 font-semibold"
+                        >
+                          Paga
+                        </button>
+                      )}
+                      {!a.fatta && !a.irregolare && onAnticipa && new Date(a.data_prossima_scadenza) > new Date() && (
                         <button
                           type="button"
                           onClick={() => anticipa(a)}
@@ -522,6 +555,20 @@ export default function ContiTab({
               </div>
             </div>
           )}
+
+          <div className="pt-2 border-t border-zinc-800">
+            <ScadenzeIrregolariCard
+              piani={pianiIrregolari}
+              onCambia={cambiaPianiIrregolari}
+              conti={conti}
+              categorie={categorie}
+              inPagamento={rataInPagamento}
+              setInPagamento={setRataInPagamento}
+              nascondiDati={nascondiDati}
+              onPatch={onPatch}
+              notify={notify}
+            />
+          </div>
         </div>
       )}
 

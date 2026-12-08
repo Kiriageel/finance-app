@@ -12,6 +12,7 @@ import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
+import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
 import ManigliaFoglio from './ManigliaFoglio';
 import SelettoreCategoria from './SelettoreCategoria';
 import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-react';
@@ -134,7 +135,9 @@ export default function DashboardTab({
       .reduce((tot, s) => tot + Number(s.importo || 0), 0);
   }, [ricAnalisi]);
 
-  const liquiditaLibera = saldoConti - speseRimanentiMese;
+  // Scadenze irregolari (condominio, bollette): lette al montaggio del tab, già aggiornate dalla sincronizzazione
+  const pianiIrregolari = useMemo(() => leggiPiani(), []);
+  const liquiditaLibera = saldoConti - speseRimanentiMese - totaleDaPagareNelMese(pianiIrregolari);
 
   // Modello di Cash Flow Operativo e Budget Giornaliero Sostenibile (esclude outlier come auto da 22.000€)
   const stimaBudgetOperativo = useMemo(() => {
@@ -303,8 +306,16 @@ export default function DashboardTab({
           labelDiff: diffDays === 0 ? 'Oggi' : diffDays === 1 ? 'Domani' : `Tra ${diffDays} giorni`
         };
       })
+      .concat(rateDaPagare(pianiIrregolari, oggi, 7).map(({ piano, rata, giorni }) => ({
+        id: rata.id,
+        nome: piano.nome,
+        importo: rata.importo,
+        irregolare: true,
+        diffDays: giorni,
+        labelDiff: giorni < 0 ? 'In ritardo' : giorni === 0 ? 'Oggi' : giorni === 1 ? 'Domani' : `Tra ${giorni} giorni`
+      })))
       .sort((a, b) => a.diffDays - b.diffDays);
-  }, [speseRicorrenti]);
+  }, [speseRicorrenti, pianiIrregolari]);
 
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
@@ -959,7 +970,7 @@ export default function DashboardTab({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <Calendar className="w-4 h-4 text-amber-400" />
-              Spese Fisse in Scadenza (Prossimi 7 giorni)
+              Spese in scadenza (prossimi 7 giorni)
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
               {speseInScadenza.length} {speseInScadenza.length === 1 ? 'spesa' : 'spese'}
@@ -970,8 +981,10 @@ export default function DashboardTab({
               <div key={s.id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
                 <span className="text-zinc-200 font-medium">{s.nome}</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-amber-400/80 font-medium">{s.labelDiff}</span>
-                  <span className="font-bold text-white">{formatCurrency(s.importo, nascondiDati)}</span>
+                  <span className={`text-[10px] font-medium ${s.diffDays < 0 ? 'text-red-400' : 'text-amber-400/80'}`}>{s.labelDiff}</span>
+                  {s.irregolare && !s.importo
+                    ? <span className="text-[11px] text-zinc-400 italic">importo da inserire</span>
+                    : <span className="font-bold text-white">{formatCurrency(s.importo, nascondiDati)}</span>}
                 </div>
               </div>
             ))}

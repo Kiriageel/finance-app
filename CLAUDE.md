@@ -35,6 +35,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/reportMensile.js` + `ReportMensileModal.jsx` (lazy) | Report mensile: numeri in locale (`calcolaReportMensile`, puro) + commento Gemini su richiesta |
 | `src/utils/notifiche.js` + `api/notifiche.js` | Web Push: iscrizione per dispositivo (tabella `push_iscrizioni`); cron Vercel giornaliero 17:00 UTC; logica pura in `api/_pianifica.js`. Env Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` |
 | `src/utils/automazioni.js` | `movimentiScadenza` (movimenti di una scadenza: usata dal ciclo automatico di App e da "Fatto oggi" nello scadenzario, che anticipa la scadenza a oggi e passa alla successiva con lo stesso compare-and-swap), `eseguitaNelMese`, `anticipabile` |
+| `src/utils/scadenzeIrregolari.js` + `ScadenzeIrregolariCard.jsx` | Piani di scadenze con date e importi a mano (condominio, bollette; importo anche "da definire"): niente addebito automatico, l'utente registra il pagamento (`registraOAccoda`, nota `Scadenza: <piano>`). Salvati nella preferenza sincronizzata `_scadenze_irregolari`; compaiono nello Scadenzario (viola), negli avvisi a 7 giorni e nella liquidità libera della Dashboard |
 | `src/utils/budget.js` | `avvisiBudget`: soglie 80%/100% superate dai movimenti appena aggiunti (chiamata in `onPatch`) |
 | `src/utils/backup.js` | Backup JSON completo (versione 2: con id), `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata). Ripristino: `preparaRipristino` (pura, id/nomi → righe) + `ripristinaBackup` (RPC `ripristina_backup`, tutto o niente; ripiego dal client). Prima del ripristino copia dei dati in IndexedDB (`salvaCopiaRipristino`) per tornare indietro. Ogni campo nuovo di una tabella va aggiunto a backup, `preparaRipristino` e alla funzione SQL: lo verifica `test-ripristino.mjs` |
 | `src/utils/categorizer.js` | `creaSuggeritore(transazioni, categorie)`: categoria suggerita dalla nota imparando dallo storico (poi regole fisse). Usato dal pannello "+" e dall'import CSV |
@@ -91,5 +92,5 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup`, `_conti_cointestati`, `_divisione_mutuo` (sincronizzate) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup`, `_conti_cointestati`, `_divisione_mutuo`, `_scadenze_irregolari` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_errori_in_coda` (errori da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_report_mensili`, `_report_visto`, `nascondiDati`.

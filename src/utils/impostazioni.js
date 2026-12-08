@@ -21,7 +21,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_colori_conti',
   'finance_app_ultimo_backup',
   'finance_app_conti_cointestati',
-  'finance_app_divisione_mutuo'
+  'finance_app_divisione_mutuo',
+  'finance_app_scadenze_irregolari'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }

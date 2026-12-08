@@ -19,7 +19,8 @@ const TEST = [
   ['test-mutuo.mjs', url('src/utils')],
   ['test-collezione.mjs', url('src/utils')],
   ['test-etf.mjs', url('src/utils')],
-  ['test-automazioni.mjs', url('src/utils')]
+  ['test-automazioni.mjs', url('src/utils')],
+  ['test-scadenze-irregolari.mjs', url('src/utils')]
 ];
 
 let falliti = 0;
