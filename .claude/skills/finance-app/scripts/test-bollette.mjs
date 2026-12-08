@@ -76,6 +76,7 @@ verifica('codice: 64 cifre esadecimali, sempre diverso', /^[a-f0-9]{64}$/.test(a
 verifica('impronta SHA-256 nota', await app.improntaCodice('abc') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 const s = app.scriptApps({ url: 'https://esempio.app', codice: 'f'.repeat(64) });
 verifica('script con URL, codice e funzione installa', s.includes("URL_APP = 'https://esempio.app'") && s.includes('f'.repeat(64)) && s.includes('function installa()') && s.includes('/api/bollette'));
+verifica('script: import dello storico senza limite di 90 giorni e invio a blocchi da 30', s.includes('function importaStorico()') && /RICERCA_STORICO = '[^']*-label:FinanceApp'/.test(s) && !/RICERCA_STORICO = '[^']*newer_than/.test(s) && s.includes('messaggi.slice(i, i + 30)'));
 
 // --- analisi per statistiche e report ---
 const fb = (fornitura, data_emissione, importo) => ({ fornitura, data_emissione, importo, scadenza: data_emissione });

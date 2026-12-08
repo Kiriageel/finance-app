@@ -185,6 +185,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                   <li>Dal PC apri <strong className="text-zinc-200">script.google.com</strong> → Nuovo progetto, cancella il testo presente e incolla.</li>
                   <li>Salva, scegli la funzione <strong className="text-zinc-200">installa</strong> e premi <strong className="text-zinc-200">Esegui</strong>; consenti l'accesso a Gmail.</li>
                   <li>Fatto: ogni 6 ore lo script controlla le nuove bollette.</li>
+                  <li>Per i confronti con gli anni passati: scegli <strong className="text-zinc-200">importaStorico</strong> e premi Esegui una volta. Le fatture già scadute entrano solo nelle statistiche, senza movimenti.</li>
                 </ol>
                 <textarea
                   readOnly

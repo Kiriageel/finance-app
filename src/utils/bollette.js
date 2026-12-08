@@ -80,31 +80,63 @@ export async function improntaCodice(codice) {
 export function scriptApps({ url, codice }) {
   return `// FinanceApp — bollette dalle email (Illumia). Incolla tutto in un nuovo progetto su script.google.com,
 // salva, scegli la funzione "installa" e premi Esegui (la prima volta Google chiede il permesso di leggere Gmail).
+// Per i confronti con gli anni passati esegui UNA volta anche "importaStorico": legge le fatture più vecchie.
 // Il codice qui sotto è personale: non condividerlo. Se lo perdi, rigeneralo dall'app.
 const URL_APP = '${url}';
 const CODICE = '${codice}';
 const RICERCA = 'from:(illumia.it) subject:(fattura) newer_than:90d -label:FinanceApp';
+const RICERCA_STORICO = 'from:(illumia.it) subject:(fattura) -label:FinanceApp';
 
-function controllaBollette() {
+// Invia all'app le email dei thread (a blocchi da 30) e li etichetta. Ritorna { registrate, scartate }.
+function inviaThread(thread) {
   const etichetta = GmailApp.getUserLabelByName('FinanceApp') || GmailApp.createLabel('FinanceApp');
-  const thread = GmailApp.search(RICERCA, 0, 20);
-  if (!thread.length) return;
   const messaggi = [];
   thread.forEach(t => t.getMessages().forEach(m => messaggi.push({
     id: m.getId(), mittente: m.getFrom(), oggetto: m.getSubject(), data: m.getDate().toISOString(), testo: m.getPlainBody()
   })));
-  const r = UrlFetchApp.fetch(URL_APP + '/api/bollette', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + CODICE },
-    payload: JSON.stringify({ messaggi: messaggi.slice(0, 30) })
-  });
-  if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
-  thread.forEach(t => t.addLabel(etichetta));
-  const esito = JSON.parse(r.getContentText());
-  // Un'email non riconosciuta fa fallire l'esecuzione: Google te lo segnala per email.
-  if (esito.scartate && esito.scartate.length) {
-    throw new Error('FinanceApp: email da controllare a mano → ' + esito.scartate.map(s => s.oggetto + ' (' + s.motivo + ')').join('; '));
+  const esito = { registrate: 0, scartate: [] };
+  for (let i = 0; i < messaggi.length; i += 30) {
+    const r = UrlFetchApp.fetch(URL_APP + '/api/bollette', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + CODICE },
+      payload: JSON.stringify({ messaggi: messaggi.slice(i, i + 30) })
+    });
+    if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
+    const parziale = JSON.parse(r.getContentText());
+    esito.registrate += parziale.registrate || 0;
+    esito.scartate = esito.scartate.concat(parziale.scartate || []);
   }
+  thread.forEach(t => t.addLabel(etichetta));
+  return esito;
+}
+
+const elencoScartate = (s) => s.map(x => x.oggetto + ' (' + x.motivo + ')').join('; ');
+
+function controllaBollette() {
+  const thread = GmailApp.search(RICERCA, 0, 20);
+  if (!thread.length) return;
+  const esito = inviaThread(thread);
+  // Un'email non riconosciuta fa fallire l'esecuzione: Google te lo segnala per email.
+  if (esito.scartate.length) throw new Error('FinanceApp: email da controllare a mano → ' + elencoScartate(esito.scartate));
+}
+
+// Da eseguire a mano, una volta: importa tutte le fatture ancora in Gmail. Quelle già scadute entrano come
+// "precedenti al collegamento" (solo per statistiche e confronti: nessun movimento). Se si ferma per il
+// tempo massimo di Google, rieseguila: riparte da dove era rimasta.
+function importaStorico() {
+  const inizio = Date.now();
+  let registrate = 0;
+  let scartate = [];
+  let finito = false;
+  while (Date.now() - inizio < 4.5 * 60 * 1000) {
+    const thread = GmailApp.search(RICERCA_STORICO, 0, 20);
+    if (!thread.length) { finito = true; break; }
+    const esito = inviaThread(thread);
+    registrate += esito.registrate;
+    scartate = scartate.concat(esito.scartate);
+  }
+  console.log('Bollette importate: ' + registrate + (finito ? ' — finito.' : ' — non ancora finito: esegui di nuovo importaStorico.'));
+  if (scartate.length) console.log('Email non riconosciute (' + scartate.length + '): ' + elencoScartate(scartate));
 }
 
 function installa() {
