@@ -19,14 +19,12 @@ import PinLockScreen from './components/PinLockScreen';
 import ErrorBoundary from './components/ErrorBoundary';
 import DashboardTab from './components/DashboardTab';
 import AggiungiTransazioneModal from './components/AggiungiTransazioneModal';
-import ContiTab from './components/ContiTab';
-import InvestimentiTab from './components/InvestimentiTab';
 import { avvisiBudget } from './utils/budget';
 import { leggiCointestati, saldoPersonale, transazioniPersonali, ricorrentiPersonali } from './utils/cointestato';
 import { salvaBackup } from './utils/backup';
 
-// I tab che usano Recharts (~560 KB) vengono caricati solo quando servono:
-// l'avvio dell'app e la Dashboard restano leggeri.
+// Tutti i tab tranne la Dashboard vengono caricati solo quando servono (e precaricati
+// in background appena il browser è libero): l'avvio dell'app resta leggero.
 // Dopo un nuovo deploy i chunk con l'hash vecchio non esistono più: se il caricamento fallisce
 // ricarichiamo la pagina UNA volta per prendere la versione aggiornata.
 const conRicaricaSeObsoleto = (loader) => () =>
@@ -45,6 +43,8 @@ const importImpostazioni = conRicaricaSeObsoleto(() => import('./components/Impo
 const StatisticheTab = lazy(importStatistiche);
 const ReportMensileModal = lazy(conRicaricaSeObsoleto(() => import('./components/ReportMensileModal')));
 const ImpostazioniTab = lazy(importImpostazioni);
+const ContiTab = lazy(conRicaricaSeObsoleto(() => import('./components/ContiTab')));
+const InvestimentiTab = lazy(conRicaricaSeObsoleto(() => import('./components/InvestimentiTab')));
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home', icon: Home },
@@ -614,6 +614,8 @@ export default function App() {
     const ric = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
     const handle = ric(() => {
       // Precaricamento "best effort": se fallisce (es. offline) ci riproverà il lazy al click
+      import('./components/ContiTab').catch(() => {});
+      import('./components/InvestimentiTab').catch(() => {});
       import('./components/StatisticheTab').catch(() => {});
       import('./components/ImpostazioniTab').catch(() => {});
     });

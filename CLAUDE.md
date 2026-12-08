@@ -28,7 +28,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/components/RigaTransazione.jsx` | Riga movimento (memo): swipe destra = duplica, sinistra = elimina, tocco = modifica; pulsanti solo con mouse |
 | `src/utils/aspetto.js` | Icona/colore di categoria (dedotti dal nome) e colore dei conti: usali ovunque si mostrino categorie/conti |
 | `src/utils/date.js` | `avanzaScadenza`, `importoMensile`, `meseCorrenteYM` |
-| `src/utils/etf.js` | `riepilogoETF`, `ultimoPrezzoEseguito` |
+| `src/utils/etf.js` | `riepilogoETF`, `ultimoPrezzoEseguito`; vendita con tasse al 26% sul PMC: `simulaVendita`, `quotePerNetto`, `confrontaVenditaPerNetto` (usate nel dettaglio ETF, sezione Vendita) |
 | `supabase_schema.sql` + `supabase/migrations/*.sql` | Schema; le migrazioni vanno eseguite a mano nel SQL Editor di Supabase |
 | `public/sw.js` | Service worker (shell + `/assets` in cache; Supabase e `/api` mai in cache). Cambi a icone/shell → alza `VERSIONE` |
 | `src/utils/aiAdvisor.js` | Gemini: `chiamaGeminiJSON(prompt)` (riusala per ogni nuova funzione AI), checkup, `valutaRebalancingAI` |
@@ -41,7 +41,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `src/utils/cointestato.js` + `ContoCointestatoSezione.jsx` + `DivisioneMutuoCard.jsx` + `VersamentoCapitaleDivisione.jsx` | Conti cointestati (quota %, partner), divisione del mutuo con quote diverse e simulazione di un versamento di capitale di uno dei due (`simulaVersamentoCapitale`: riduce la quota di chi versa di capitale + interessi risparmiati). App passa a Statistiche/Report/budget `transazioniAnalisi`/`ricorrentiAnalisi`/`contiAnalisi` (importi alla tua quota); lista movimenti e saldi restano reali |
 | `src/utils/mutuo.js` + `Detrazione730Banner.jsx` + `MutuoVsPacCard.jsx` | Interessi per anno solare e rimborso 730 stimato (19%, tetto 4.000 € diviso per quota di intestazione `mutuo_config.quotaDetrazione`); confronto "continuo il PAC" vs "PAC sul mutuo" a pari esborso fino all'ultima rata, con rendimento di pareggio |
-| `src/utils/collezione.js` + `RivalutaSerieModal.jsx` | Collezione: link di ricerca prezzo già compilati (Cardmarket per gioco riconosciuto, eBay solo venduti, Google), "Rivaluta in serie" un oggetto alla volta dal più vecchio; "Invariato" registra comunque una valutazione nello storico. Nessuna API a pagamento |
+| `src/utils/collezione.js` + `RivalutaSerieModal.jsx` | Collezione: link di ricerca prezzo già compilati (Cardmarket per gioco riconosciuto, eBay solo venduti, Google), "Rivaluta in serie" un oggetto alla volta dal più vecchio; "Invariato" registra comunque una valutazione nello storico. Nessuna API a pagamento. `serieValoreCollezione` + `GraficoCollezione.jsx` (lazy): valore a fine mese vs speso |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
 
 ## Regole del dominio (non ovvie)
@@ -73,7 +73,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 2. **Preferenze sincronizzabili** (elenco `CHIAVI_SINCRONIZZATE`): scrivere con `salvaImpostazione(chiave, valore)`,
    mai `localStorage.setItem`. Non sincronizzare dati del dispositivo (PIN, biometria, blocco automatico, ultimo conto).
    La chiave Gemini invece È sincronizzata (scelta dell'utente; la riga è protetta da RLS).
-3. **Recharts** (~430 KB) solo in componenti caricati con `React.lazy`. Verifica dopo la build che
+3. **Recharts** (~430 KB) solo in componenti caricati con `React.lazy`. Tutti i tab tranne la Dashboard sono lazy
+   (precaricati in `requestIdleCallback` da App): non importarli in modo statico. Verifica dopo la build che
    `dist/index.html` precarichi solo `vendor-react`, `vendor-supabase`, `vendor-icons`.
 4. Nuove funzioni SQL: in un **nuovo** file `supabase/migrations/AAAAMMGG_descrizione.sql`, idempotente
    (`create or replace`, `if not exists`), `security invoker`, `grant … to authenticated`. Il client deve

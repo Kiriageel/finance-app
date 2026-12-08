@@ -8,7 +8,7 @@ import { formatCurrency, formatDateIT, getCollectibleIcon } from '../utils/forma
 import { assertOk, parseDecimal } from '../utils/db';
 import { registraMovimenti } from '../utils/operazioni';
 import { importoMensile } from '../utils/date';
-import { riepilogoETF } from '../utils/etf';
+import { riepilogoETF, simulaVendita, quotePerNetto, confrontaVenditaPerNetto } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalancing } from '../utils/aiAdvisor';
 import ManigliaFoglio from './ManigliaFoglio';
@@ -17,6 +17,7 @@ import { linkPrezzo, ordinePerRivalutazione, ultimaValutazione } from '../utils/
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
+const GraficoCollezione = lazy(() => import('./GraficoCollezione'));
 
 const GIORNI_PROMEMORIA_VALUTAZIONE = 180;
 
@@ -300,6 +301,12 @@ export default function InvestimentiTab({
               </span>
             </div>
           </div>
+
+          {invFisici.length > 0 && (
+            <Suspense fallback={<div className="h-56 rounded-2xl bg-zinc-950/60 border border-zinc-800 animate-pulse" />}>
+              <GraficoCollezione items={invFisici} nascondiDati={nascondiDati} />
+            </Suspense>
+          )}
 
           {/* Selettore In Collezione vs Venduti */}
           <div className="flex items-center justify-between gap-2">
@@ -818,6 +825,10 @@ export default function InvestimentiTab({
           etf={invFinanziari.find(e => e.id === selectedETF.id) || selectedETF}
           conti={conti}
           valutaLive={valuteLive[selectedETF.simbolo] || 'EUR'}
+          prezzoLive={riepiloghiETF.get(selectedETF.id)?.prezzo || 0}
+          altriETF={invFinanziari
+            .filter(e => e.id !== selectedETF.id)
+            .map(e => ({ id: e.id, simbolo: e.simbolo, ...riepiloghiETF.get(e.id) }))}
           nascondiDati={nascondiDati}
           onClose={() => setSelectedETF(null)}
           onRefresh={onRefresh}
@@ -1261,7 +1272,7 @@ function AddETFModal({ onClose, onSaved, notify }) {
   );
 }
 
-function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, onClose, onRefresh, notify }) {
+function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0, altriETF = [], nascondiDati, onClose, onRefresh, notify }) {
   const [modalita, setModalita] = useState('acquisto'); // 'acquisto' | 'vendita'
 
   // Input Acquisto
@@ -1271,12 +1282,32 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
 
   // Input Vendita
   const [quoteVendita, setQuoteVendita] = useState('');
-  const [prezzoVendita, setPrezzoVendita] = useState('');
+  const [prezzoVendita, setPrezzoVendita] = useState(() => (prezzoLive > 0 ? String(Math.round(prezzoLive * 10000) / 10000) : ''));
   const [contoAccredito, setContoAccredito] = useState(conti[0]?.id || '');
+  const [nettoDesiderato, setNettoDesiderato] = useState('');
+  // Regime amministrato: il broker trattiene il 26% sulla plusvalenza e accredita il netto
+  const [tasseTrattenute, setTasseTrattenute] = useState(true);
 
   const movs = (etf.movimenti_etf || []).slice().sort((a, b) => new Date(b.data) - new Date(a.data));
   const quoteTotali = movs.reduce((s, m) => s + Number(m.quantita_comprata || 0), 0);
   const spesoTotale = movs.reduce((s, m) => s + Number(m.importo_investito || 0), 0);
+  const pmcAttuale = quoteTotali > 0 ? spesoTotale / quoteTotali : 0;
+  const prezzoSim = parseDecimal(prezzoVendita, 0);
+  const posizione = { quote: quoteTotali, pmc: pmcAttuale, prezzo: prezzoSim };
+  const simVendita = simulaVendita(posizione, parseDecimal(quoteVendita, 0));
+  const nettoRichiesto = parseDecimal(nettoDesiderato, 0);
+  const quoteBastano = quotePerNetto(posizione, nettoRichiesto).sufficiente;
+  const confrontoETF = nettoRichiesto > 0 && altriETF.length > 0
+    ? confrontaVenditaPerNetto([{ id: etf.id, simbolo: etf.simbolo, ...posizione }, ...altriETF], nettoRichiesto)
+    : [];
+
+  function impostaNetto(valore) {
+    setNettoDesiderato(valore);
+    const n = parseDecimal(valore, 0);
+    if (!(n > 0) || !(prezzoSim > 0)) return;
+    const { quote } = quotePerNetto(posizione, n);
+    if (quote > 0) setQuoteVendita(String(quote));
+  }
 
   async function aggiungiLotto(e) {
     e.preventDefault();
@@ -1318,12 +1349,14 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
     try {
       // Lotto di vendita + accredito sul conto in un'unica operazione atomica
       const accredita = contoAccredito && conti.some(x => x.id === contoAccredito);
+      const sim = simulaVendita({ quote: quoteTotali, pmc, prezzo: prz }, qVendute);
+      const trattieni = tasseTrattenute && sim.tasse > 0;
       await registraMovimenti({
         transazioni: accredita ? [{
           conto_id: contoAccredito,
-          importo: Math.round(ricavo * 100) / 100,
+          importo: trattieni ? sim.netto : Math.round(ricavo * 100) / 100,
           data: new Date(data).toISOString(),
-          nota: `Disinvestimento ETF ${etf.simbolo} (${qVendute.toFixed(4)} quote)`
+          nota: `Disinvestimento ETF ${etf.simbolo} (${qVendute.toFixed(4)} quote)${trattieni ? ` · tasse stimate ${sim.tasse.toFixed(2)} €` : ''}`
         }] : [],
         movimentiEtf: [{
           etf_id: etf.id,
@@ -1335,7 +1368,7 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
       });
 
       setQuoteVendita('');
-      setPrezzoVendita('');
+      setNettoDesiderato('');
       notify('Vendita ETF registrata!');
       onRefresh();
     } catch (err) {
@@ -1473,11 +1506,61 @@ function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', nascondiDati, 
               </div>
             </div>
 
-            {Number(quoteVendita) > 0 && Number(prezzoVendita) > 0 && (
-              <p className="text-xs text-zinc-400">
-                Totale ricavo netto: <strong className="text-white">{formatCurrency(Number(quoteVendita) * Number(prezzoVendita), nascondiDati)}</strong>
-              </p>
+            <div>
+              <label className="text-[10px] text-zinc-400 block mb-0.5">Oppure: voglio incassare netti (€)</label>
+              <input
+                inputMode="decimal"
+                placeholder="Calcola le quote da vendere"
+                value={nettoDesiderato}
+                onChange={e => impostaNetto(e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs"
+              />
+              {nettoRichiesto > 0 && prezzoSim > 0 && !quoteBastano && (
+                <p className="text-[10px] text-amber-400 mt-1">
+                  Le quote di {etf.simbolo} non bastano: vendendole tutte incassi {formatCurrency(simulaVendita(posizione, quoteTotali).netto, nascondiDati)} netti.
+                </p>
+              )}
+            </div>
+
+            {simVendita.quote > 0 && prezzoSim > 0 && (
+              <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs space-y-1">
+                <div className="flex justify-between"><span className="text-zinc-400">Ricavo lordo</span><span>{formatCurrency(simVendita.lordo, nascondiDati)}</span></div>
+                <div className="flex justify-between"><span className="text-zinc-400">Costo al PMC ({formatCurrency(pmcAttuale, nascondiDati)})</span><span>{formatCurrency(simVendita.costo, nascondiDati)}</span></div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">{simVendita.plusvalenza >= 0 ? 'Plusvalenza' : 'Minusvalenza'}</span>
+                  <span className={simVendita.plusvalenza >= 0 ? 'text-emerald-400' : 'text-red-400'}>{formatCurrency(simVendita.plusvalenza, nascondiDati)}</span>
+                </div>
+                <div className="flex justify-between"><span className="text-zinc-400">Tasse stimate (26%)</span><span className="text-red-400">{formatCurrency(-simVendita.tasse, nascondiDati)}</span></div>
+                <div className="flex justify-between pt-1 border-t border-zinc-800 font-bold"><span>Netto stimato</span><span className="text-white">{formatCurrency(simVendita.netto, nascondiDati)}</span></div>
+                {simVendita.plusvalenza < 0 && (
+                  <p className="text-[10px] text-zinc-500 pt-1">
+                    Niente tasse. La minusvalenza di un ETF non si compensa con i guadagni di altri ETF, solo con plusvalenze su azioni, ETC o certificati entro 4 anni.
+                  </p>
+                )}
+              </div>
             )}
+
+            {confrontoETF.length > 1 && (
+              <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs space-y-1.5">
+                <p className="text-zinc-300 font-semibold">Per incassare {formatCurrency(nettoRichiesto, nascondiDati)} netti vendendo da…</p>
+                {confrontoETF.map((r, i) => (
+                  <div key={r.id} className="flex justify-between gap-2">
+                    <span className={r.id === etf.id ? 'text-white font-semibold' : 'text-zinc-400'}>
+                      {i === 0 && r.sufficiente ? '★ ' : ''}{r.simbolo}{r.sufficiente ? '' : ' (quote insufficienti)'}
+                    </span>
+                    <span className={r.tasse > 0 ? 'text-red-400' : 'text-emerald-400'}>tasse {formatCurrency(r.tasse, nascondiDati)}</span>
+                  </div>
+                ))}
+                <p className="text-[10px] text-zinc-500">★ = meno tasse. Vendere da un ETF cambia i pesi del portafoglio: controlla il ribilanciamento.</p>
+              </div>
+            )}
+
+            <label className="flex items-start gap-2 text-[11px] text-zinc-400">
+              <input type="checkbox" checked={tasseTrattenute} onChange={e => setTasseTrattenute(e.target.checked)} className="mt-0.5" />
+              <span>
+                Il broker trattiene le tasse (regime amministrato): sul conto accredito il netto stimato. Se l'ETF contiene titoli di Stato le tasse reali sono un po' più basse: fa fede il fissato bollato.
+              </span>
+            </label>
 
             <button type="submit" className="w-full py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition">
               - Registra Vendita
