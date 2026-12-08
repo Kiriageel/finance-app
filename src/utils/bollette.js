@@ -168,6 +168,34 @@ const cent = (v) => Math.round(v * 100) / 100;
  *   ogni fornitura: { nelMese, stessoMeseAnnoPrima, ultimi12, precedenti12, variazione12, mediaMensile12,
  *                     ultimaFattura: { data, importo } | null, mesi: [{ mese, importo }] (12 mesi) }
  */
+// Sotto questa variazione media annua la spesa è considerata stabile.
+export const SOGLIA_STABILE = 5;
+
+/**
+ * Tendenza su tutti i periodi di 12 mesi disponibili (dal più vecchio al più recente): variazione media
+ * annua composta tra il primo e l'ultimo periodo. null con meno di due periodi completi.
+ */
+export function tendenzaPeriodi(periodi = []) {
+  if (periodi.length < 2) return null;
+  const primo = periodi[0].totale;
+  const ultimo = periodi[periodi.length - 1].totale;
+  if (!(primo > 0) || !(ultimo > 0)) return null;
+  const annua = Math.round((Math.pow(ultimo / primo, 1 / (periodi.length - 1)) - 1) * 1000) / 10;
+  return {
+    stato: annua > SOGLIA_STABILE ? 'aumento' : annua < -SOGLIA_STABILE ? 'diminuzione' : 'stabile',
+    variazioneAnnua: annua,
+    variazioneTotale: Math.round(((ultimo - primo) / primo) * 1000) / 10,
+    anni: periodi.length - 1
+  };
+}
+
+/** "dic 2025 – nov 2026" */
+export function etichettaPeriodo({ inizio, fine }) {
+  const breve = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
+    .toLocaleDateString('it-IT', { month: 'short', year: 'numeric' });
+  return `${breve(inizio)} – ${breve(fine)}`;
+}
+
 export function analisiBollette(bollette = [], { mese } = {}) {
   const valide = bollette.filter(b => /^\d{4}-\d{2}$/.test(meseFattura(b)) && Number(b.importo) > 0);
   if (!valide.length || !/^\d{4}-\d{2}$/.test(mese || '')) return null;
@@ -189,6 +217,16 @@ export function analisiBollette(bollette = [], { mese } = {}) {
     const ultimi12 = somma(ym => ym >= finestra[0] && ym <= mese);
     const precedenti12 = coperto(inizioPrec) ? somma(ym => ym >= inizioPrec && ym <= fineprec) : null;
     const annoPrima = spostaYM(mese, -12);
+    // Andamento su tutto lo storico: periodi di 12 mesi consecutivi che finiscono a `mese`, un anno prima, due…
+    // tenuti solo se interamente coperti dalle bollette di QUESTA fornitura (un periodo a metà sembrerebbe un calo).
+    const primoSuo = sue.map(meseFattura).sort()[0];
+    const periodi = [];
+    for (let k = 0; k < 20; k++) {
+      const fine = spostaYM(mese, -12 * k);
+      const inizio = spostaYM(fine, -11);
+      if (inizio < primoSuo) break;
+      periodi.unshift({ inizio, fine, totale: somma(ym => ym >= inizio && ym <= fine) });
+    }
     const ultima = [...sue].sort((a, b) => String(b.data_emissione || b.scadenza).localeCompare(String(a.data_emissione || a.scadenza)))[0];
     perFornitura[f] = {
       nelMese: somma(ym => ym === mese),
@@ -199,7 +237,9 @@ export function analisiBollette(bollette = [], { mese } = {}) {
       // media sui mesi effettivamente coperti dallo storico (non divide per 12 se ho 3 mesi di dati)
       mediaMensile12: cent(ultimi12 / Math.max(1, finestra.filter(coperto).length)),
       ultimaFattura: ultima ? { data: ultima.data_emissione || ultima.scadenza, importo: Number(ultima.importo) } : null,
-      mesi: finestra.map(ym => ({ mese: ym, importo: somma(x => x === ym) }))
+      mesi: finestra.map(ym => ({ mese: ym, importo: somma(x => x === ym) })),
+      periodi,
+      tendenza: tendenzaPeriodi(periodi)
     };
     tot12 += ultimi12;
     if (precedenti12 !== null) totPrec += precedenti12;
@@ -222,6 +262,19 @@ const nomeMeseBreve = (ym) => {
   return new Date(y, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
 };
 
+const segno = (v) => `${v > 0 ? '+' : ''}${v}%`;
+const NOMI_TENDENZA = { aumento: 'IN AUMENTO', diminuzione: 'IN DIMINUZIONE', stabile: 'STABILE' };
+
+function testoTendenza(d, eur) {
+  if (!d.tendenza) return 'andamento su più anni: servono almeno 24 mesi completi di bollette';
+  const elenco = d.periodi.map((p, i) => {
+    const prima = d.periodi[i - 1];
+    const v = prima && prima.totale > 0 ? ` (${segno(Math.round(((p.totale - prima.totale) / prima.totale) * 1000) / 10)})` : '';
+    return `${etichettaPeriodo(p)} ${eur(p.totale)}${v}`;
+  }).join(', ');
+  return `andamento per periodi di 12 mesi: ${elenco} → ${NOMI_TENDENZA[d.tendenza.stato]} (${segno(d.tendenza.variazioneAnnua)} l’anno in media su ${d.tendenza.anni} anni, soglia di stabilità ±${SOGLIA_STABILE}%)`;
+}
+
 /** Righe del prompt sulle bollette ('' se non ce ne sono). */
 export function testoBollette(analisi, eur) {
   if (!analisi) return '';
@@ -230,7 +283,8 @@ export function testoBollette(analisi, eur) {
       `nel mese ${eur(d.nelMese)}`,
       d.stessoMeseAnnoPrima === null ? 'stesso mese dell’anno prima: storico non disponibile' : `stesso mese dell’anno prima ${eur(d.stessoMeseAnnoPrima)}`,
       `ultimi 12 mesi ${eur(d.ultimi12)} (media ${eur(d.mediaMensile12)} al mese)`,
-      d.precedenti12 === null ? '12 mesi precedenti: storico non disponibile' : `12 mesi precedenti ${eur(d.precedenti12)} (${d.variazione12 > 0 ? '+' : ''}${d.variazione12}%)`
+      d.precedenti12 === null ? '12 mesi precedenti: storico non disponibile' : `12 mesi precedenti ${eur(d.precedenti12)} (${d.variazione12 > 0 ? '+' : ''}${d.variazione12}%)`,
+      testoTendenza(d, eur)
     ];
     return `- ${NOMI_FORNITURA[f] || f}: ${parti.join('; ')}`;
   });

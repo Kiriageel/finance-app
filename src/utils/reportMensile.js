@@ -150,7 +150,7 @@ export async function generaCommentoReport(report) {
   const righeBudget = report.budgetSuperati.map(b => `- ${b.nome}: speso ${eur(b.speso)} su ${eur(b.limite)}`).join('\n') || '- nessuno';
   const righeBollette = testoBollette(report.bollette, eur);
   const regolaBollette = righeBollette
-    ? ' per le bollette tieni conto della stagionalità (il gas costa di più in inverno): confronta con lo stesso mese dell’anno prima e tra periodi di 12 mesi, mai con il mese precedente; se un confronto non è disponibile dillo senza inventarlo;'
+    ? ' per le bollette tieni conto della stagionalità (il gas costa di più in inverno): confronta con lo stesso mese dell’anno prima e tra periodi di 12 mesi, mai con il mese precedente; per luce e gas di’ esplicitamente se la spesa è in aumento, in diminuzione o stabile usando l’andamento per periodi di 12 mesi (tutto lo storico disponibile), e cita le cifre; se un confronto non è disponibile dillo senza inventarlo;'
     : '';
   const sezioneBollette = righeBollette
     ? `\nBOLLETTE LUCE E GAS (fatture per mese di emissione; importi interi della casa):\n${righeBollette}\n`
