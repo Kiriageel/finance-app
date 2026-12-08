@@ -18,7 +18,10 @@ export default defineConfig({
   plugins: [react()],
   // Versione mostrata nel registro errori: commit di Vercel (o "locale" in sviluppo)
   define: {
-    __VERSIONE_APP__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7))
+    __VERSIONE_APP__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7)),
+    // Dominio di produzione (pubblico): lo script delle bollette deve chiamare questo, non l'indirizzo
+    // del singolo deploy, che Vercel protegge con il login (errore 401 "Protected deployment")
+    __URL_PRODUZIONE__: JSON.stringify(process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')
   },
   build: {
     rollupOptions: {

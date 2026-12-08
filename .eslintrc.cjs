@@ -6,7 +6,7 @@ module.exports = {
   settings: { react: { version: '18.3' } },
   plugins: ['react', 'react-hooks'],
   extends: ['eslint:recommended', 'plugin:react/recommended', 'plugin:react/jsx-runtime', 'plugin:react-hooks/recommended'],
-  globals: { __VERSIONE_APP__: 'readonly', PublicKeyCredential: 'readonly' },
+  globals: { __VERSIONE_APP__: 'readonly', __URL_PRODUZIONE__: 'readonly', PublicKeyCredential: 'readonly' },
   ignorePatterns: ['dist', 'node_modules', 'public/sw.js'],
   rules: {
     'react/prop-types': 'off',

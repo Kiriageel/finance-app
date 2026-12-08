@@ -12,6 +12,10 @@ import {
 } from '../utils/bollette';
 import SelettoreCategoria from './SelettoreCategoria';
 
+// Indirizzo che lo script chiamerà: sempre il dominio di produzione (pubblico), anche se l'app è aperta
+// dall'indirizzo di un singolo deploy (protetto da Vercel → 401). In sviluppo: l'indirizzo attuale.
+const urlApp = () => (typeof __URL_PRODUZIONE__ !== 'undefined' && __URL_PRODUZIONE__) || window.location.origin;
+
 const dataBreve = (iso) => {
   const [a, m, g] = String(iso).slice(0, 10).split('-').map(Number);
   return new Date(a, m - 1, g).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -47,7 +51,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
       assertOk(await supabase.from('token_bollette').upsert({ token_hash }, { onConflict: 'user_id' }).select('created_at'));
       const { data } = await supabase.from('token_bollette').select('created_at').maybeSingle();
       setCollegata(data?.created_at || new Date().toISOString());
-      setScript(scriptApps({ url: window.location.origin, codice }));
+      setScript(scriptApps({ url: urlApp(), codice }));
       setCopiato(false);
     } catch (err) {
       notify(err.message || 'Errore nella creazione del codice', 'error');
