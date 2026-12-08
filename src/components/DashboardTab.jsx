@@ -13,6 +13,7 @@ import RigaTransazione from './RigaTransazione';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
 import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
+import { bolletteProssime, totaleBolletteNelMese, NOMI_FORNITURA } from '../utils/bollette';
 import ManigliaFoglio from './ManigliaFoglio';
 import SelettoreCategoria from './SelettoreCategoria';
 import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-react';
@@ -54,7 +55,7 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
 }
 
 export default function DashboardTab({
-  conti, categorie, transazioni, obiettivi, speseRicorrenti = [], transazioniAnalisi, ricorrentiAnalisi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
+  conti, categorie, transazioni, obiettivi, speseRicorrenti = [], bollette = [], transazioniAnalisi, ricorrentiAnalisi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
   nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
   onApriStatistiche, onApriReport, onBackup
 }) {
@@ -137,7 +138,7 @@ export default function DashboardTab({
 
   // Scadenze irregolari (condominio, bollette): lette al montaggio del tab, già aggiornate dalla sincronizzazione
   const pianiIrregolari = useMemo(() => leggiPiani(), []);
-  const liquiditaLibera = saldoConti - speseRimanentiMese - totaleDaPagareNelMese(pianiIrregolari);
+  const liquiditaLibera = saldoConti - speseRimanentiMese - totaleDaPagareNelMese(pianiIrregolari) - totaleBolletteNelMese(bollette);
 
   // Modello di Cash Flow Operativo e Budget Giornaliero Sostenibile (esclude outlier come auto da 22.000€)
   const stimaBudgetOperativo = useMemo(() => {
@@ -314,8 +315,15 @@ export default function DashboardTab({
         diffDays: giorni,
         labelDiff: giorni < 0 ? 'In ritardo' : giorni === 0 ? 'Oggi' : giorni === 1 ? 'Domani' : `Tra ${giorni} giorni`
       })))
+      .concat(bolletteProssime(bollette, oggi, 7).map(b => ({
+        id: `bolletta-${b.id}`,
+        nome: `Bolletta ${b.fornitore} ${NOMI_FORNITURA[b.fornitura] || ''}${b.domiciliata ? ' (addebito automatico)' : ''}`,
+        importo: Number(b.importo),
+        diffDays: b.giorni,
+        labelDiff: b.giorni < 0 ? (b.domiciliata ? 'Da registrare' : 'In ritardo') : b.giorni === 0 ? 'Oggi' : b.giorni === 1 ? 'Domani' : `Tra ${b.giorni} giorni`
+      })))
       .sort((a, b) => a.diffDays - b.diffDays);
-  }, [speseRicorrenti, pianiIrregolari]);
+  }, [speseRicorrenti, pianiIrregolari, bollette]);
 
   const mappaConti = useMemo(() => Object.fromEntries(conti.map(c => [c.id, c])), [conti]);
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);

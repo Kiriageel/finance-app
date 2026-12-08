@@ -131,6 +131,10 @@ Ripristino del backup (`20261209_ripristino_backup.sql`), stessa cartella `$T` c
 `node test-sql-ripristino.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261209_ripristino_backup.sql`
 (due utenti, tutto o niente, id già usati da un altro account → 23505, niente esecuzione senza login).
 
+Bollette da email (`20261210_bollette_email.sql`), stessa cartella `$T` con `test-sql-bollette.mjs` copiato:
+`node test-sql-bollette.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261205_operazioni_atomiche.sql <repo>/supabase/migrations/20261210_bollette_email.sql`
+(server idempotente e senza UPDATE, isolamento utenti, pagamento atomico mai doppio, rollback se il movimento fallisce).
+
 ## 7. Icona dell'app
 Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
 ```bash

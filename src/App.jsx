@@ -9,7 +9,8 @@ import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import { avanzaScadenza } from './utils/date';
 import { movimentiScadenza, anticipabile } from './utils/automazioni';
-import { processaScadenza, svuotaCoda, leggiCoda, patchCoda } from './utils/operazioni';
+import { processaScadenza, svuotaCoda, leggiCoda, patchCoda, pagaBolletta } from './utils/operazioni';
+import { leggiConfigBollette, bolletteDaAddebitare, movimentoBolletta } from './utils/bollette';
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
 import { assegnaColoriCategorie } from './utils/aspetto';
@@ -153,6 +154,11 @@ export default function App() {
   const [cointestati, setCointestati] = useState(leggiCointestati);
 
   const automazioniRunningRef = useRef(false);
+  // Bollette lette dalle email (tabella opzionale: se la migrazione manca l'app continua come prima)
+  const [bollette, setBollette] = useState([]);
+  const [statoBollette, setStatoBollette] = useState('sconosciuto'); // 'attiva' | 'mancante' | 'errore'
+  const bolletteRunningRef = useRef(false);
+  const caricaTuttoRef = useRef(null);
   const loadedUserIdRef = useRef(null);
   const toastTimerRef = useRef(null);
   const invFinanziariRef = useRef([]);
@@ -359,6 +365,46 @@ export default function App() {
     return inviate > 0 || scartate.length > 0;
   }, [notify]);
 
+  // Carica le bollette e, all'avvio, registra quelle domiciliate arrivate a scadenza
+  // (paga_bolletta: prenotazione + movimento in un'unica transazione, niente doppioni tra dispositivi).
+  const caricaBollette = useCallback(async (contiList, addebita = false) => {
+    const res = await supabase.from('bollette').select('*').order('scadenza', { ascending: false }).limit(200);
+    if (res.error) {
+      const mancante = ['42P01', 'PGRST205'].includes(res.error.code) || /does not exist|could not find the table/i.test(res.error.message || '');
+      setStatoBollette(mancante ? 'mancante' : 'errore');
+      if (!mancante) console.warn('[bollette]', res.error.message);
+      return;
+    }
+    const lista = res.data || [];
+    setBollette(lista);
+    setStatoBollette('attiva');
+    if (!addebita || bolletteRunningRef.current || !navigator.onLine) return;
+    const config = leggiConfigBollette();
+    const daFare = bolletteDaAddebitare(lista);
+    if (!daFare.length || !config.conto_id) return;
+
+    bolletteRunningRef.current = true;
+    let registrate = 0;
+    let totale = 0;
+    try {
+      for (const b of daFare) {
+        const tx = movimentoBolletta(b, config, contiList);
+        if (!tx) break;
+        const { eseguita } = await pagaBolletta(b.id, [tx]);
+        if (eseguita) { registrate++; totale += Number(b.importo); }
+      }
+    } catch (err) {
+      console.error(err);
+      notify(err.message || 'Errore nella registrazione delle bollette', 'error');
+    } finally {
+      bolletteRunningRef.current = false;
+    }
+    if (registrate) {
+      notify(`${registrate === 1 ? 'Bolletta domiciliata registrata' : `${registrate} bollette domiciliate registrate`}: ${totale.toFixed(2).replace('.', ',')} €`);
+      await caricaTuttoRef.current?.(false);
+    }
+  }, [notify]);
+
   const caricaTutto = useCallback(async (eseguiAutomazioni = false) => {
     setLoadingData(true);
     try {
@@ -398,6 +444,7 @@ export default function App() {
       setDatiDaCache(false);
 
       aggiornaPrezziETF(etfData);
+      caricaBollette(contiData, eseguiAutomazioni).catch(err => console.warn('[bollette]', err));
 
       if (eseguiAutomazioni && speseData.length > 0 && !automazioniRunningRef.current) {
         await processaSpeseRicorrenti(speseData, contiData, etfData, obData);
@@ -415,7 +462,9 @@ export default function App() {
     }
     // processaSpeseRicorrenti è stabile (useCallback senza dipendenze)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aggiornaPrezziETF, notify, inviaCoda, applicaPatch]);
+  }, [aggiornaPrezziETF, notify, inviaCoda, applicaPatch, caricaBollette]);
+  useEffect(() => { caricaTuttoRef.current = caricaTutto; }, [caricaTutto]);
+  const ricaricaBollette = useCallback(() => caricaBollette(conti, false), [caricaBollette, conti]);
 
   const processaSpeseRicorrenti = useCallback(async (speseList, contiList, etfList, obList) => {
     if (automazioniRunningRef.current) return;
@@ -774,6 +823,7 @@ export default function App() {
                       transazioni={transazioni}
                       obiettivi={obiettivi}
                       speseRicorrenti={speseRicorrenti}
+                      bollette={bollette}
                       transazioniAnalisi={transazioniAnalisi}
                       ricorrentiAnalisi={ricorrentiAnalisi}
                       saldoConti={saldoConti}
@@ -808,6 +858,9 @@ export default function App() {
                       onRefresh={refresh}
                       onPatch={onPatch}
                       onAnticipa={anticipaAutomazione}
+                      bollette={bollette}
+                      statoBollette={statoBollette}
+                      onRicaricaBollette={ricaricaBollette}
                       isOnline={isOnline}
                       notify={notify}
                     />

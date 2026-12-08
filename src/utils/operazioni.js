@@ -267,6 +267,22 @@ export async function processaScadenza({ spesaId, scadenzaAttesa, prossima, tran
   return true;
 }
 
+/**
+ * Paga una bolletta letta dalle email (tabella bollette): la segna pagata e registra i movimenti
+ * in un'unica transazione SQL. Se era già pagata (altro dispositivo) non scrive nulla.
+ * Non usa chiamaRpc: una migrazione bollette mancante non deve spegnere le altre RPC.
+ * @returns {Promise<{eseguita: boolean, patch: object|null}>}
+ */
+export async function pagaBolletta(id, transazioni) {
+  const op = preparaOperazione({ transazioni });
+  const res = await supabase.rpc('paga_bolletta', { p_id: id, p_transazioni: op.transazioni });
+  if (isFunzioneMancante(res.error)) {
+    throw new Error('Esegui su Supabase la migrazione 20261210_bollette_email.sql');
+  }
+  const eseguita = Boolean(assertOk(res));
+  return { eseguita, patch: eseguita ? patchRegistrazione(op) : null };
+}
+
 // ============================================================
 // CODA OFFLINE
 // Le nuove operazioni inserite senza rete vengono salvate sul dispositivo e inviate
