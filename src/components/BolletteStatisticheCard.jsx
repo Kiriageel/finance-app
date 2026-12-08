@@ -5,6 +5,7 @@ import { Flame } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { meseCorrenteYM } from '../utils/date';
 import { analisiBollette, NOMI_FORNITURA } from '../utils/bollette';
+import TendenzaBolletta from './TendenzaBolletta';
 
 const COLORI = { gas: 'bg-orange-400', luce: 'bg-yellow-300', acqua: 'bg-sky-400', altro: 'bg-zinc-400' };
 const iniziale = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)
@@ -55,6 +56,7 @@ export default function BolletteStatisticheCard({ bollette = [], nascondiDati })
             <div className="flex gap-1 text-[10px] text-zinc-500" aria-hidden="true">
               {d.mesi.map(m => <span key={m.mese} className="flex-1 text-center uppercase">{iniziale(m.mese)}</span>)}
             </div>
+            <TendenzaBolletta dati={d} fc={fc} nascondiDati={nascondiDati} />
           </div>
         );
       })}

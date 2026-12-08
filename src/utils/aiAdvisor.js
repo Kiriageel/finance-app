@@ -166,7 +166,7 @@ ISTRUZIONI DI VALUTAZIONE:
    - Diversificazione Patrimonio: valuta il peso di liquidità, ETF e collezionismo sul patrimonio netto.
 2. Considera che i primi giorni del mese mostrano solo entrate provvisorie; basati sul reddito contrattuale consolidato.
 3. Riconosci le entrate o uscite eccezionali come una tantum senza distorcere la gestione ordinaria.${testoUtenze ? `
-4. Se ci sono dati sulle bollette, commenta in uno dei consigli se luce e gas stanno costando di più o di meno: il gas è stagionale, quindi confronta solo con lo stesso mese dell’anno prima o tra periodi di 12 mesi; se lo storico non basta, dillo senza inventare.` : ''}
+4. Se ci sono dati sulle bollette, commenta in uno dei consigli se luce e gas stanno costando di più o di meno (in aumento, in diminuzione o stabili secondo l’andamento per periodi di 12 mesi): il gas è stagionale, quindi confronta solo con lo stesso mese dell’anno prima o tra periodi di 12 mesi; se lo storico non basta, dillo senza inventare.` : ''}
 
 RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, senza blocchi markdown) con questa struttura esatta:
 {

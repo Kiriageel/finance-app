@@ -101,5 +101,23 @@ const testo = app.testoBollette(an, eur);
 verifica('testo per Gemini: confronti mancanti dichiarati, non inventati', testo.includes('Gas: nel mese 80 €') && testo.includes('12 mesi precedenti: storico non disponibile') && testo.includes('Storico bollette disponibile da'), testo);
 verifica('testo per Gemini: vuoto senza bollette', app.testoBollette(null, eur) === '');
 
+// --- andamento su tutto lo storico (periodi di 12 mesi) ---
+const mensili = (fornitura, da, mesi, importo) => Array.from({ length: mesi }, (_, i) => {
+  const d = new Date(Number(da.slice(0, 4)), Number(da.slice(5, 7)) - 1 + i, 10);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-10`;
+  return { fornitura, data_emissione: iso, scadenza: iso, importo: typeof importo === 'function' ? importo(i) : importo };
+});
+// gas: 3 anni completi da dic 2023, 100 → 110 → 121 al mese; luce: solo 20 mesi
+const gas3 = mensili('gas', '2023-12', 36, i => (i < 12 ? 100 : i < 24 ? 110 : 121));
+const luce20 = mensili('luce', '2025-04', 20, 50);
+const at = app.analisiBollette([...gas3, ...luce20], { mese: '2026-11' });
+verifica('andamento: 3 periodi di 12 mesi, dal più vecchio', at.perFornitura.gas.periodi.map(p => `${p.inizio}/${p.fine}:${p.totale}`).join() === '2023-12/2024-11:1200,2024-12/2025-11:1320,2025-12/2026-11:1452', JSON.stringify(at.perFornitura.gas.periodi));
+verifica('andamento: +10% l’anno → in aumento su 2 anni', at.perFornitura.gas.tendenza.stato === 'aumento' && at.perFornitura.gas.tendenza.variazioneAnnua === 10 && at.perFornitura.gas.tendenza.anni === 2 && at.perFornitura.gas.tendenza.variazioneTotale === 21, JSON.stringify(at.perFornitura.gas.tendenza));
+verifica('andamento: periodo incompleto escluso (luce: 20 mesi → 1 periodo, niente tendenza)', at.perFornitura.luce.periodi.length === 1 && at.perFornitura.luce.tendenza === null);
+verifica('tendenza: stabile entro ±5%, diminuzione sotto', app.tendenzaPeriodi([{ totale: 1000 }, { totale: 1040 }]).stato === 'stabile' && app.tendenzaPeriodi([{ totale: 1000 }, { totale: 900 }]).stato === 'diminuzione' && app.tendenzaPeriodi([{ totale: 1000 }]) === null);
+verifica('etichetta periodo', /^dic 2025 – nov 2026$/.test(app.etichettaPeriodo({ inizio: '2025-12', fine: '2026-11' })), app.etichettaPeriodo({ inizio: '2025-12', fine: '2026-11' }));
+const tt = app.testoBollette(at, v => `${v} €`);
+verifica('testo per Gemini: periodi, variazioni e tendenza', tt.includes('1320 € (+10%)') && tt.includes('IN AUMENTO (+10% l’anno in media su 2 anni') && tt.includes('Luce') && tt.includes('servono almeno 24 mesi'), tt);
+
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

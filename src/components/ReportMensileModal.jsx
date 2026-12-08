@@ -12,6 +12,7 @@ import GraficoRisparmio from './GraficoRisparmio';
 import BadgeCategoria from './BadgeCategoria';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { NOMI_FORNITURA } from '../utils/bollette';
+import TendenzaBolletta from './TendenzaBolletta';
 
 /** Bollette luce e gas del mese: confronto con lo stesso mese dell'anno prima e tra finestre di 12 mesi. */
 function SezioneBollette({ analisi, fc, nascondiDati }) {
@@ -34,6 +35,7 @@ function SezioneBollette({ analisi, fc, nascondiDati }) {
               12 mesi: {fc(d.ultimi12)}{d.precedenti12 !== null && <> <Variazione attuale={d.ultimi12} riferimento={d.precedenti12} inverti nascondiDati={nascondiDati} /></>}
             </span>
           </p>
+          <TendenzaBolletta dati={d} fc={fc} nascondiDati={nascondiDati} />
         </div>
       ))}
       <p className="text-[10px] text-zinc-500">Importi interi delle fatture per mese di emissione. Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
