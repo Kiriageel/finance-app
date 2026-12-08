@@ -152,7 +152,7 @@ Analizza con estrema intelligenza e precisione finanziaria la seguente KNOWLEDGE
 --- KNOWLEDGE BASE STORICA TRANSAZIONI (MESI RECENTI) ---
 ${storicoMesiTesto || 'Dati storici ordinari stabili con entrate regolari e risparmio costante.'}
 
-${testoUtenze ? `--- BOLLETTE LUCE E GAS (fatture lette dalle email, importi interi della casa; "nel mese" = ultimo mese concluso) ---
+${testoUtenze ? `--- BOLLETTE LUCE E GAS (email e storico dai movimenti, per mese di pagamento, importi interi della casa; "nel mese" = ultimo mese concluso) ---
 ${testoUtenze}
 
 ` : ''}--- EVENTI STRAORDINARI / OUTLIER MEMORIZZATI ---

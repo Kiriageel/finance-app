@@ -80,7 +80,7 @@ export async function improntaCodice(codice) {
 export function scriptApps({ url, codice }) {
   return `// FinanceApp — bollette dalle email (Illumia). Incolla tutto in un nuovo progetto su script.google.com,
 // salva, scegli la funzione "installa" e premi Esegui (la prima volta Google chiede il permesso di leggere Gmail).
-// Per i confronti con gli anni passati esegui UNA volta anche "importaStorico": legge le fatture più vecchie.
+// Facoltativo: "importaStorico" (una volta) legge anche le fatture più vecchie ancora in Gmail.
 // Il codice qui sotto è personale: non condividerlo. Se lo perdi, rigeneralo dall'app.
 const URL_APP = '${url}';
 const CODICE = '${codice}';
@@ -148,7 +148,8 @@ function installa() {
 }
 
 // ---------------------------------------------------------------------------
-// Analisi per statistiche e report: importi delle fatture per mese di EMISSIONE (fallback: scadenza).
+// Analisi per statistiche e report: importi delle fatture per mese di PAGAMENTO (scadenza), lo stesso
+// criterio delle transazioni registrate a mano, così lo storico dai movimenti e le email sono confrontabili.
 // Il gas è stagionale: i confronti sono con lo stesso mese dell'anno prima e tra finestre di 12 mesi,
 // mai con il mese precedente. Un confronto senza storico sufficiente vale null (non "0 €").
 // ---------------------------------------------------------------------------
@@ -157,7 +158,53 @@ const spostaYM = (ym, delta) => {
   const d = new Date(y, m - 1 + delta, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-const meseFattura = (b) => String(b.data_emissione || b.scadenza || '').slice(0, 7);
+const meseFattura = (b) => String(b.scadenza || b.data_emissione || '').slice(0, 7);
+
+// Riconoscimento delle bollette tra le transazioni (nota + nome categoria): serve un riferimento a bolletta/
+// utenza/fornitore E il tipo di fornitura; "luce e gas" insieme → 'altro' (non si può dividere).
+const RE_CONTESTO = /bollett|utenz|illumia|fornitur|fattur/;
+const RE_GAS = /\bgas\b|metano/;
+const RE_LUCE = /\bluce\b|elettric|energia/;
+
+/** Bollette luce/gas registrate come transazioni (uscite con categoria) → righe nel formato della tabella bollette. */
+export function bolletteDaMovimenti(transazioni = [], categorie = []) {
+  const nomi = new Map(categorie.map(c => [c.id, c.nome || '']));
+  const risultato = [];
+  for (const t of transazioni) {
+    const importo = -Number(t.importo);
+    if (!t.categoria_id || !(importo > 0) || !t.data) continue;
+    const testo = `${t.nota || ''} ${nomi.get(t.categoria_id) || ''}`.toLowerCase();
+    if (!RE_CONTESTO.test(testo)) continue;
+    const gas = RE_GAS.test(testo);
+    const luce = RE_LUCE.test(testo);
+    if (!gas && !luce) continue;
+    risultato.push({
+      id: `mov-${t.id}`,
+      fornitura: gas && luce ? 'altro' : gas ? 'gas' : 'luce',
+      scadenza: String(t.data).slice(0, 10),
+      importo: cent(importo),
+      daMovimenti: true
+    });
+  }
+  return risultato;
+}
+
+/**
+ * Storico completo per le analisi: le bollette delle email e, per ogni fornitura, le transazioni dei mesi
+ * PRECEDENTI alla prima bolletta email di quella fornitura (dopo, le email sono la fonte: niente doppioni,
+ * comprese le transazioni create dall'app pagando una bolletta).
+ */
+export function storicoBollette(bollette = [], transazioni = [], categorie = []) {
+  const primaEmail = {};
+  for (const b of bollette) {
+    const f = b.fornitura || 'altro';
+    const ym = meseFattura(b);
+    if (ym && (!primaEmail[f] || ym < primaEmail[f])) primaEmail[f] = ym;
+  }
+  const dalleTransazioni = bolletteDaMovimenti(transazioni, categorie)
+    .filter(m => !primaEmail[m.fornitura] || meseFattura(m) < primaEmail[m.fornitura]);
+  return [...bollette, ...dalleTransazioni];
+}
 const cent = (v) => Math.round(v * 100) / 100;
 
 /**
@@ -172,6 +219,7 @@ export function analisiBollette(bollette = [], { mese } = {}) {
   const valide = bollette.filter(b => /^\d{4}-\d{2}$/.test(meseFattura(b)) && Number(b.importo) > 0);
   if (!valide.length || !/^\d{4}-\d{2}$/.test(mese || '')) return null;
   const primoMese = valide.map(meseFattura).sort()[0];
+  const daMovimenti = valide.filter(b => b.daMovimenti).length;
   const coperto = (ym) => primoMese <= ym; // c'erano già bollette registrate in quel mese?
   const finestra = Array.from({ length: 12 }, (_, i) => spostaYM(mese, i - 11));
   const inizioPrec = spostaYM(mese, -23);
@@ -208,6 +256,7 @@ export function analisiBollette(bollette = [], { mese } = {}) {
   return {
     mese,
     primoMese,
+    daMovimenti,
     perFornitura,
     totale: {
       ultimi12: cent(tot12),

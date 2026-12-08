@@ -60,7 +60,7 @@ export default function BolletteStatisticheCard({ bollette = [], nascondiDati })
       })}
 
       <p className="text-[10px] text-zinc-500">
-        Fatture per mese di emissione (importi interi). {analisi.totale.variazione12 === null
+        Importi interi per mese di pagamento{analisi.daMovimenti ? `, ${analisi.daMovimenti} dai tuoi movimenti (nota o categoria con bolletta/utenza e luce/gas)` : ''}. {analisi.totale.variazione12 === null
           ? 'Il confronto con i 12 mesi precedenti comparirà quando ci sarà abbastanza storico.'
           : 'Percentuale: confronto con i 12 mesi precedenti.'}
       </p>
