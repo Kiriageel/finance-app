@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock, Sparkles, Key, Bell, ArrowDownRight, ArrowUpRight
+  ChevronRight, Download, Upload, Trash2, Pencil, Check, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace, Cloud, Share2, Briefcase, Clock, Sparkles, Key, Bell, ArrowDownRight, ArrowUpRight, Tag, Star, Repeat
 } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
@@ -411,15 +411,24 @@ export default function ImpostazioniTab({
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
         <button onClick={() => setSezione('categorie')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium">🏷️ Categorie Entrate / Uscite ({categorie.length})</span>
+          <span className="font-medium flex items-center gap-3 text-left">
+            <span className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0"><Tag className="w-4 h-4" /></span>
+            Categorie Entrate / Uscite ({categorie.length})
+          </span>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
         </button>
         <button onClick={() => setSezione('catInv')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium">⭐ Categorie Collezionismo ({categorieInv.length})</span>
+          <span className="font-medium flex items-center gap-3 text-left">
+            <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0"><Star className="w-4 h-4" /></span>
+            Categorie Collezionismo ({categorieInv.length})
+          </span>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
         </button>
         <button onClick={() => setSezione('automazioni')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium">🔄 Spese Fisse, Abbonamenti & PAC ({speseRicorrenti.length})</span>
+          <span className="font-medium flex items-center gap-3 text-left">
+            <span className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0"><Repeat className="w-4 h-4" /></span>
+            Spese Fisse, Abbonamenti & PAC ({speseRicorrenti.length})
+          </span>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
         </button>
       </div>
@@ -606,7 +615,7 @@ export default function ImpostazioniTab({
               Chiave Gemini, budget, mutuo, stipendio, pesi ETF e colori dei conti sono condivisi tra tutti i dispositivi del tuo account.
             </p>
           </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
             statoSync.stato === 'attiva' ? 'bg-emerald-500/15 text-emerald-400'
               : statoSync.stato === 'sconosciuto' ? 'bg-zinc-800 text-zinc-400'
               : 'bg-amber-500/15 text-amber-300'
@@ -753,7 +762,7 @@ export default function ImpostazioniTab({
               Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
             </p>
           </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
             geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
           }`}>
             {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
@@ -833,7 +842,7 @@ export default function ImpostazioniTab({
               Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
             </p>
           </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
             {hasPin ? 'Attivo' : 'Non impostato'}
           </span>
         </div>
@@ -1292,14 +1301,14 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
       {impegniReali.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4">
           <p className="text-xs text-zinc-400">Impegni totali (uscite + PAC + Risparmi)</p>
-          <p className="text-3xl font-extrabold">{formatCurrency(totaleMensile)} / mese</p>
+          <p className="cifra text-3xl font-bold">{formatCurrency(totaleMensile)} / mese</p>
           <div className="h-36">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
                 <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
-                <Bar dataKey="totale" fill="#3B82F6" radius={[0, 8, 8, 0]} />
+                <Bar dataKey="totale" fill="#3B82F6" radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>

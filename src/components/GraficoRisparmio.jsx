@@ -21,7 +21,7 @@ export default function GraficoRisparmio({ serie, meseSelezionato, onSelezionaMe
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h4 className="text-xs uppercase font-bold tracking-wider text-zinc-500">Risparmio mese per mese</h4>
+        <h4 className="text-xs font-bold text-zinc-500">Risparmio mese per mese</h4>
         {tassoMedio !== null && (
           <span className="text-[11px] text-zinc-400">
             Tasso medio <strong className="text-zinc-200">{nascondiDati ? '••' : `${tassoMedio.toFixed(0)}%`}</strong>

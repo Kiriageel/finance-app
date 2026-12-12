@@ -73,7 +73,7 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
     <div className="bg-zinc-950/60 border border-zinc-800 rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">Andamento prezzo</p>
+          <p className="text-xs text-zinc-400 font-semibold">Andamento prezzo</p>
           {variazione !== null && (
             <p className={`text-sm font-bold ${variazione >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
               {variazione >= 0 ? '+' : ''}{variazione.toFixed(2)}% nel periodo

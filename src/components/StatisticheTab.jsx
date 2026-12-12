@@ -20,6 +20,14 @@ import BolletteStatisticheCard from './BolletteStatisticheCard';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
+// Colore del punteggio di salute secondo la fascia (prima era sempre verde, anche con un voto basso)
+function toniPunteggio(score) {
+  const n = Number(score) || 0;
+  if (n >= 70) return { testo: 'text-emerald-400', badge: 'bg-emerald-500/15 text-emerald-300' };
+  if (n >= 55) return { testo: 'text-amber-400', badge: 'bg-amber-500/15 text-amber-300' };
+  return { testo: 'text-red-400', badge: 'bg-red-500/15 text-red-300' };
+}
+
 export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
@@ -398,6 +406,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     const giudizio = score >= 85 ? 'Eccellente (A+)' : score >= 70 ? 'Molto Solido (A)' : score >= 55 ? 'Buono (B)' : 'Migliorabile (C)';
     return { score, giudizio, checks };
   }, [conti, transazioni, speseRicorrenti, patrimonioNetto, valoreFisici, valoreETF]);
+  const punteggio = aiCheckup ? aiCheckup.score : healthScore.score;
 
   // Ricostruzione storica andamento patrimonio netto (ultimi 6 mesi)
   const timelinePatrimonio = useMemo(() => {
@@ -498,7 +507,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">Indice di salute finanziaria</h3>
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold">
+                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${toniPunteggio(punteggio).badge}`}>
                   {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
                 </span>
                 {aiCheckup && (
@@ -517,7 +526,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
           <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <div>
-              <span className="text-3xl font-black text-emerald-400">{aiCheckup ? aiCheckup.score : healthScore.score}</span>
+              <span className={`cifra text-4xl font-bold ${toniPunteggio(punteggio).testo}`}>{punteggio}</span>
               <span className="text-zinc-500 font-bold text-sm"> / 100</span>
             </div>
             <button
@@ -535,7 +544,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         {/* NARRATIVA DELL'AI PRIVATE BANKER (Se presente) */}
         {aiCheckup?.sintesi && (
           <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80 text-xs text-zinc-300 space-y-1">
-            <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+            <span className="text-[11px] font-bold text-blue-400 block">
               Consulenza dell'Analista AI
             </span>
             <p className="leading-relaxed text-zinc-200">{aiCheckup.sintesi}</p>
@@ -546,10 +555,12 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <div className="space-y-1.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
             {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
-              <div
+              <button
+                type="button"
                 key={idx}
                 onClick={() => setPilastroDettaglio(c)}
-                className="p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
+                title="Leggi l'analisi completa"
+                className="w-full text-left p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
               >
                 <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
                 <div className="min-w-0 flex-1">
@@ -564,11 +575,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">
                     {c.dettaglio || c.desc}
                   </p>
-                  <span className="text-[10px] text-blue-400 font-semibold mt-1 inline-block opacity-80 group-hover:opacity-100">
-                    Tocca per leggere l'analisi completa ➔
-                  </span>
                 </div>
-              </div>
+                <ChevronRight className="w-4 h-4 mt-0.5 text-zinc-600 group-hover:text-blue-400 shrink-0 transition" />
+              </button>
             ))}
           </div>
         </div>
@@ -576,7 +585,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         {/* 3 CONSIGLI PRATICI PERSONALIZZATI DALL'AI */}
         {aiCheckup?.consigliPratici?.length > 0 && (
           <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-2 text-xs">
-            <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+            <span className="text-[11px] font-bold text-blue-400 block">
               Consigli strategici personalizzati:
             </span>
             <ul className="space-y-1.5 text-zinc-300">
@@ -606,7 +615,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </span>
             <span>
               <span className="block text-sm font-bold text-white">Report mensile</span>
-              <span className="block text-xs text-zinc-400 capitalize">{nomeMese(meseDaRiportare())} e mesi precedenti</span>
+              <span className="block text-xs text-zinc-400 first-letter:uppercase">{nomeMese(meseDaRiportare())} e mesi precedenti</span>
             </span>
           </span>
           <ChevronRight className="w-5 h-5 text-zinc-500" />
@@ -616,46 +625,52 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
 
       {/* SELETTORE VISTA PRINCIPALE */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-xs md:text-sm font-semibold shadow-lg">
+      {/* Cinque viste sempre su una riga: su iPhone icona sopra l'etichetta, niente pulsante orfano */}
+      <div className="grid grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-[11px] sm:text-xs md:text-sm font-semibold shadow-lg">
         <button
           onClick={() => setSezioneAttiva('categorie')}
-          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          aria-pressed={sezioneAttiva === 'categorie'}
+          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
             sezioneAttiva === 'categorie' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <PieIcon className="w-4 h-4" /> Categorie
+          <PieIcon className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Categorie</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('cashflow')}
-          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          aria-pressed={sezioneAttiva === 'cashflow'}
+          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
             sezioneAttiva === 'cashflow' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <BarChart3 className="w-4 h-4" /> Cash Flow
+          <BarChart3 className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Cash Flow</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('patrimonio')}
-          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          aria-pressed={sezioneAttiva === 'patrimonio'}
+          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
             sezioneAttiva === 'patrimonio' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <LineIcon className="w-4 h-4" /> Patrimonio
+          <LineIcon className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Patrimonio</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('budget')}
-          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          aria-pressed={sezioneAttiva === 'budget'}
+          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
             sezioneAttiva === 'budget' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Target className="w-4 h-4" /> Budget
+          <Target className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Budget</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('503020')}
-          className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          aria-pressed={sezioneAttiva === '503020'}
+          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
             sezioneAttiva === '503020' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Compass className="w-4 h-4" /> 50 / 30 / 20
+          <Compass className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">50/30/20</span>
         </button>
       </div>
 
@@ -711,16 +726,24 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           ) : (
             <>
               <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
-                <div className="h-64">
+                <div className="h-64 relative">
+                  {/* Totale al centro della ciambella */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-hidden="true">
+                    <span className="text-xs text-zinc-400">{tipoStatistica === 0 ? 'Uscite' : 'Entrate'}</span>
+                    <span className="cifra text-2xl font-bold text-white">{formatCurrency(totaleFiltro, nascondiDati)}</span>
+                  </div>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={datiPerGrafico}
                         dataKey="value"
                         nameKey="name"
-                        innerRadius="55%"
-                        outerRadius="85%"
-                        paddingAngle={2}
+                        innerRadius="62%"
+                        outerRadius="88%"
+                        paddingAngle={0}
+                        stroke="#18181b"
+                        strokeWidth={2}
+                        isAnimationActive={false}
                       >
                         {datiPerGrafico.map((entry, index) => (
                           <Cell key={index} fill={entry.color} />
@@ -735,10 +758,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex items-center justify-between border-t border-zinc-800 pt-4 mt-2">
-                  <span className="text-zinc-400 font-medium">Totale {tipoStatistica === 0 ? 'Uscite' : 'Entrate'}:</span>
-                  <span className="text-2xl font-bold">{formatCurrency(totaleFiltro, nascondiDati)}</span>
-                </div>
+                <p className="text-center text-xs text-zinc-500 mt-2">Tocca una categoria qui sotto per il dettaglio</p>
               </div>
 
               <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg">
@@ -759,12 +779,18 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       }}
                       className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition text-left"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <BadgeCategoria categoria={item.categoria} />
-                        <span className="font-semibold text-sm truncate">{item.name}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="block font-semibold text-sm truncate">{item.name}</span>
+                          {/* Quota sul totale: barra sottile nel colore della categoria */}
+                          <span className="block h-1 mt-1.5 rounded-full bg-zinc-800 overflow-hidden" aria-hidden="true">
+                            <span className="block h-full rounded-full" style={{ width: `${Math.max(2, perc)}%`, backgroundColor: item.color }} />
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-sm">{formatCurrency(item.value, nascondiDati)}</p>
+                      <div className="text-right shrink-0 pl-3">
+                        <p className="font-bold text-sm whitespace-nowrap">{formatCurrency(item.value, nascondiDati)}</p>
                         <p className="text-xs text-zinc-400">{perc.toFixed(1)}%</p>
                       </div>
                     </button>
@@ -782,7 +808,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'cashflow' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Trend entrate vs uscite</span>
+            <span className="text-xs font-semibold text-zinc-400">Trend entrate vs uscite</span>
             <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setMesiCashFlow(6)}
@@ -803,26 +829,29 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -12, bottom: 0 }} barGap={2} barCategoryGap="22%">
                   <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-                  <XAxis dataKey="label" stroke="#71717a" fontSize={12} tickLine={false} />
-                  <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={(v) => `€${v}`} />
+                  <XAxis dataKey="label" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
                   <RechartsTooltip
                     formatter={(v, name) => [formatCurrency(v, nascondiDati), name === 'entrate' ? 'Entrate' : 'Uscite']}
                     labelFormatter={(lbl, items) => {
                       const ymObj = datiCashFlow.find(d => d.label === lbl);
                       return ymObj?.labelCompleta || lbl;
                     }}
-                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ backgroundColor: '#09090b', borderColor: '#27272a', borderRadius: '12px', fontSize: '12px' }}
                     itemStyle={{ color: '#f4f4f5' }}
                     labelStyle={{ color: '#a1a1aa' }}
+                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                   />
                   <Legend
+                    iconType="circle"
+                    iconSize={8}
                     formatter={(value) => (value === 'entrate' ? 'Entrate' : 'Uscite')}
                     wrapperStyle={{ paddingTop: '10px' }}
                   />
-                  <Bar dataKey="entrate" fill="#10B981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="uscite" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="entrate" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                  <Bar dataKey="uscite" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -830,7 +859,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
           {/* CRONOLOGIA MENSILE CASH FLOW */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
-            <div className="p-4 bg-zinc-950/40 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="p-4 bg-zinc-950/40 text-xs font-semibold text-zinc-400">
               Dettaglio mensile cash flow
             </div>
             {datiCashFlow.slice().reverse().map(m => {
@@ -886,7 +915,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               </div>
               <div className="text-left sm:text-right">
                 <p className="text-xs text-zinc-400">Patrimonio attuale</p>
-                <p className="text-2xl font-black text-white">{formatCurrency(patrimonioNetto, nascondiDati)}</p>
+                <p className="cifra text-2xl font-bold text-white">{formatCurrency(patrimonioNetto, nascondiDati)}</p>
               </div>
             </div>
 
@@ -896,7 +925,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <AreaChart data={timelinePatrimonio} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorPatrimonio" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.4}/>
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.28}/>
                       <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0}/>
                     </linearGradient>
                   </defs>
@@ -933,9 +962,10 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                     type="monotone"
                     dataKey="patrimonio"
                     stroke="#3B82F6"
-                    strokeWidth={3}
+                    strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#colorPatrimonio)"
+                    activeDot={{ r: 5, fill: '#3B82F6', stroke: '#18181b', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -955,7 +985,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               return (
                 <div className="space-y-3 pt-3 border-t border-zinc-800/80">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-white uppercase tracking-wider text-[11px]">
+                    <span className="font-bold text-white text-[11px]">
                       Asset allocation del portafoglio
                     </span>
                     <span className="text-zinc-500 text-[11px]">Diversificazione capitale</span>
@@ -1010,7 +1040,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           {budgetTotali.budgetTot > 0 && (
             <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
                   <Target className="w-4 h-4 text-blue-400" />
                   Budget globale mensile
                 </span>
@@ -1059,7 +1089,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           {/* LISTA BUDGET CATEGORIE */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800 shadow-lg overflow-hidden">
             <div className="p-4 bg-zinc-950/40 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <span className="text-xs font-semibold text-zinc-400">
                 Budget categorie di spesa
               </span>
               <span className="text-xs text-zinc-500">Mese corrente</span>
@@ -1189,7 +1219,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2">
                 <div className="flex justify-between items-start">
                   <div>
-                    <p className="text-xs text-blue-400 font-bold uppercase tracking-wider">50% Bisogni</p>
+                    <p className="text-xs text-blue-400 font-bold">50% Bisogni</p>
                     <p className="text-[11px] text-zinc-500">Spesa, casa, utenze, auto</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
@@ -1209,7 +1239,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2">
                 <div className="flex justify-between items-start">
                   <div>
-                    <p className="text-xs text-amber-400 font-bold uppercase tracking-wider">30% Desideri</p>
+                    <p className="text-xs text-amber-400 font-bold">30% Desideri</p>
                     <p className="text-[11px] text-zinc-500">Ristoranti, svago, shopping</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
@@ -1229,7 +1259,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-4 space-y-2">
                 <div className="flex justify-between items-start">
                   <div>
-                    <p className="text-xs text-emerald-400 font-bold uppercase tracking-wider">20% Risparmio</p>
+                    <p className="text-xs text-emerald-400 font-bold">20% Risparmio</p>
                     <p className="text-[11px] text-zinc-500">Investimenti, PAC & fondo</p>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
@@ -1329,7 +1359,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </div>
 
             <div className="p-4 bg-zinc-950 rounded-2xl border border-zinc-800/80 space-y-2">
-              <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-blue-400 block">
                 Analisi Completa dell'Analista:
               </span>
               <p className="text-sm leading-relaxed text-zinc-200 whitespace-pre-wrap">

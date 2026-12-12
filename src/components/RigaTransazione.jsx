@@ -132,11 +132,12 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <span className={`font-bold text-sm tabular-nums ${isGiroconto ? 'text-zinc-300' : isPositivo ? 'text-emerald-400' : 'text-zinc-100'}`}>
+          <span className={`font-bold text-sm tabular-nums whitespace-nowrap ${isGiroconto ? 'text-zinc-300' : isPositivo ? 'text-emerald-400' : 'text-zinc-100'}`}>
             {isPositivo && !nascondiDati ? '+' : ''}{formatCurrency(importo, nascondiDati)}
           </span>
           {/* Pulsanti per mouse: nascosti sui dispositivi touch (lì si usa lo swipe) */}
-          <div className="hidden [@media(hover:hover)]:flex items-center gap-0.5 ml-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+          {/* Senza passaggio del mouse occupano larghezza zero: l'importo resta allineato a destra come nelle altre righe */}
+          <div className="hidden [@media(hover:hover)]:flex items-center gap-0.5 max-w-0 overflow-hidden opacity-0 group-hover:max-w-[7rem] group-hover:opacity-100 group-hover:ml-1 group-focus-within:max-w-[7rem] group-focus-within:opacity-100 group-focus-within:ml-1 transition-[max-width,opacity] duration-150">
             {puoDuplicare && (
               <button onClick={e => { e.stopPropagation(); onDuplica(tx); }} className="p-1.5 text-zinc-500 hover:text-emerald-400 transition" title="Duplica a oggi" aria-label="Duplica a oggi">
                 <Copy className="w-4 h-4" />

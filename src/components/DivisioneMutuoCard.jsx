@@ -145,7 +145,7 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
               { chi: partner, colore: 'text-pink-400', residuo: calcolo.residuoPartner, pagato: calcolo.pagatoPartner, rate: calcolo.rateResiduePartner, fine: calcolo.finePartner }
             ].map(p => (
               <div key={p.chi} className="p-3 bg-zinc-900 rounded-2xl border border-zinc-800/80 space-y-0.5">
-                <span className={`text-[10px] uppercase font-bold ${p.colore}`}>{p.chi}: da restituire</span>
+                <span className={`text-[11px] font-bold ${p.colore}`}>{p.chi}: da restituire</span>
                 <p className="text-base font-extrabold text-white">{formatCurrency(p.residuo, nascondiDati)}</p>
                 <p className="text-[10px] text-zinc-500">Pagato: {formatCurrency(p.pagato, nascondiDati)}</p>
                 <p className="text-[10px] text-zinc-500">{p.rate} rate · fine {meseAnno(p.fine)}</p>

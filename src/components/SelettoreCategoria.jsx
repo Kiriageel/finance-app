@@ -30,7 +30,7 @@ function Riquadro({ icona: Icona, colore, nome, attivo, onClick }) {
 function Sezione({ titolo, children }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">{titolo}</h4>
+      <h4 className="text-[11px] font-bold text-zinc-500">{titolo}</h4>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role="radiogroup" aria-label={titolo}>{children}</div>
     </section>
   );

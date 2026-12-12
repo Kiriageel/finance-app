@@ -14,7 +14,7 @@ export default function Detrazione730Banner({ mutuoConfig, quota, onQuota, nasco
     <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl space-y-2">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
             <Receipt className="w-4 h-4" /> Rimborso 730 stimato
           </span>
           <p className="text-xs text-zinc-300 mt-1">
