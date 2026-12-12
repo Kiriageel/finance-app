@@ -630,22 +630,22 @@ export default function ContiTab({
           {calcoloMutuo && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Debito residuo oggi</span>
+                <span className="text-[11px] text-zinc-500 font-bold">Debito residuo oggi</span>
                 <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(calcoloMutuo.debitoResiduoOggi, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">Iniziale: {formatCurrency(calcoloMutuo.capIniziale, nascondiDati)}</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Durata residua</span>
+                <span className="text-[11px] text-zinc-500 font-bold">Durata residua</span>
                 <p className="text-base font-extrabold text-amber-400 mt-0.5">~{calcoloMutuo.anniRimanentiAttuali} Anni</p>
                 <span className="text-[10px] text-zinc-500">{calcoloMutuo.rateRimanentiAttuali} rate rimaste</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Capitale restituito</span>
+                <span className="text-[11px] text-zinc-500 font-bold">Capitale restituito</span>
                 <p className="text-base font-extrabold text-emerald-400 mt-0.5">{formatCurrency(calcoloMutuo.capitaleGiaRimborsato, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">{calcoloMutuo.mesiTrascorsi} rate già pagate</span>
               </div>
               <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold">Interessi già versati</span>
+                <span className="text-[11px] text-zinc-500 font-bold">Interessi già versati</span>
                 <p className="text-base font-extrabold text-zinc-300 mt-0.5">{formatCurrency(calcoloMutuo.interessiGiaPagati, nascondiDati)}</p>
                 <span className="text-[10px] text-zinc-500">Alla banca</span>
               </div>
@@ -663,7 +663,7 @@ export default function ContiTab({
           {/* PARAMETRI MUTUO CONFIGURABILI (Capitale, Data stipula, Durata, Tasso, Rata) */}
           <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3 overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-zinc-300 block">
                 Dati del Contratto di Mutuo (Configurabili)
               </span>
               <span className="text-[10px] text-zinc-500">I dati si aggiornano automaticamente</span>
@@ -789,7 +789,7 @@ export default function ContiTab({
                 {opzioneRiduzione === 'durata' ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Interessi risparmiati alla banca</span>
+                      <span className="text-[11px] font-bold text-emerald-400">Interessi risparmiati alla banca</span>
                       <p className="text-2xl font-black text-emerald-300 mt-0.5">
                         {formatCurrency(calcoloMutuo.interessiRisparmiatiDurata, nascondiDati)}
                       </p>
@@ -797,7 +797,7 @@ export default function ContiTab({
                     </div>
 
                     <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Tempo risparmiato</span>
+                      <span className="text-[11px] font-bold text-blue-400">Tempo risparmiato</span>
                       <p className="text-2xl font-black text-blue-300 mt-0.5">
                         {calcoloMutuo.anniRisparmiati} Anni
                       </p>
@@ -809,7 +809,7 @@ export default function ContiTab({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Nuova rata mensile più leggera</span>
+                      <span className="text-[11px] font-bold text-emerald-400">Nuova rata mensile più leggera</span>
                       <p className="text-2xl font-black text-emerald-300 mt-0.5">
                         {calcoloMutuo.R_nuova} € / mese
                       </p>
@@ -819,7 +819,7 @@ export default function ContiTab({
                     </div>
 
                     <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
-                      <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Interessi totali risparmiati</span>
+                      <span className="text-[11px] font-bold text-blue-400">Interessi totali risparmiati</span>
                       <p className="text-2xl font-black text-blue-300 mt-0.5">
                         {formatCurrency(calcoloMutuo.interessiRisparmiatiRata, nascondiDati)}
                       </p>
@@ -908,14 +908,14 @@ export default function ContiTab({
         </div>
 
         {/* METRICHE PREVISIONALI */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="col-span-2 sm:col-span-1 p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
             <span className="text-[11px] text-zinc-400">Saldo odierno</span>
             <p className="text-lg font-bold text-white mt-0.5">{formatCurrency(proiezioneLiquidita.saldoPartenza, nascondiDati)}</p>
           </div>
 
           <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-            <span className="text-[11px] text-zinc-400">Saldo Previsto (a {orizzonteGiorni} gg)</span>
+            <span className="text-[11px] text-zinc-400">Previsto a {orizzonteGiorni} gg</span>
             <p className={`text-lg font-bold mt-0.5 ${proiezioneLiquidita.deltaNetto >= 0 ? 'text-emerald-400' : 'text-zinc-100'}`}>
               {formatCurrency(proiezioneLiquidita.saldoFinale, nascondiDati)}
             </p>
@@ -925,7 +925,7 @@ export default function ContiTab({
           </div>
 
           <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-            <span className="text-[11px] text-zinc-400">Punto minimo raggiunto</span>
+            <span className="text-[11px] text-zinc-400">Punto minimo</span>
             <p className={`text-lg font-bold mt-0.5 ${proiezioneLiquidita.rischioScoperto ? 'text-red-400' : 'text-emerald-400'}`}>
               {formatCurrency(proiezioneLiquidita.saldoMinimo, nascondiDati)}
             </p>
@@ -953,13 +953,13 @@ export default function ContiTab({
         )}
       </div>
 
-      <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+      <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
         <input
           type="text"
           placeholder="Nome conto (es. Intesa, Revolut)"
           value={nome}
           onChange={e => setNome(e.target.value)}
-          className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+          className="col-span-2 md:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
         />
         <input
           type="text"
@@ -967,10 +967,10 @@ export default function ContiTab({
           placeholder="Saldo attuale (€)"
           value={saldo}
           onChange={e => setSaldo(e.target.value)}
-          className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+          className="min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
         />
-        <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm">
-          + Aggiungi Conto
+        <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm whitespace-nowrap">
+          + Aggiungi conto
         </button>
       </form>
 
@@ -1018,29 +1018,33 @@ export default function ContiTab({
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                       style={{ backgroundColor: sfondoTenue(coloriConti[conto.id]), color: coloriConti[conto.id] }}
                     >
                       <Landmark className="w-5 h-5" />
                     </div>
-                    <span className="font-semibold">{conto.nome}</span>
+                    {/* Nome sopra, saldo sotto: su iPhone il nome non viene più troncato */}
+                    <div className="min-w-0">
+                      <p className="text-sm text-zinc-300 font-medium truncate">{conto.nome}</p>
+                      <p className="cifra font-bold text-lg whitespace-nowrap leading-tight">{formatCurrency(conto.saldo_iniziale, nascondiDati)}</p>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-lg">{formatCurrency(conto.saldo_iniziale, nascondiDati)}</span>
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => {
                         setEditingId(conto.id);
                         setEditNome(conto.nome);
                         setEditSaldo(String(conto.saldo_iniziale));
                       }}
-                      className="text-zinc-500 hover:text-blue-400"
+                      className="p-2 rounded-lg text-zinc-500 hover:text-blue-400 hover:bg-zinc-800 transition"
                       title="Modifica conto"
+                      aria-label="Modifica conto"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button onClick={() => eliminaConto(conto.id)} className="text-zinc-500 hover:text-red-400" title="Elimina conto">
+                    <button onClick={() => eliminaConto(conto.id)} className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition" title="Elimina conto" aria-label="Elimina conto">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>

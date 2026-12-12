@@ -390,7 +390,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                     handleImportoBlur();
                   }
                 }}
-                className="w-44 sm:w-60 text-4xl sm:text-5xl font-black text-white text-center bg-transparent focus:outline-none placeholder-zinc-700 tracking-tight"
+                className="cifra w-44 sm:w-60 text-4xl sm:text-5xl font-bold text-white text-center bg-transparent focus:outline-none placeholder-zinc-700"
               />
             </div>
 
@@ -478,7 +478,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
             {/* CELLA 1: CONTO E DATA (Affiancati con spaziatura perfetta) */}
             <div className="grid grid-cols-2 divide-x divide-zinc-800/80">
               <div className="p-3.5 min-w-0">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1 mb-1">
                   <Landmark className="w-3 h-3 text-blue-400" /> {tipo === 1 ? 'Da Conto' : 'Conto'}
                 </span>
                 <select
@@ -494,7 +494,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               </div>
 
               <div className="p-3.5 min-w-0">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1 mb-1">
                   <Calendar className="w-3 h-3 text-blue-400" /> Data
                 </span>
                 <input
@@ -532,7 +532,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                 {!isSplit ? (
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1">
                         <Tag className="w-3 h-3 text-blue-400" /> Categoria
                       </span>
                       <button
@@ -680,7 +680,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
             {/* CELLA 2 (GIROCONTO): VERSO CONTO */}
             {tipo === 1 && (
               <div className="p-3.5">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1 mb-1">
                   <Landmark className="w-3 h-3 text-emerald-400" /> Verso Conto (Accredito)
                 </span>
                 <select
@@ -699,7 +699,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
             {/* CELLA 2 (OBIETTIVO): SELEZIONE TARGET */}
             {tipo === 2 && (
               <div className="p-3.5">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1 mb-1">
+                <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1 mb-1">
                   <Target className="w-3 h-3 text-purple-400" /> Obiettivo di Risparmio
                 </span>
                 <select
@@ -731,7 +731,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               {/* CHIP AUTOCOMPLETAMENTO INTELLIGENTE */}
               {suggerimentiNote.length > 0 && (
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 border-t border-zinc-800/60">
-                  <span className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider shrink-0">Suggeriti:</span>
+                  <span className="text-[11px] text-zinc-500 font-semibold shrink-0">Suggeriti:</span>
                   {suggerimentiNote.map(sug => (
                     <button
                       key={sug.nota}

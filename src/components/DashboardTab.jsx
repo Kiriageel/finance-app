@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud
+  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud, Check
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -24,6 +24,9 @@ const FILTRI_CATEGORIA = [
   { id: 'giroconto', nome: 'Solo giroconti', icona: IconaGiroconto, colore: '#60a5fa' }
 ];
 
+// Colori della composizione del patrimonio (blu/ambra/verde acqua: distinguibili anche con daltonismo)
+const COLORI_COMPOSIZIONE = { liquidita: '#3b82f6', collezioni: '#d97706', etf: '#0d9488' };
+
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
 function chiaveGiorno(d) {
@@ -40,6 +43,7 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
   const linea = punti.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
   const [ux, uy] = punti[punti.length - 1];
   return (
+    <div className="relative">
     <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="w-full h-12 overflow-visible" aria-hidden="true">
       <defs>
         <linearGradient id="sparkPatrimonio" x1="0" y1="0" x2="0" y2="1">
@@ -49,8 +53,14 @@ function Sparkline({ valori, colore = '#3B82F6' }) {
       </defs>
       <path d={`${linea} L100,32 L0,32 Z`} fill="url(#sparkPatrimonio)" />
       <path d={linea} fill="none" stroke={colore} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={ux} cy={uy} r="2.2" fill={colore} vectorEffect="non-scaling-stroke" />
     </svg>
+    {/* Punto finale in HTML: dentro l'SVG deformato (preserveAspectRatio="none") diventava un ovale */}
+    <span
+      className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full ring-2 ring-zinc-900"
+      style={{ left: `${ux}%`, top: `${(uy / 32) * 100}%`, backgroundColor: colore }}
+      aria-hidden="true"
+    />
+    </div>
   );
 }
 
@@ -258,6 +268,19 @@ export default function DashboardTab({
     const costoMensileStimato = Math.max(500, stimaBudgetOperativo.costiFissiMese + stimaBudgetOperativo.speseOrdinarieCorrenti);
     return (saldoConti / costoMensileStimato).toFixed(1);
   }, [saldoConti, stimaBudgetOperativo]);
+
+  // Barra di composizione del patrimonio: solo le parti positive (un saldo negativo non ha "spazio" in una barra)
+  const composizione = useMemo(() => {
+    const parti = [
+      { chiave: 'liquidita', nome: 'Liquidità', valore: Math.max(0, saldoConti), colore: COLORI_COMPOSIZIONE.liquidita },
+      { chiave: 'collezioni', nome: 'Collezioni', valore: Math.max(0, valoreFisici), colore: COLORI_COMPOSIZIONE.collezioni },
+      { chiave: 'etf', nome: 'ETF', valore: Math.max(0, valoreETF), colore: COLORI_COMPOSIZIONE.etf }
+    ].filter(p => p.valore > 0);
+    const totale = parti.reduce((s, p) => s + p.valore, 0);
+    if (totale <= 0) return null;
+    for (const p of parti) p.titolo = `${p.nome}: ${Math.round((p.valore / totale) * 100)}%`;
+    return { parti, descrizione: `Composizione del patrimonio: ${parti.map(p => p.titolo).join(', ')}` };
+  }, [saldoConti, valoreFisici, valoreETF]);
 
   // Spese anticipate da farsi rimborsare (#rimborsabile)
   const creditiDaRiscuotere = useMemo(() => {
@@ -700,10 +723,10 @@ export default function DashboardTab({
           <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-zinc-800/80 animate-pulse" aria-label="Caricamento" />
         ) : (
           <>
-            <div className={`text-4xl md:text-5xl font-extrabold tracking-tight mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
+            <div className={`cifra text-[2.5rem] leading-none md:text-6xl font-bold mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
               {formatCurrency(patrimonioNetto, nascondiDati)}
             </div>
-            <div className="flex items-center gap-2 mt-1.5 text-xs">
+            <div className="flex items-center gap-2 mt-3 text-xs">
               <span className={`px-2 py-0.5 rounded-full font-bold ${andamento.deltaMese >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                 {andamento.deltaMese >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(andamento.deltaMese, nascondiDati)}
               </span>
@@ -719,39 +742,57 @@ export default function DashboardTab({
           </>
         )}
         <div className="border-t border-zinc-800 my-4" />
+        {/* Composizione: tre voci etichettate + barra proporzionale (colori validati per il daltonismo) */}
         <div className="grid grid-cols-3 gap-2 text-xs md:text-sm">
-          <div>
-            <p className="text-zinc-400">Liquidità</p>
-            <p className="font-bold mt-0.5">{formatCurrency(saldoConti, nascondiDati)}</p>
-            {speseRimanentiMese > 0 && (
-              <p className="text-[10px] text-zinc-500 mt-0.5">
-                Safe: <span className="text-emerald-400 font-medium">{formatCurrency(liquiditaLibera, nascondiDati)}</span>
+          {[
+            { nome: 'Liquidità', valore: saldoConti, colore: COLORI_COMPOSIZIONE.liquidita },
+            { nome: 'Collezioni', valore: valoreFisici, colore: COLORI_COMPOSIZIONE.collezioni },
+            { nome: 'ETF', valore: valoreETF, colore: COLORI_COMPOSIZIONE.etf }
+          ].map((voce, i) => (
+            <div key={voce.nome} className={i === 1 ? 'text-center' : i === 2 ? 'text-right' : ''}>
+              <p className={`text-zinc-400 flex items-center gap-1.5 ${i === 1 ? 'justify-center' : i === 2 ? 'justify-end' : ''}`}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: voce.colore }} aria-hidden="true" />
+                {voce.nome}
               </p>
+              <p className="cifra font-semibold text-sm md:text-base mt-0.5 whitespace-nowrap">{formatCurrency(voce.valore, nascondiDati)}</p>
+            </div>
+          ))}
+        </div>
+        {composizione && (
+          <div className="flex gap-0.5 h-1.5 mt-3 rounded-full overflow-hidden" role="img" aria-label={composizione.descrizione}>
+            {composizione.parti.map(p => (
+              <div key={p.chiave} className="h-full first:rounded-l-full last:rounded-r-full" style={{ flexGrow: p.valore, backgroundColor: p.colore }} title={p.titolo} />
+            ))}
+          </div>
+        )}
+
+        {/* Indicatori della liquidità */}
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[11px] text-zinc-400">
+          {speseRimanentiMese > 0 && (
+            <span className="flex items-center gap-1.5" title="Liquidità meno le spese fisse ancora da pagare questo mese">
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              Libera <strong className="text-zinc-100 font-semibold">{formatCurrency(liquiditaLibera, nascondiDati)}</strong>
+            </span>
+          )}
+          <span className="flex items-center gap-1.5" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
+            <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            {stimaBudgetOperativo.isSurplus ? (
+              <span><strong className="text-zinc-100 font-semibold">{formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}</strong> al giorno per {stimaBudgetOperativo.giorniRimanenti} gg</span>
+            ) : (
+              <span className="text-amber-400">Budget esaurito ({stimaBudgetOperativo.giorniRimanenti} gg)</span>
             )}
-            <p className="text-[10px] text-blue-400/90 mt-0.5 font-semibold" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
-              {stimaBudgetOperativo.isSurplus
-                ? `${formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}/gg (${stimaBudgetOperativo.giorniRimanenti}gg)`
-                : `Budget esaurito (${stimaBudgetOperativo.giorniRimanenti}gg)`}
-            </p>
-            <p className="text-[10px] text-emerald-400/80 mt-0.5 font-medium" title="Copertura spese impreviste in assenza di entrate">
-              🛡️ {mesiFondoEmergenza} mesi cuscinetto
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-zinc-400">Collezioni</p>
-            <p className="font-bold mt-0.5">{formatCurrency(valoreFisici, nascondiDati)}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-zinc-400">Finanza (ETF)</p>
-            <p className="font-bold mt-0.5">{formatCurrency(valoreETF, nascondiDati)}</p>
-          </div>
+          </span>
+          <span className="flex items-center gap-1.5" title="Copertura spese impreviste in assenza di entrate">
+            <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span><strong className="text-zinc-100 font-semibold">{String(mesiFondoEmergenza).replace(".", ",")} mesi</strong> di cuscinetto</span>
+          </span>
         </div>
       </div>
 
       {/* MINI-CARD RIEPILOGO MENSILE (ENTRATE / USCITE / RISPARMIO NETTO) */}
       <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+          <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
             <PiggyBank className="w-4 h-4 text-blue-400" />
             Riepilogo {riepilogoMese.nomeMese}
           </span>
@@ -891,7 +932,7 @@ export default function DashboardTab({
           className="w-full text-left bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg hover:bg-zinc-900 transition"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
               <Target className="w-4 h-4 text-blue-400" /> Budget del mese
             </span>
             <span className="text-[11px] text-zinc-500 flex items-center gap-0.5">
@@ -1074,7 +1115,7 @@ export default function DashboardTab({
         {/* CAROSELLO #TAG TRASVERSALI */}
         {listaTagDisponibili.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none pt-0.5">
-            <span className="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+            <span className="text-[11px] text-zinc-500 font-semibold shrink-0 mr-1 flex items-center gap-1">
               <Tag className="w-3 h-3 text-blue-400" /> Tag:
             </span>
             {filtroTagAttivo && (
@@ -1113,7 +1154,7 @@ export default function DashboardTab({
         {showFiltri && (
           <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-in fade-in duration-150">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Filtra movimenti</span>
+              <span className="text-xs font-semibold text-zinc-400">Filtra movimenti</span>
               {filtriAttiviCount > 0 && (
                 <button
                   onClick={resetFiltri}

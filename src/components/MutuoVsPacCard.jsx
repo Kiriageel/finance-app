@@ -114,7 +114,7 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
               { chiave: 'mutuo', titolo: 'PAC sul mutuo', s: risultato.mutuo, nota: `Mutuo finito a ${meseAnno(risultato.mutuo.meseFine || risultato.mesi)} (${anniMesi(risultato.mesiAnticipo)} prima), poi investi rata + PAC` }
             ].map(({ chiave, titolo, s, nota }) => (
               <div key={chiave} className={`p-3 rounded-2xl border ${risultato.conviene === chiave ? 'bg-purple-500/10 border-purple-500/40' : 'bg-zinc-900 border-zinc-800'}`}>
-                <span className="text-[10px] font-bold uppercase text-zinc-400">{titolo}</span>
+                <span className="text-[11px] font-bold text-zinc-400">{titolo}</span>
                 <p className="text-lg font-black text-white mt-0.5">{formatCurrency(s.netto, nascondiDati)}</p>
                 <p className="text-[10px] text-zinc-500">investiti a {meseAnno(risultato.mesi)}, al netto delle tasse</p>
                 <p className="text-[10px] text-zinc-400 mt-1.5">Interessi alla banca: {formatCurrency(s.interessi, nascondiDati)}</p>

@@ -127,7 +127,7 @@ export default function App() {
   // Report mensile aperto: 'YYYY-MM' (anche da notifica: /?report=2026-11) oppure null
   const [reportAperto, setReportAperto] = useState(() => {
     const r = new URLSearchParams(window.location.search).get('report');
-    return /^d{4}-d{2}$/.test(r || '') ? r : null;
+    return /^\d{4}-\d{2}$/.test(r || '') ? r : null;
   });
 
   const [conti, setConti] = useState([]);
@@ -662,7 +662,7 @@ export default function App() {
       const p = new URL(e.data.url, window.location.origin).searchParams;
       const report = p.get('report');
       const tab = p.get('tab');
-      if (report && /^d{4}-d{2}$/.test(report)) setReportAperto(report);
+      if (report && /^\d{4}-\d{2}$/.test(report)) setReportAperto(report);
       else if (tab && TABS.some(t => t.id === tab)) setActiveTab(tab);
     };
     navigator.serviceWorker.addEventListener('message', onMessaggio);
@@ -766,10 +766,10 @@ export default function App() {
         <PullToRefreshIndicator onRefresh={pullRefresh} isRefreshing={loadingData} />
 
         {/* SIDEBAR DESKTOP */}
-        <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-zinc-900/80 border-r border-zinc-800 p-4">
-          <div className="flex items-center gap-3 px-2 py-3 mb-6">
-            <img src="/icon-192.png" alt="Logo" className="w-10 h-10 rounded-xl shadow" />
-            <div className="min-w-0">
+        <aside className="hidden md:flex md:w-20 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-zinc-900/80 border-r border-zinc-800 p-3 lg:p-4">
+          <div className="flex items-center justify-center lg:justify-start gap-3 lg:px-2 py-3 mb-6">
+            <img src="/icon-192.png" alt="Logo" className="w-10 h-10 rounded-xl shadow shrink-0" />
+            <div className="min-w-0 hidden lg:block">
               <h1 className="font-bold text-lg leading-tight">FinanceApp</h1>
               <p className="text-xs text-zinc-400 truncate max-w-[150px]">{session.user.email}</p>
             </div>
@@ -784,12 +784,13 @@ export default function App() {
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                  title={item.label}
+                  className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition ${
                     active ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
-                  {item.label}
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span className="hidden lg:inline">{item.label}</span>
                 </button>
               );
             })}
@@ -797,21 +798,25 @@ export default function App() {
 
           <button
             onClick={() => setShowAddTx(true)}
+            title="Nuova operazione"
+            aria-label="Nuova operazione"
             className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition mb-3 active:scale-[0.98]"
           >
-            <Plus className="w-5 h-5" /> Nuova Operazione
+            <Plus className="w-5 h-5 shrink-0" /> <span className="hidden lg:inline">Nuova operazione</span>
           </button>
 
           <button
             onClick={esci}
+            title="Esci dall'account"
+            aria-label="Esci dall'account"
             className="w-full py-2 text-xs text-zinc-400 hover:text-red-400 flex items-center justify-center gap-2 transition"
           >
-            <LogOut className="w-4 h-4" /> Esci dall'account
+            <LogOut className="w-4 h-4 shrink-0" /> <span className="hidden lg:inline">Esci dall'account</span>
           </button>
         </aside>
 
         {/* CONTENUTO PRINCIPALE */}
-        <main className="flex-1 md:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
+        <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
           <div className="max-w-4xl mx-auto p-4 md:p-8">
             <ErrorBoundary onReset={refresh}>
               <Suspense fallback={<TabFallback />}>

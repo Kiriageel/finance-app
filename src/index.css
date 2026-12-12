@@ -15,6 +15,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Cifre in evidenza (patrimonio, totali, importo da inserire): su iPhone/iPad/Mac usano
+   SF Pro Rounded, il carattere di sistema arrotondato (zero download); altrove il sans di sistema. */
+.cifra {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Focus da tastiera visibile su PC (il tocco e il mouse non lo mostrano) */
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
 /* Animazioni di ingresso leggere (usate con le classi animate-in + fade-in / zoom-in-95 / slide-in-*).
    fade-in anima SOLO l'opacità: un transform sul contenitore dei tab romperebbe i modali position:fixed.
    Riempimento "backwards", mai "both"/"forwards": un'animazione che resta applicata a fine corsa tiene

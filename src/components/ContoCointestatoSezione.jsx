@@ -289,28 +289,28 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
           <p className="text-xs text-zinc-400">Con {partner} · tua quota {impostazione.quota.toLocaleString('it-IT')}%</p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[10px] text-zinc-500 uppercase font-bold">Saldo</p>
+          <p className="text-[11px] text-zinc-500 font-bold">Saldo</p>
           <p className="text-lg font-extrabold text-white">{formatCurrency(saldo, nascondiDati)}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 text-xs">
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-          <span className="text-[10px] text-zinc-500 uppercase font-bold">Tua parte del saldo</span>
+          <span className="text-[11px] text-zinc-500 font-bold">Tua parte del saldo</span>
           <p className="text-base font-extrabold text-blue-400 mt-0.5">{formatCurrency(saldo * quotaMia, nascondiDati)}</p>
         </div>
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-          <span className="text-[10px] text-zinc-500 uppercase font-bold">Parte di {partner}</span>
+          <span className="text-[11px] text-zinc-500 font-bold">Parte di {partner}</span>
           <p className="text-base font-extrabold text-pink-400 mt-0.5">{formatCurrency(saldo * (1 - quotaMia), nascondiDati)}</p>
         </div>
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-          <span className="text-[10px] text-zinc-500 uppercase font-bold">Versato da te</span>
+          <span className="text-[11px] text-zinc-500 font-bold">Versato da te</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoMio, nascondiDati)}</p>
           <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoMioMese, nascondiDati)}</span>
           <Copertura c={coperturaMia} nascondiDati={nascondiDati} />
         </div>
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-          <span className="text-[10px] text-zinc-500 uppercase font-bold">Versato da {partner}</span>
+          <span className="text-[11px] text-zinc-500 font-bold">Versato da {partner}</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoPartner, nascondiDati)}</p>
           <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoPartnerMese, nascondiDati)}</span>
           <Copertura c={coperturaPartner} nascondiDati={nascondiDati} />

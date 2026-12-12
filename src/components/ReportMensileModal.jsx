@@ -18,7 +18,7 @@ import TendenzaBolletta from './TendenzaBolletta';
 function SezioneBollette({ analisi, fc, nascondiDati }) {
   return (
     <div className="space-y-1.5">
-      <h4 className="text-xs uppercase font-bold tracking-wider text-zinc-500">Bollette luce e gas</h4>
+      <h4 className="text-xs font-bold text-zinc-500">Bollette luce e gas</h4>
       {Object.entries(analisi.perFornitura).map(([f, d]) => (
         <div key={f} className="text-xs py-1.5 border-b border-zinc-800/60 last:border-0 space-y-0.5">
           <div className="flex items-center justify-between gap-3">
@@ -122,7 +122,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="text-center">
-            <p className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Report mensile</p>
+            <p className="text-[11px] text-zinc-500 font-bold">Report mensile</p>
             <h3 className="text-lg font-black text-white capitalize">{nomeMese(mese)}</h3>
           </div>
           <div className="flex items-center">
@@ -151,17 +151,17 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
               {/* Numeri principali */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
-                  <p className="text-[10px] uppercase font-bold text-zinc-500">Entrate</p>
+                  <p className="text-[11px] font-bold text-zinc-500">Entrate</p>
                   <p className="text-sm font-black text-emerald-400 mt-0.5 truncate">{fc(report.entrate)}</p>
                   <Variazione attuale={report.entrate} riferimento={report.mesePrima.entrate} nascondiDati={nascondiDati} />
                 </div>
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
-                  <p className="text-[10px] uppercase font-bold text-zinc-500">Uscite</p>
+                  <p className="text-[11px] font-bold text-zinc-500">Uscite</p>
                   <p className="text-sm font-black text-white mt-0.5 truncate">{fc(report.uscite)}</p>
                   <Variazione attuale={report.uscite} riferimento={report.mesePrima.uscite} inverti nascondiDati={nascondiDati} />
                 </div>
                 <div className={`border rounded-2xl p-3 ${report.risparmio >= 0 ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-red-500/10 border-red-500/25'}`}>
-                  <p className="text-[10px] uppercase font-bold text-zinc-500">Risparmio</p>
+                  <p className="text-[11px] font-bold text-zinc-500">Risparmio</p>
                   <p className={`text-sm font-black mt-0.5 truncate ${report.risparmio >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{fc(report.risparmio)}</p>
                   {report.tassoRisparmio !== null && (
                     <span className="text-[11px] text-zinc-400">{nascondiDati ? '••' : `${report.tassoRisparmio}%`} delle entrate</span>
@@ -180,7 +180,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
               {/* Categorie */}
               {report.categorieTop.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="text-xs uppercase font-bold tracking-wider text-zinc-500">Dove sono andati i soldi</h4>
+                  <h4 className="text-xs font-bold text-zinc-500">Dove sono andati i soldi</h4>
                   {report.categorieTop.slice(0, 6).map(cat => {
                     const colore = coloreCategoria(categoriePerId.get(cat.id));
                     return (
@@ -218,7 +218,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
 
               {report.speseMaggiori.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-xs uppercase font-bold tracking-wider text-zinc-500">Spese più alte</h4>
+                  <h4 className="text-xs font-bold text-zinc-500">Spese più alte</h4>
                   {report.speseMaggiori.map(s => (
                     <div key={s.id} className="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-zinc-800/60 last:border-0">
                       <div className="min-w-0">

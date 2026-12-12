@@ -243,15 +243,16 @@ export default function InvestimentiTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">{subTab === 2 ? 'I Miei Obiettivi' : 'Portafoglio'}</h2>
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold truncate">{subTab === 2 ? 'I miei obiettivi' : 'Portafoglio'}</h2>
+        <div className="flex items-center gap-2 shrink-0">
           {subTab === 1 && (
             <button
               onClick={() => setShowSimFIRE(true)}
-              className="px-3 py-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center gap-1.5 hover:bg-purple-500/25 transition"
+              title="Simulatore FIRE"
+              className="px-3 py-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center gap-1.5 hover:bg-purple-500/25 transition whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4" /> Simulatore FIRE
+              <Sparkles className="w-4 h-4" /> FIRE
             </button>
           )}
           <button
@@ -260,7 +261,7 @@ export default function InvestimentiTab({
               else if (subTab === 1) setShowAddETF(true);
               else setShowAddObiettivo(true);
             }}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" /> Aggiungi
           </button>
@@ -293,7 +294,7 @@ export default function InvestimentiTab({
                 <TrendingUp className="w-3.5 h-3.5" /> Proiezioni
               </span>
             </div>
-            <p className="text-3xl font-extrabold">{formatCurrency(valoreAttualeFisici, nascondiDati)}</p>
+            <p className="cifra text-4xl font-bold">{formatCurrency(valoreAttualeFisici, nascondiDati)}</p>
             <div className="flex justify-between items-center mt-3 text-xs">
               <span className="text-zinc-400">Investito: {formatCurrency(totaleSpesoFisici, nascondiDati)}</span>
               <span className={`font-bold text-sm ${profittoFisici >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -309,14 +310,14 @@ export default function InvestimentiTab({
           )}
 
           {/* Selettore In Collezione vs Venduti */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold whitespace-nowrap">
               <button
                 type="button"
                 onClick={() => setVistaFisiciVenduti(false)}
                 className={`px-3 py-1.5 rounded-lg transition ${!vistaFisiciVenduti ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
               >
-                In Collezione ({fisiciAttivi.length})
+                In collezione ({fisiciAttivi.length})
               </button>
               <button
                 type="button"
@@ -340,9 +341,9 @@ export default function InvestimentiTab({
               )}
               <button
                 onClick={() => setShowAddFisico(true)}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/20 transition"
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/20 transition whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" /> Nuovo Oggetto
+                <Plus className="w-4 h-4" /> Nuovo oggetto
               </button>
               </div>
             )}
@@ -390,15 +391,18 @@ export default function InvestimentiTab({
                               Venduto
                             </span>
                           )}
+                        </div>
+                        {/* Il "da rivalutare" sta accanto alla categoria: il nome resta leggibile per intero */}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="px-2 py-0.5 text-[11px] font-medium rounded bg-blue-500/15 text-blue-400">
+                            {item.categoria}
+                          </span>
                           {daRivalutare.has(item.id) && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold shrink-0" title="Ultima valutazione più vecchia di 6 mesi">
+                            <span className="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold" title="Ultima valutazione più vecchia di 6 mesi">
                               Da rivalutare
                             </span>
                           )}
                         </div>
-                        <span className="inline-block mt-1 px-2 py-0.5 text-[11px] font-medium rounded bg-blue-500/15 text-blue-400">
-                          {item.categoria}
-                        </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
@@ -429,7 +433,9 @@ export default function InvestimentiTab({
                             notify(err.message, 'error');
                           }
                         }}
-                        className="p-1.5 text-zinc-500 hover:text-red-400"
+                        className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition"
+                        title="Elimina oggetto"
+                        aria-label="Elimina oggetto"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -455,7 +461,7 @@ export default function InvestimentiTab({
                 <TrendingUp className="w-3.5 h-3.5" /> Proiezioni
               </span>
             </div>
-            <p className="text-3xl font-extrabold">{formatCurrency(valoreAttualeETF, nascondiDati)}</p>
+            <p className="cifra text-4xl font-bold">{formatCurrency(valoreAttualeETF, nascondiDati)}</p>
             <div className="flex justify-between items-center mt-3 text-xs">
               <span className="text-zinc-400">Investito: {formatCurrency(totaleInvestitoETF, nascondiDati)}</span>
               <span className={`font-bold text-sm ${profittoETF >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -491,11 +497,11 @@ export default function InvestimentiTab({
           {/* CARD SMART REBALANCING PAC */}
           {smartRebalancing && (
             <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
                   <h4 className="font-bold text-sm text-white flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-emerald-400" />
-                    Smart Rebalancing PAC (Ottimizzazione Versamenti)
+                    <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
+                    Smart Rebalancing del PAC
                   </h4>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
                     Parte da come dividi oggi il PAC tra gli ETF e propone come dividerlo per raggiungere i pesi target,
@@ -503,7 +509,7 @@ export default function InvestimentiTab({
                   </p>
                 </div>
                 <span
-                  className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold shrink-0"
+                  className="self-start text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold shrink-0 whitespace-nowrap"
                   title={smartRebalancing.pacStimato ? "Nessun PAC automatico collegato a un ETF: importo d'esempio" : 'Somma mensile dei PAC automatici'}
                 >
                   PAC{smartRebalancing.pacStimato ? ' (esempio)' : '/mese'}: {formatCurrency(smartRebalancing.pacMese)}
@@ -564,7 +570,7 @@ export default function InvestimentiTab({
                       <span className="text-zinc-400 font-semibold">%</span>
 
                       <div className="text-right pl-2 border-l border-zinc-800 min-w-[74px]">
-                        <span className={`text-[10px] block uppercase font-bold ${propostaAI ? 'text-violet-400' : 'text-zinc-500'}`}>
+                        <span className={`text-[11px] block font-bold ${propostaAI ? 'text-violet-400' : 'text-zinc-500'}`}>
                           {propostaAI ? 'Proposta AI' : 'Proposta'}
                         </span>
                         <span className={`text-sm font-black ${propostaAI ? 'text-violet-300' : 'text-emerald-400'}`}>
@@ -617,7 +623,7 @@ export default function InvestimentiTab({
 
                         {v.versamento.length > 0 && (
                           <div className="space-y-1.5">
-                            <p className="text-[10px] uppercase font-bold tracking-wider text-zinc-500">Nuova divisione mensile del PAC</p>
+                            <p className="text-[11px] font-bold text-zinc-500">Nuova divisione mensile del PAC</p>
                             {v.versamento.map(x => {
                               const attuale = smartRebalancing.allocazioni.find(a => a.simbolo === x.simbolo)?.pacAttuale;
                               return (
@@ -1707,7 +1713,7 @@ function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIniziale, 
 
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 text-center space-y-3">
           <p className="text-xs text-zinc-400">Capitale netto stimato</p>
-          <p className="text-4xl font-extrabold text-emerald-400">{formatCurrency(netto, nascondiDati)}</p>
+          <p className="cifra text-4xl font-bold text-emerald-400">{formatCurrency(netto, nascondiDati)}</p>
           <div className="border-t border-zinc-800 pt-3 flex justify-between text-xs">
             <div className="text-left">
               <p className="text-zinc-500">Soldi versati</p>

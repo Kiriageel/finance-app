@@ -97,7 +97,7 @@ export default function VersamentoCapitaleDivisione({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
         {persone.map(p => (
           <div key={p.chi} className="p-3 bg-zinc-900 rounded-2xl border border-zinc-800/80 space-y-1.5">
-            <span className={`text-[10px] uppercase font-bold ${p.colore}`}>{p.chi}</span>
+            <span className={`text-[11px] font-bold ${p.colore}`}>{p.chi}</span>
             <Riga etichetta="Da restituire" prima={formatCurrency(p.residuo[0], nascondiDati)} dopo={formatCurrency(p.residuo[1], nascondiDati)} />
             <Riga etichetta="Rate mancanti" prima={p.rate[0]} dopo={p.rate[1]} />
             <Riga etichetta="Fine" prima={meseAnno(p.fine[0])} dopo={meseAnno(p.fine[1])} />
