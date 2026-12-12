@@ -127,7 +127,7 @@ export default function App() {
   // Report mensile aperto: 'YYYY-MM' (anche da notifica: /?report=2026-11) oppure null
   const [reportAperto, setReportAperto] = useState(() => {
     const r = new URLSearchParams(window.location.search).get('report');
-    return /^d{4}-d{2}$/.test(r || '') ? r : null;
+    return /^\d{4}-\d{2}$/.test(r || '') ? r : null;
   });
 
   const [conti, setConti] = useState([]);
@@ -662,7 +662,7 @@ export default function App() {
       const p = new URL(e.data.url, window.location.origin).searchParams;
       const report = p.get('report');
       const tab = p.get('tab');
-      if (report && /^d{4}-d{2}$/.test(report)) setReportAperto(report);
+      if (report && /^\d{4}-\d{2}$/.test(report)) setReportAperto(report);
       else if (tab && TABS.some(t => t.id === tab)) setActiveTab(tab);
     };
     navigator.serviceWorker.addEventListener('message', onMessaggio);
