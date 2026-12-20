@@ -7,7 +7,7 @@ import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
-import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
+import { mappaColoriConti, iconaCategoria, coloreCategoria, COLORI_OBIETTIVI } from '../utils/aspetto';
 import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
 import Importo from './Importo';
@@ -51,9 +51,6 @@ function FormePatrimonio({ liquidita, collezioni, etf }) {
     </svg>
   );
 }
-
-// Colori delle card degli obiettivi (a rotazione)
-const COLORI_OBIETTIVI = ['#F5D565', '#F59BB1', '#6AA2FF', '#4FC7AC', '#ABA9FF', '#FFB06B'];
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 

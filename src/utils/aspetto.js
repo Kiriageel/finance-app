@@ -171,3 +171,6 @@ export function sfondoTenue(hex, alpha = 0.15) {
   if (Number.isNaN(n)) return `rgba(96,165,250,${alpha})`;
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
+
+// Colori delle card degli obiettivi (a rotazione, uguali in Dashboard e Portafoglio)
+export const COLORI_OBIETTIVI = ['#F5D565', '#F59BB1', '#6AA2FF', '#4FC7AC', '#ABA9FF', '#FFB06B'];
