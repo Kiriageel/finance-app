@@ -3,7 +3,7 @@
 // Valori ufficiali copiati a mano dall'area riservata del fondo ("fotografia"); versamenti mensili dal cedolino
 // (tabella fondo_versamenti, scritta dallo script Google). Tutti i calcoli sono in utils/fondoPensione.js.
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Landmark, Pencil, X, Info, RefreshCw } from 'lucide-react';
+import { Landmark, Pencil, X, Info, RefreshCw, FileUp, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { parseDecimal } from '../utils/db';
@@ -14,6 +14,7 @@ import {
 } from '../utils/fondoPensione';
 import ManigliaFoglio from './ManigliaFoglio';
 import PrelieviFondoCard from './PrelieviFondoCard';
+import { leggiEstrattoConto, applicaEstratto, storicoAnni, serieValoreQuota } from '../utils/estrattoFondo';
 import Importo from './Importo';
 
 const COLORI = { tfr: '#6AA2FF', aderente: '#4FC7AC', azienda: '#ABA9FF', rendimento: '#F5D565' };
@@ -198,6 +199,9 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
           <p className="text-[11px] text-zinc-500 mt-2">Stime a scopo informativo, non consulenza finanziaria. Il TFR non è deducibile.</p>
         </div>
       </div>
+
+      {/* ANNO PER ANNO (dagli estratti conto) */}
+      <StoricoFondo config={config} euro={euro} onImporta={() => setModifica(true)} />
 
       {/* VERSAMENTI DAI CEDOLINI */}
       <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
@@ -384,6 +388,8 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
           <button type="button" onClick={onClose} aria-label="Chiudi" className="p-2 rounded-full hover:bg-zinc-800"><X className="w-5 h-5" /></button>
         </div>
 
+        <ImportaEstratto config={config} onApplica={onSalva} />
+
         <div className="space-y-2">
           <p className="text-xs font-semibold text-zinc-300">Posizione (Home dell'area riservata)</p>
           <div className="grid grid-cols-2 gap-2">
@@ -431,6 +437,166 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
           Salva
         </button>
       </form>
+    </div>
+  );
+}
+
+// Import degli estratti conto annuali (PDF): pdf.js si scarica SOLO qui, al primo uso, e il file non lascia il dispositivo.
+function ImportaEstratto({ config, onApplica }) {
+  const [stato, setStato] = useState('pronto'); // pronto | lettura | anteprima
+  const [risultati, setRisultati] = useState([]); // [{ nome, ok, estratto?, motivo? }]
+
+  async function scegli(e) {
+    const files = [...(e.target.files || [])].slice(0, 5);
+    e.target.value = '';
+    if (!files.length) return;
+    setStato('lettura');
+    const esiti = [];
+    try {
+      const { testoDaPdf } = await import('../utils/pdfTesto');
+      for (const file of files) {
+        try {
+          const testo = await testoDaPdf(await file.arrayBuffer());
+          esiti.push({ nome: file.name, ...leggiEstrattoConto(testo) });
+        } catch (err) {
+          esiti.push({ nome: file.name, ok: false, motivo: 'PDF non leggibile' });
+          console.warn('[estratto fondo]', err);
+        }
+      }
+    } catch (err) {
+      console.warn('[estratto fondo] lettore PDF non disponibile', err);
+      esiti.push({ nome: '', ok: false, motivo: 'Impossibile caricare il lettore PDF: controlla la connessione' });
+    }
+    setRisultati(esiti);
+    setStato('anteprima');
+  }
+
+  const validi = useMemo(() => risultati.filter(r => r.ok).sort((a, b) => a.estratto.anno - b.estratto.anno), [risultati]);
+  const anteprima = useMemo(() => validi.reduce((c, r) => applicaEstratto(c, r.estratto), config), [validi, config]);
+  const fmt = (v) => formatCurrency(v);
+  const dataIT = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+
+  if (stato !== 'anteprima') {
+    return (
+      <label className={`flex items-center gap-3 p-3.5 rounded-2xl border border-dashed border-lavanda/40 bg-lavanda/5 cursor-pointer hover:bg-lavanda/10 transition ${stato === 'lettura' ? 'opacity-70 pointer-events-none' : ''}`}>
+        {stato === 'lettura' ? <Loader2 className="w-5 h-5 text-lavanda animate-spin" /> : <FileUp className="w-5 h-5 text-lavanda" />}
+        <span className="min-w-0">
+          <span className="block text-sm font-bold">{stato === 'lettura' ? 'Lettura in corso…' : 'Importa estratto conto (PDF)'}</span>
+          <span className="block text-[11px] text-zinc-400">Prospetto annuale dall'area riservata (Documentazione). Puoi sceglierne più di uno. Il file resta sul dispositivo.</span>
+        </span>
+        <input type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={scegli} />
+      </label>
+    );
+  }
+
+  return (
+    <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/5 space-y-3">
+      {risultati.map((r, i) => (
+        <div key={i} className="text-xs">
+          {r.ok ? (
+            <div className="space-y-1">
+              <p className="font-bold flex items-center gap-1.5 text-emerald-400"><CheckCircle2 className="w-4 h-4" /> Estratto {r.estratto.anno}</p>
+              <p className="text-zinc-300">
+                Posizione al 31/12: <strong>{fmt(r.estratto.posizione)}</strong> · versato {fmt(r.estratto.versato)} · risultato {fmt(r.estratto.risultato)}
+              </p>
+              <p className="text-zinc-400">
+                {r.estratto.divisione ? `TFR ${fmt(r.estratto.divisione.tfr)}, tuoi ${fmt(r.estratto.divisione.aderente)}, azienda ${fmt(r.estratto.divisione.azienda)}` : 'Divisione TFR/tuoi/azienda non leggibile: niente valore ufficiale da questo estratto'}
+                {r.estratto.profilo ? ` · ${r.estratto.profilo}: ${r.estratto.quote} quote a ${String(r.estratto.valoreQuota).replace('.', ',')} €` : ''}
+              </p>
+              {r.estratto.covip && <p className="text-zinc-400">Proiezione del fondo: {fmt(r.estratto.covip.posizioneFinale)} alla pensione, rendita {fmt(r.estratto.covip.renditaAnnua)} l'anno</p>}
+            </div>
+          ) : (
+            <p className="flex items-start gap-1.5 text-amber-300"><AlertCircle className="w-4 h-4 shrink-0" /> {r.nome ? `${r.nome}: ` : ''}{r.motivo}</p>
+          )}
+        </div>
+      ))}
+      {validi.length > 0 && anteprima.iscrizione !== config.iscrizione && (
+        <p className="text-[11px] text-zinc-300">Data di adesione corretta: <strong>{dataIT(anteprima.iscrizione)}</strong>{config.iscrizione ? ` (prima ${dataIT(config.iscrizione)})` : ''}</p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => { setRisultati([]); setStato('pronto'); }} className="py-2.5 rounded-full bg-zinc-800 text-sm font-semibold">Annulla</button>
+        <button type="button" disabled={!validi.length} onClick={() => onApplica(anteprima)} className="py-2.5 rounded-full bg-lavanda text-inchiostro text-sm font-bold disabled:opacity-40">
+          Applica {validi.length > 1 ? `${validi.length} estratti` : ''}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Anno per anno: posizione e risultato da ogni estratto, andamento dell'anno in corso e valore quota
+function StoricoFondo({ config, euro, onImporta }) {
+  const { righe, inCorso } = useMemo(() => storicoAnni(config), [config]);
+  const serie = useMemo(() => serieValoreQuota(config), [config]);
+  if (!righe.length) {
+    return (
+      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+        <p className="text-sm font-bold">Anno per anno</p>
+        <p className="text-xs text-zinc-400 mt-2">Importa gli estratti conto annuali (area riservata → Documentazione) per vedere com'è andato ogni anno, il valore della quota e la proiezione ufficiale del fondo.</p>
+        <button type="button" onClick={onImporta} className="mt-3 px-4 py-2 rounded-full bg-lavanda text-inchiostro text-xs font-bold">Importa estratto conto</button>
+      </div>
+    );
+  }
+  return (
+    <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5 space-y-3">
+      <p className="text-sm font-bold">Anno per anno</p>
+      <div className="divide-y divide-white/5">
+        {righe.map(r => (
+          <div key={r.anno} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+            <div className="min-w-0">
+              <p className="font-semibold">{r.anno}</p>
+              <p className="text-[11px] text-zinc-500">
+                Posizione al 31/12: {euro(r.posizione)}{r.rendimentoComparto !== null ? ` · comparto ${r.profilo.toLowerCase()} ${r.rendimentoComparto >= 0 ? '+' : ''}${String(r.rendimentoComparto).replace('.', ',')}%` : ''}
+              </p>
+            </div>
+            {r.risultatoAnno !== null && r.risultatoAnno !== undefined && (
+              <div className="text-right shrink-0">
+                <p className={`cifra font-bold ${r.risultatoAnno >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{r.risultatoAnno >= 0 ? '+' : ''}{euro(r.risultatoAnno)}</p>
+                <p className="text-[10px] text-zinc-500">risultato dell'anno</p>
+              </div>
+            )}
+          </div>
+        ))}
+        {inCorso && (
+          <div className="py-2.5 flex items-center justify-between gap-3 text-sm">
+            <div className="min-w-0">
+              <p className="font-semibold">{inCorso.al.slice(0, 4)} finora</p>
+              <p className="text-[11px] text-zinc-500">Valore quota da {String(inCorso.da).replace('.', ',')} a {String(inCorso.valoreQuota).replace('.', ',')} € (al {inCorso.al.split('-').reverse().join('/')})</p>
+            </div>
+            <p className={`cifra font-bold shrink-0 ${inCorso.variazioneQuota >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              {inCorso.variazioneQuota >= 0 ? '+' : ''}{String(inCorso.variazioneQuota).replace('.', ',')}%
+            </p>
+          </div>
+        )}
+      </div>
+      {serie.length >= 3 && <GraficoQuota serie={serie} />}
+    </div>
+  );
+}
+
+// Valore quota nel tempo: SVG leggero (niente Recharts, niente peso in più)
+function GraficoQuota({ serie }) {
+  const L = 300;
+  const H = 70;
+  const valori = serie.map(([, v]) => v);
+  const min = Math.min(...valori);
+  const max = Math.max(...valori);
+  const span = max - min || 1;
+  const punti = serie.map(([, v], i) => [i / (serie.length - 1) * L, H - 6 - (v - min) / span * (H - 12)]);
+  const d = punti.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const primo = serie[0];
+  const ultimo = serie[serie.length - 1];
+  const dataBreve = (iso) => { const [a, m] = iso.split('-'); return `${m}/${a.slice(2)}`; };
+  return (
+    <div>
+      <p className="text-[11px] text-zinc-400">Valore della quota</p>
+      <svg viewBox={`0 0 ${L} ${H}`} className="w-full h-20 mt-1" preserveAspectRatio="none" role="img" aria-label={`Valore quota da ${primo[1]} a ${ultimo[1]} euro`}>
+        <path d={`${d} L${L} ${H} L0 ${H} Z`} fill="#ABA9FF" opacity="0.12" />
+        <path d={d} fill="none" stroke="#ABA9FF" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="flex justify-between text-[10px] text-zinc-500">
+        <span>{dataBreve(primo[0])} · {String(primo[1]).replace('.', ',')} €</span>
+        <span>{dataBreve(ultimo[0])} · {String(ultimo[1]).replace('.', ',')} €</span>
+      </div>
     </div>
   );
 }

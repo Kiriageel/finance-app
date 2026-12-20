@@ -205,11 +205,15 @@ export function inEuroDiOggi(importo, anni, inflazione = INFLAZIONE_IPOTIZZATA) 
   return arrot(Number(importo) / Math.pow(1 + inflazione / 100, Math.max(0, anni)));
 }
 
-/** Rendita mensile da un capitale: durata fissa, senza rivalutazione, tassata con l'aliquota data. */
-export function renditaMensile(capitale, aliquota, quotaTassabile = 1, durataAnni = DURATA_RENDITA_ANNI) {
-  const lorda = Number(capitale) / durataAnni / 12;
+/**
+ * Rendita mensile da un capitale, tassata con l'aliquota data. Con il coefficiente di conversione del fondo
+ * (rendita annua / capitale, dalla proiezione COVIP dell'estratto conto) è una rendita vitalizia;
+ * senza, il capitale viene diviso in durataAnni, senza rivalutazione.
+ */
+export function renditaMensile(capitale, aliquota, quotaTassabile = 1, durataAnni = DURATA_RENDITA_ANNI, coefficiente = null) {
+  const lorda = coefficiente ? Number(capitale) * coefficiente / 12 : Number(capitale) / durataAnni / 12;
   const netta = lorda - lorda * Math.min(1, Math.max(0, quotaTassabile)) * aliquota / 100;
-  return { lorda: arrot(lorda), netta: arrot(netta), durataAnni };
+  return { lorda: arrot(lorda), netta: arrot(netta), durataAnni: coefficiente ? null : durataAnni, vitalizia: Boolean(coefficiente) };
 }
 
 /**
@@ -238,8 +242,9 @@ export function proiezioneLeggibile(posizione, dati, orizzonti = [5, 10, 20]) {
   const aliquota = tappe.aliquotaAllaPensione;
   const quotaTassabile = p.montante > 0 ? Math.min(1, p.imponibile / p.montante) : 0;
   const capitale = prelievo(p, REGOLE.percCapitalePensione, aliquota);
-  const rendita = renditaMensile(p.montante * (100 - REGOLE.percCapitalePensione) / 100, aliquota, quotaTassabile);
-  const renditaTutto = renditaMensile(p.montante, aliquota, quotaTassabile);
+  const k = dati.coefficienteRendita || null;
+  const rendita = renditaMensile(p.montante * (100 - REGOLE.percCapitalePensione) / 100, aliquota, quotaTassabile, DURATA_RENDITA_ANNI, k);
+  const renditaTutto = renditaMensile(p.montante, aliquota, quotaTassabile, DURATA_RENDITA_ANNI, k);
   return {
     righe,
     pensione: {
@@ -254,6 +259,7 @@ export function proiezioneLeggibile(posizione, dati, orizzonti = [5, 10, 20]) {
       renditaMensileNetta: rendita.netta,
       renditaSoloMensileNetta: renditaTutto.netta,
       durataRendita: rendita.durataAnni,
+      renditaVitalizia: rendita.vitalizia,
       valoreOggi: inEuroDiOggi(p.montante, anniPensione),
       capitaleNettoOggi: inEuroDiOggi(capitale.netto, anniPensione),
       renditaMensileOggi: inEuroDiOggi(rendita.netta, anniPensione)

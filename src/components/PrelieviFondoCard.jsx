@@ -8,6 +8,7 @@ import {
   scenariPrelievo, versamentoAnnuoDaCedolini, proiezioneLeggibile, rendimentoStorico,
   REGOLE, INFLAZIONE_IPOTIZZATA
 } from '../utils/prelieviFondo';
+import { rendimentiComparto, coefficienteRendita, ultimoEstratto } from '../utils/estrattoFondo';
 
 const oggiISO = () => {
   const d = new Date();
@@ -38,6 +39,10 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
     rendimento: stato.rendimento
   }) : null), [stato, config.iscrizione]);
   const rendimento = config.rendimento_atteso ?? storico ?? 2;
+  // Dati ufficiali dell'ultimo estratto conto importato (rendimenti del comparto, proiezione COVIP)
+  const comparto = useMemo(() => rendimentiComparto(config), [config]);
+  const coefficiente = useMemo(() => coefficienteRendita(config), [config]);
+  const estratto = useMemo(() => ultimoEstratto(config), [config]);
 
   const [testoRendimento, setTestoRendimento] = useState(String(rendimento).replace('.', ','));
   useEffect(() => { setTestoRendimento(String(rendimento).replace('.', ',')); }, [rendimento]);
@@ -49,8 +54,9 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
     etaPensione: config.eta_pensione,
     rendimento,
     versamentoAnnuo: versamentoAnnuo || 0,
+    coefficienteRendita: coefficiente,
     oggi
-  }), [config.nascita, config.iscrizione, config.eta_pensione, rendimento, versamentoAnnuo, oggi]);
+  }), [config.nascita, config.iscrizione, config.eta_pensione, rendimento, versamentoAnnuo, coefficiente, oggi]);
   const posizione = useMemo(() => (stato ? { montante: stato.stima.valore, imponibile: stato.stima.versato } : null), [stato]);
   const risultato = useMemo(() => (posizione ? scenariPrelievo(posizione, dati) : null), [posizione, dati]);
   const futuro = useMemo(() => (posizione ? proiezioneLeggibile(posizione, dati) : null), [posizione, dati]);
@@ -80,6 +86,8 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
 
   const scelte = [
     ...(storico !== null ? [{ valore: storico, etichetta: `Come finora (${perc(storico)})` }] : []),
+    ...(comparto?.a20 != null ? [{ valore: comparto.a20, etichetta: `Media 20 anni del comparto (${perc(comparto.a20)})` }] : []),
+    ...(comparto?.a10 != null ? [{ valore: comparto.a10, etichetta: `Media 10 anni (${perc(comparto.a10)})` }] : []),
     { valore: 2, etichetta: 'Prudente 2%' },
     { valore: 4, etichetta: 'Medio 4%' }
   ].filter((x, i, arr) => arr.findIndex(y => y.valore === x.valore) === i);
@@ -180,14 +188,37 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
             <div className="p-2.5 rounded-xl bg-zinc-950/60">
               <p className="text-[11px] text-zinc-400">Poi, ogni mese</p>
               <p className="cifra text-lg font-extrabold text-emerald-400">{euro(pensione.renditaMensileNetta)}</p>
-              <p className="text-[10px] text-zinc-500">netti per {pensione.durataRendita} anni · ≈ {euro(pensione.renditaMensileOggi)} di oggi</p>
+              <p className="text-[10px] text-zinc-500">netti {pensione.renditaVitalizia ? 'per tutta la vita' : `per ${pensione.durataRendita} anni`} · ≈ {euro(pensione.renditaMensileOggi)} di oggi</p>
             </div>
           </div>
           <p className="text-[10px] text-zinc-500 mt-2">
-            Se scegli tutto in rendita: circa {euro(pensione.renditaSoloMensileNetta)} netti al mese per {pensione.durataRendita} anni.
-            Rendita stimata dividendo il capitale in {pensione.durataRendita} anni, senza rivalutazione: quella vera dipende dai coefficienti del fondo.
+            {pensione.renditaVitalizia ? (
+              <>Se scegli tutto in rendita: circa {euro(pensione.renditaSoloMensileNetta)} netti al mese per tutta la vita.
+                Rendita vitalizia calcolata con il coefficiente del fondo ({perc(Math.round(coefficiente * 10000) / 100)} l'anno del capitale, dalla proiezione dell'estratto {estratto.anno}).</>
+            ) : (
+              <>Se scegli tutto in rendita: circa {euro(pensione.renditaSoloMensileNetta)} netti al mese per {pensione.durataRendita} anni.
+                Rendita stimata dividendo il capitale in {pensione.durataRendita} anni: importa l'estratto conto per usare il coefficiente del fondo.</>
+            )}
           </p>
         </div>
+
+        {/* PROIEZIONE UFFICIALE DEL FONDO (estratto conto, ipotesi COVIP) */}
+        {estratto?.covip && (
+          <div className="p-3.5 rounded-2xl bg-zinc-950/60">
+            <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wide">Proiezione ufficiale del fondo (estratto {estratto.anno})</p>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <p className="cifra text-base font-extrabold">{euro(estratto.covip.posizioneFinale)}</p>
+                <p className="text-[10px] text-zinc-500">alla pensione, in euro di oggi · la nostra: ≈ {euro(pensione.valoreOggi)}</p>
+              </div>
+              <div>
+                <p className="cifra text-base font-extrabold">{euro(estratto.covip.renditaAnnua / 12)}<span className="text-xs font-semibold text-zinc-400"> /mese</span></p>
+                <p className="text-[10px] text-zinc-500">rendita lorda, tutta in rendita ({euro(estratto.covip.renditaAnnua)} l'anno)</p>
+              </div>
+            </div>
+            <p className="text-[10px] text-zinc-500 mt-2">Calcolata dal fondo con le ipotesi COVIP (rendimenti e crescita dei versamenti prudenziali, in termini reali, al lordo delle tasse).</p>
+          </div>
+        )}
         <p className="text-[10px] text-zinc-500">"In euro di oggi": con un'inflazione ipotizzata del {INFLAZIONE_IPOTIZZATA}% l'anno.</p>
       </div>
 

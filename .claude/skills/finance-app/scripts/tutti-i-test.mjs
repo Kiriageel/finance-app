@@ -25,7 +25,8 @@ const TEST = [
   ['test-proposta-budget.mjs', url('src/utils')],
   ['test-busta-paga.mjs', url('.')],
   ['test-fondo-pensione.mjs', url('.')],
-  ['test-prelievi-fondo.mjs', url('.')]
+  ['test-prelievi-fondo.mjs', url('.')],
+  ['test-estratto-fondo.mjs', url('.')]
 ];
 
 let falliti = 0;

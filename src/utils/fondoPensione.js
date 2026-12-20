@@ -10,7 +10,8 @@
 
 export const CHIAVE_FONDO = 'finance_app_fondo_pensione';
 // { nome, profilo, aliquote: { aderente, azienda }, aliquota_irpef, fotografie: [...], dedotti: { importo, data },
-//   nascita, iscrizione, eta_pensione, rendimento_atteso } (sincronizzata: i dati personali restano solo qui, mai nel codice)
+//   nascita, iscrizione, eta_pensione, rendimento_atteso, estratti: { [anno]: dati dell'estratto conto annuale } }
+// (sincronizzata: i dati personali restano solo qui, mai nel codice)
 
 const arrot = (n) => Math.round(Number(n) * 100) / 100;
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -46,7 +47,11 @@ export function normalizzaConfig(v) {
     iscrizione: /^\d{4}-\d{2}-\d{2}$/.test(c.iscrizione || '') ? c.iscrizione : '',
     eta_pensione: Number(c.eta_pensione) >= 57 && Number(c.eta_pensione) <= 75 ? Number(c.eta_pensione) : 67,
     // Rendimento annuo netto per le proiezioni scelto dall'utente; null = quello realizzato finora
-    rendimento_atteso: Number.isFinite(Number(c.rendimento_atteso)) && c.rendimento_atteso !== null && c.rendimento_atteso !== '' ? Number(c.rendimento_atteso) : null
+    rendimento_atteso: Number.isFinite(Number(c.rendimento_atteso)) && c.rendimento_atteso !== null && c.rendimento_atteso !== '' ? Number(c.rendimento_atteso) : null,
+    // Dati degli estratti conto annuali importati (utils/estrattoFondo.js)
+    estratti: c.estratti && typeof c.estratti === 'object' && !Array.isArray(c.estratti)
+      ? Object.fromEntries(Object.entries(c.estratti).filter(([, e]) => e && Number(e.anno) > 2000 && Number(e.posizione) > 0))
+      : {}
   };
 }
 
