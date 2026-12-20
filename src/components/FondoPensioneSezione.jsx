@@ -13,6 +13,7 @@ import {
   validaFotografia, aggiungiFotografia, divisioneContributi
 } from '../utils/fondoPensione';
 import ManigliaFoglio from './ManigliaFoglio';
+import PrelieviFondoCard from './PrelieviFondoCard';
 import Importo from './Importo';
 
 const COLORI = { tfr: '#6AA2FF', aderente: '#4FC7AC', azienda: '#ABA9FF', rendimento: '#F5D565' };
@@ -242,6 +243,16 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
         <p className="text-[11px] text-zinc-500 mt-2">La divisione dei contributi fra te e l'azienda è stimata dalle aliquote ({config.aliquote.aderente}% e {config.aliquote.azienda}%).</p>
       </div>
 
+      {/* QUANDO E QUANTO PUOI PRELEVARE */}
+      <PrelieviFondoCard
+        config={config}
+        stato={stato}
+        versamenti={versamenti}
+        nascondiDati={nascondiDati}
+        onCambiaRendimento={(r) => salva({ ...config, rendimento_atteso: r })}
+        onApriDati={() => setModifica(true)}
+      />
+
       {modifica && (
         <AggiornaFondoModal
           config={config}
@@ -295,7 +306,10 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
     dedotti: testo(config.dedotti?.importo),
     aliqAderente: testo(config.aliquote.aderente),
     aliqAzienda: testo(config.aliquote.azienda),
-    irpef: testo(config.aliquota_irpef)
+    irpef: testo(config.aliquota_irpef),
+    nascita: config.nascita,
+    iscrizione: config.iscrizione,
+    etaPensione: testo(config.eta_pensione)
   }));
   const [errore, setErrore] = useState('');
 
@@ -314,8 +328,12 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
       nome: f.nome.trim() || 'Fondo pensione',
       profilo: f.profilo.trim(),
       aliquote: { aderente: parseDecimal(f.aliqAderente, config.aliquote.aderente), azienda: parseDecimal(f.aliqAzienda, config.aliquote.azienda) },
-      aliquota_irpef: Math.min(60, Math.max(0, parseDecimal(f.irpef, config.aliquota_irpef)))
+      aliquota_irpef: Math.min(60, Math.max(0, parseDecimal(f.irpef, config.aliquota_irpef))),
+      nascita: f.nascita || '',
+      iscrizione: f.iscrizione || '',
+      eta_pensione: Math.min(75, Math.max(57, Math.round(parseDecimal(f.etaPensione, config.eta_pensione))))
     };
+    if (nuova.nascita && nuova.iscrizione && nuova.iscrizione < nuova.nascita) { setErrore('La data di iscrizione precede la data di nascita'); return; }
     const posizioneCompilata = f.data || f.controvalore;
     if (posizioneCompilata) {
       const v = validaFotografia({
@@ -386,6 +404,16 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
             {campo('aliqAzienda', 'Azienda %')}
             {campo('dedotti', 'Dedotti quest\'anno (€)')}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-zinc-300">Per calcolare i prelievi</p>
+          <div className="grid grid-cols-3 gap-2">
+            {campo('nascita', 'Data di nascita', { type: 'date', inputMode: undefined })}
+            {campo('iscrizione', 'Prima iscrizione', { type: 'date', inputMode: undefined })}
+            {campo('etaPensione', 'Età pensione')}
+          </div>
+          <p className="text-[11px] text-zinc-500">Prima iscrizione a un qualsiasi fondo pensione (conta anche un fondo precedente trasferito). Restano solo nelle tue impostazioni.</p>
         </div>
 
         <div className="space-y-2">

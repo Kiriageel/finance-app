@@ -9,7 +9,8 @@
 // Il fondo NON entra nel patrimonio netto: non è prelevabile fino alla pensione.
 
 export const CHIAVE_FONDO = 'finance_app_fondo_pensione';
-// { nome, profilo, aliquote: { aderente, azienda }, aliquota_irpef, fotografie: [...], dedotti: { importo, data } } (sincronizzata)
+// { nome, profilo, aliquote: { aderente, azienda }, aliquota_irpef, fotografie: [...], dedotti: { importo, data },
+//   nascita, iscrizione, eta_pensione, rendimento_atteso } (sincronizzata: i dati personali restano solo qui, mai nel codice)
 
 const arrot = (n) => Math.round(Number(n) * 100) / 100;
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -40,7 +41,12 @@ export function normalizzaConfig(v) {
     fotografie: Array.isArray(c.fotografie)
       ? c.fotografie.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.data || '')).sort((a, b) => a.data.localeCompare(b.data))
       : [],
-    dedotti: c.dedotti && /^\d{4}-\d{2}-\d{2}$/.test(c.dedotti.data || '') ? { importo: num(c.dedotti.importo), data: c.dedotti.data } : null
+    dedotti: c.dedotti && /^\d{4}-\d{2}-\d{2}$/.test(c.dedotti.data || '') ? { importo: num(c.dedotti.importo), data: c.dedotti.data } : null,
+    nascita: /^\d{4}-\d{2}-\d{2}$/.test(c.nascita || '') ? c.nascita : '',
+    iscrizione: /^\d{4}-\d{2}-\d{2}$/.test(c.iscrizione || '') ? c.iscrizione : '',
+    eta_pensione: Number(c.eta_pensione) >= 57 && Number(c.eta_pensione) <= 75 ? Number(c.eta_pensione) : 67,
+    // Rendimento annuo netto ipotizzato per le proiezioni (scelta dell'utente)
+    rendimento_atteso: Number.isFinite(Number(c.rendimento_atteso)) && c.rendimento_atteso !== null && c.rendimento_atteso !== '' ? Number(c.rendimento_atteso) : 2
   };
 }
 
