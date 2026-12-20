@@ -92,7 +92,8 @@ console.log('Copia nello script Google');
 const script = scriptApps({ url: 'https://esempio.test', codice: 'a'.repeat(64) });
 verifica('lo script contiene la funzione', script.includes('const leggiBustaPaga = (function'));
 verifica('lo script invia a /api/stipendi', script.includes("/api/stipendi"));
-verifica('cerca i cedolini CED_ORD', script.includes('filename:CED_ORD'));
+verifica('cerca i PDF e riconosce i cedolini CED_ORD', script.includes('filename:pdf') && script.includes('CED_ORD'));
+verifica('funzione di diagnosi', script.includes('function diagnosiBustaPaga()'));
 // La funzione copiata nello script funziona da sola (nessun riferimento esterno)
 const inizio = script.indexOf('const leggiBustaPaga = (');
 const copia = new Function(`${script.slice(inizio, script.indexOf('\n// --- fine lettore', inizio))}\nreturn leggiBustaPaga;`)();

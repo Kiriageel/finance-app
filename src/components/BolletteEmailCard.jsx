@@ -219,6 +219,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                   <li>Per la busta paga: a sinistra <strong className="text-zinc-200">Servizi (+)</strong> → <strong className="text-zinc-200">Drive API</strong> → Aggiungi.</li>
                   <li>Salva, scegli la funzione <strong className="text-zinc-200">installa</strong> e premi <strong className="text-zinc-200">Esegui</strong>; consenti l'accesso a Gmail e Drive.</li>
                   <li>Fatto: ogni 6 ore lo script controlla le nuove bollette e i cedolini.</li>
+                  <li>La busta paga non compare? Esegui <strong className="text-zinc-200">diagnosiBustaPaga</strong> e guarda il registro: dice cosa trova e perché.</li>
                   <li>Per i confronti con gli anni passati: scegli <strong className="text-zinc-200">importaStorico</strong> e premi Esegui una volta. Le fatture già scadute entrano solo nelle statistiche, senza movimenti.</li>
                 </ol>
                 <textarea

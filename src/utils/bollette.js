@@ -94,7 +94,10 @@ const URL_APP = '${url}';
 const CODICE = '${codice}';
 const RICERCA = 'from:(illumia.it) subject:(fattura) newer_than:90d -label:FinanceApp';
 const RICERCA_STORICO = 'from:(illumia.it) subject:(fattura) -label:FinanceApp';
-const RICERCA_BUSTE = 'has:attachment filename:CED_ORD newer_than:60d -label:FinanceApp';
+// Cedolini: si cercano i PDF (filename:pdf è affidabile, i nomi con "_" no) e si riconoscono dal nome in codice.
+// Etichette proprie: FinanceApp-busta (inviata) e FinanceApp-busta-scartata (da controllare: niente errori ripetuti).
+const RICERCA_BUSTE = 'has:attachment filename:pdf newer_than:45d -label:FinanceApp-busta -label:FinanceApp-busta-scartata';
+const NOME_CEDOLINO = /CED_ORD.*\\.pdf$/i;
 
 // Invia all'app le email dei thread (a blocchi da 30) e li etichetta. Ritorna { registrate, scartate }.
 function inviaThread(thread) {
@@ -165,30 +168,66 @@ function testoPdf(blob) {
   }
 }
 
-function controllaBustePaga() {
-  const thread = GmailApp.search(RICERCA_BUSTE, 0, 10);
-  if (!thread.length) return;
-  const etichetta = GmailApp.getUserLabelByName('FinanceApp') || GmailApp.createLabel('FinanceApp');
-  const buste = [];
-  const scartate = [];
+function etichettaGmail(nome) {
+  return GmailApp.getUserLabelByName(nome) || GmailApp.createLabel(nome);
+}
+
+// Cedolini (PDF CED_ORD) nelle conversazioni trovate: [{ thread, nome, esito }]
+function leggiCedolini(thread) {
+  const out = [];
   thread.forEach(t => t.getMessages().forEach(m => m.getAttachments().forEach(a => {
     const nome = a.getName();
-    if (!/CED_ORD.*\\.pdf$/i.test(nome)) return;
-    const esito = leggiBustaPaga(testoPdf(a.copyBlob()), nome);
-    if (esito.ok) buste.push(esito.busta);
-    else scartate.push(nome + ' (' + esito.motivo + ')');
+    if (!NOME_CEDOLINO.test(nome)) return;
+    out.push({ thread: t, nome: nome, esito: leggiBustaPaga(testoPdf(a.copyBlob()), nome) });
   })));
+  return out;
+}
+
+function controllaBustePaga() {
+  const cedolini = leggiCedolini(GmailApp.search(RICERCA_BUSTE, 0, 100));
+  console.log('Cedolini trovati: ' + cedolini.length);
+  if (!cedolini.length) return;
+  const buste = cedolini.filter(c => c.esito.ok).map(c => c.esito.busta);
   if (buste.length) {
+    // Il server ignora le buste già ricevute: reinviare non crea doppioni
     const r = UrlFetchApp.fetch(URL_APP + '/api/stipendi', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: 'Bearer ' + CODICE },
       payload: JSON.stringify({ buste: buste })
     });
+    console.log('Risposta app: ' + r.getResponseCode() + ' ' + r.getContentText());
     if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
   }
-  thread.forEach(t => t.addLabel(etichetta));
-  // Un cedolino non riconosciuto fa fallire l'esecuzione: Google te lo segnala per email.
+  const inviata = etichettaGmail('FinanceApp-busta');
+  const scartata = etichettaGmail('FinanceApp-busta-scartata');
+  const scartate = [];
+  cedolini.forEach(c => {
+    if (c.esito.ok) c.thread.addLabel(inviata);
+    else { c.thread.addLabel(scartata); scartate.push(c.nome + ' (' + c.esito.motivo + ')'); }
+  });
+  // Un cedolino non riconosciuto fa fallire l'esecuzione (una volta sola): Google te lo segnala per email.
   if (scartate.length) throw new Error('FinanceApp: buste paga da controllare a mano → ' + scartate.join('; '));
+}
+
+// Diagnosi: scegli "diagnosiBustaPaga" e premi Esegui. Non invia nulla e non tocca le etichette:
+// scrive nel registro (sotto) quali cedolini trova e se riesce a leggerli.
+function diagnosiBustaPaga() {
+  const thread = GmailApp.search('has:attachment filename:pdf newer_than:120d', 0, 200);
+  console.log('Email con PDF negli ultimi 120 giorni: ' + thread.length);
+  let trovati = 0;
+  thread.forEach(t => t.getMessages().forEach(m => m.getAttachments().forEach(a => {
+    const nome = a.getName();
+    if (!NOME_CEDOLINO.test(nome)) return;
+    trovati++;
+    const testo = testoPdf(a.copyBlob());
+    const esito = leggiBustaPaga(testo, nome);
+    const etichette = ['Periodo di paga', 'Data valuta', 'Netto a pagare', 'Totale Competenze', 'Totale Trattenute']
+      .map(e => e + ': ' + (testo.toLowerCase().indexOf(e.toLowerCase()) >= 0 ? 'sì' : 'NO')).join(', ');
+    console.log(nome + ' | etichette Gmail: ' + (t.getLabels().map(l => l.getName()).join(', ') || 'nessuna') +
+      ' | testo ' + testo.length + ' caratteri (' + etichette + ') | ' +
+      (esito.ok ? 'LETTO: ' + esito.busta.mese + ', netto ' + esito.busta.netto + ', valuta ' + esito.busta.data_valuta : 'SCARTATO: ' + esito.motivo));
+  })));
+  console.log('Cedolini CED_ORD trovati: ' + trovati + (trovati ? '' : ' (controlla che il PDF sia allegato e il nome contenga CED_ORD)'));
 }
 
 function installa() {
