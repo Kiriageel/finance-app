@@ -244,7 +244,7 @@ export default function InvestimentiTab({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold truncate">{subTab === 2 ? 'I miei obiettivi' : 'Portafoglio'}</h2>
+        <h2 className="titolo-grande truncate">{subTab === 2 ? 'I miei obiettivi' : 'Portafoglio'}</h2>
         <div className="flex items-center gap-2 shrink-0">
           {subTab === 1 && (
             <button

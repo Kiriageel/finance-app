@@ -25,7 +25,7 @@ body {
 
 /* Focus da tastiera visibile su PC (il tocco e il mouse non lo mostrano) */
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:focus-visible, summary:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid #0A84FF;
   outline-offset: 2px;
 }
 
@@ -47,6 +47,32 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
   .animate-in, .animate-pulse, .animate-bounce { animation: none !important; }
 }
 
+/* Titolo grande in stile iOS (Large Title, 34 pt in grassetto) per l'intestazione di ogni tab */
+.titolo-grande {
+  font-size: 2.125rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Vetro (Liquid Glass approssimato in CSS): solo per il livello funzionale che galleggia
+   sui contenuti (tab bar, pulsante "+", avvisi), mai per le card. Poche superfici piccole:
+   il backdrop-filter costa, e la fluidità viene prima. */
+.vetro {
+  background: rgba(30, 30, 32, 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* Riduci trasparenza / Aumenta contrasto: superficie opaca e bordo più marcato */
+@media (prefers-reduced-transparency: reduce) {
+  .vetro { background: #1C1C1E; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .vetro { background: #1C1C1E; border-color: rgba(255, 255, 255, 0.35); }
+}
+
 /* Caroselli orizzontali (tag, chip) senza barra di scorrimento visibile */
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
@@ -59,7 +85,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: #48484A;
   border-radius: 9999px;
 }
 

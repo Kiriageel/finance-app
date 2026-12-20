@@ -43,7 +43,7 @@ export default function GraficoRisparmio({ serie, meseSelezionato, onSelezionaMe
                 y={y}
                 height={Math.max(h, 0.8)}
                 rx="1"
-                fill={m.risparmio >= 0 ? '#34d399' : '#f87171'}
+                fill={m.risparmio >= 0 ? '#30D158' : '#FF453A'}
                 opacity={selezionato ? 1 : 0.45}
               />
             );
