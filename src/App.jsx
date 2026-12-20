@@ -816,7 +816,7 @@ export default function App() {
         </aside>
 
         {/* CONTENUTO PRINCIPALE */}
-        <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+6.5rem)] md:pb-10">
+        <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
           <div className="max-w-4xl mx-auto p-4 md:p-8">
             <ErrorBoundary onReset={refresh}>
               <Suspense fallback={<TabFallback />}>
@@ -916,36 +916,36 @@ export default function App() {
           </div>
         </main>
 
-        {/* BARRA INFERIORE MOBILE (stile iOS 26): tab bar flottante in vetro a capsula per navigare
-            e, separato, un cerchio con il "+" per agire (le tab navigano, non eseguono azioni). */}
-        <div className="md:hidden fixed inset-x-0 bottom-0 z-30 flex items-end gap-2 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pointer-events-none">
-          <nav aria-label="Sezioni" className="vetro pointer-events-auto flex-1 min-w-0 rounded-full p-1 grid grid-cols-5">
-            {TABS.map(item => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-full text-[11px] font-semibold transition-colors ${
-                    active ? 'bg-white/10 text-blue-400' : 'text-zinc-300 active:bg-white/5'
-                  }`}
-                >
-                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.4 : 2} />
-                  <span className="truncate max-w-full px-0.5 leading-tight">{item.short}</span>
-                </button>
-              );
-            })}
-          </nav>
-          <button
-            onClick={() => setShowAddTx(true)}
-            className="pointer-events-auto shrink-0 w-[60px] h-[60px] rounded-full bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-black/50 border border-white/15 active:scale-95 transition-transform"
-            aria-label="Nuova operazione"
-          >
-            <Plus className="w-7 h-7" strokeWidth={2.4} />
-          </button>
-        </div>
+        {/* FLOATING ACTION BUTTON MOBILE */}
+        <button
+          onClick={() => setShowAddTx(true)}
+          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
+          aria-label="Nuova transazione"
+        >
+          <Plus className="w-7 h-7" />
+        </button>
+
+        {/* BOTTOM TAB BAR MOBILE */}
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 grid grid-cols-5 items-center py-2 px-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+          {TABS.map(item => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[11px] font-medium transition active:scale-95 ${
+                  active ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <span className={`absolute -top-2 h-0.5 w-6 rounded-full bg-blue-400 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} />
+                <Icon className="w-5 h-5" />
+                <span className="truncate max-w-full px-0.5">{item.short}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         {reportAperto && (
           <Suspense fallback={null}>
