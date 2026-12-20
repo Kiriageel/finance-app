@@ -848,13 +848,13 @@ export default function DashboardTab({
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-emerald-500/10 rounded-[20px] p-4 min-w-0">
           <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" /> Entrate {riepilogoMese.nomeMese}
+            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" /> Entrate del mese
           </p>
           <Importo valore={riepilogoMese.entrate} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
         </div>
         <div className="bg-red-500/10 rounded-[20px] p-4 min-w-0">
           <p className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" /> Uscite {riepilogoMese.nomeMese}
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" /> Uscite del mese
           </p>
           <Importo valore={-riepilogoMese.uscite} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
         </div>
