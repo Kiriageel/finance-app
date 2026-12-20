@@ -14,9 +14,10 @@ import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
 import { creaSuggeritore } from '../utils/categorizer';
 import SelettoreCategoria from './SelettoreCategoria';
 
-export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], onClose, onSaved, notify }) {
+export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], tipoIniziale = 0, onClose, onSaved, notify }) {
   const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
-  const [tipo, setTipo] = useState(0); // 0 = Normale, 1 = Giroconto, 2 = Obiettivo
+  // 0 = Normale, 1 = Giroconto, 2 = Obiettivo (senza obiettivi si parte da Normale)
+  const [tipo, setTipo] = useState(() => (tipoIniziale === 2 && obiettivi.length === 0 ? 0 : tipoIniziale));
   const [importo, setImporto] = useState('');
   const [data, setData] = useState(() => new Date().toISOString().split('T')[0]);
   const [nota, setNota] = useState('');

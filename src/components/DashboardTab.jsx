@@ -52,7 +52,18 @@ function FormePatrimonio({ liquidita, collezioni, etf }) {
   );
 }
 
+// Colori delle card degli obiettivi (a rotazione)
+const COLORI_OBIETTIVI = ['#F5D565', '#F59BB1', '#6AA2FF', '#4FC7AC', '#ABA9FF', '#FFB06B'];
+
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+
+// Mese precedente "AAAA-MM" (report aperto dalle azioni rapide quando non ce n'è uno nuovo da vedere)
+function meseScorsoYM() {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 function chiaveGiorno(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -91,7 +102,7 @@ function Sparkline({ valori, colore = '#7B78FF' }) {
 
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], bollette = [], transazioniAnalisi, ricorrentiAnalisi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
-  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings,
+  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings, onNuovaOperazione,
   onApriStatistiche, onApriReport, onBackup
 }) {
   // Promemoria backup mensile (si aggiorna anche se il backup arriva da un altro dispositivo)
@@ -597,7 +608,8 @@ export default function DashboardTab({
     return {
       budget, spesa, perc, proiezione,
       giorniRimasti: giorniMese - oggi.getDate(),
-      aRischio: perCategoria.filter(c => c.perc >= 80).sort((a, b) => b.perc - a.perc).slice(0, 3)
+      aRischio: perCategoria.filter(c => c.perc >= 80).sort((a, b) => b.perc - a.perc).slice(0, 3),
+      perCategoria: [...perCategoria].sort((a, b) => b.perc - a.perc)
     };
   }, [txAnalisi, categorie]);
 
@@ -701,18 +713,25 @@ export default function DashboardTab({
     }
   }
 
+  const oraDelGiorno = new Date().getHours();
+  const saluto = oraDelGiorno < 13 ? 'Buongiorno' : oraDelGiorno < 18 ? 'Buon pomeriggio' : 'Buonasera';
+
   return (
     <div className="space-y-6">
       {/* HEADER DASHBOARD */}
       <div className="flex items-center justify-between">
-        <div className="min-w-0">
-          <h2 className="titolo-grande">Dashboard</h2>
+        <div className="min-w-0 flex items-center gap-3">
+          <img src="/icon-192.png" alt="" className="w-11 h-11 rounded-full shrink-0" />
+          <div className="min-w-0">
+          <p className="text-xs font-semibold text-zinc-400">{saluto}</p>
+          <h2 className="text-xl font-extrabold leading-tight">Dashboard</h2>
           {datiDaCache && (
             <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
               <Clock className="w-3 h-3" />
               {isOnline ? 'Dati salvati sul dispositivo, aggiornamento in corso…' : 'Offline: ultimi dati salvati sul dispositivo'}
             </p>
           )}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -732,16 +751,19 @@ export default function DashboardTab({
         </div>
       </div>
 
+      {/* Su iPad e PC le card in due colonne (mockup); su iPhone una sotto l'altra */}
+      <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-start">
+      <div className="space-y-6 min-w-0">
       {/* CARD PATRIMONIO NETTO: fondo nero con forme geometriche proporzionali alla composizione */}
       <div className="relative overflow-hidden bg-black border border-white/10 rounded-[28px] p-6">
         {!primoCaricamento && !nascondiDati && (
           <FormePatrimonio liquidita={saldoConti} collezioni={valoreFisici} etf={valoreETF} />
         )}
-        <div className="relative flex items-center justify-between mb-2">
+        <div className="relative flex items-center gap-1 mb-2 -ml-0.5">
           <span className="text-sm font-semibold text-zinc-400">Patrimonio netto</span>
           <button
             onClick={() => setNascondiDati(!nascondiDati)}
-            className="p-2 rounded-full bg-black/40 hover:bg-zinc-800 text-blue-400 transition"
+            className="p-2 rounded-full hover:bg-zinc-800 text-blue-400 transition"
             title={nascondiDati ? 'Mostra importi' : 'Nascondi importi'}
           >
             {nascondiDati ? <EyeOff className="w-5 h-5 text-zinc-400" /> : <Eye className="w-5 h-5" />}
@@ -772,7 +794,7 @@ export default function DashboardTab({
           </div>
         )}
         {/* Composizione: tre tessere etichettate + barra proporzionale (colori distinguibili anche con daltonismo) */}
-        <div className="relative grid grid-cols-3 gap-2 mt-4 text-xs md:text-sm">
+        <div className="relative grid grid-cols-3 gap-2 mt-4 text-xs md:text-sm" role="group" aria-label={composizione?.descrizione}>
           {[
             { nome: 'Liquidità', valore: saldoConti, colore: COLORI_COMPOSIZIONE.liquidita },
             { nome: 'Collezioni', valore: valoreFisici, colore: COLORI_COMPOSIZIONE.collezioni },
@@ -787,22 +809,95 @@ export default function DashboardTab({
             </div>
           ))}
         </div>
-        {composizione && (
-          <div className="relative flex gap-0.5 h-1.5 mt-3 rounded-full overflow-hidden" role="img" aria-label={composizione.descrizione}>
-            {composizione.parti.map(p => (
-              <div key={p.chiave} className="h-full first:rounded-l-full last:rounded-r-full" style={{ flexGrow: p.valore, backgroundColor: p.colore }} title={p.titolo} />
-            ))}
+      </div>
+
+      {/* AZIONI RAPIDE: aprono il pannello "+" già sul tipo giusto, o l'ultimo report */}
+      {onNuovaOperazione && (
+        <div className="grid grid-cols-4 gap-2">
+          {[
+            { etichetta: 'Operazione', Icona: ArrowDownRight, tipo: 0, primaria: true },
+            { etichetta: 'Giroconto', Icona: ArrowLeftRight, tipo: 1 },
+            { etichetta: 'Obiettivo', Icona: Target, tipo: 2 },
+          ].map(({ etichetta, Icona, tipo, primaria }) => (
+            <button
+              key={etichetta}
+              type="button"
+              onClick={() => onNuovaOperazione(tipo)}
+              className="flex flex-col items-center gap-1.5 text-xs font-semibold text-zinc-400 active:scale-95 transition"
+            >
+              <span className={`w-14 h-14 rounded-[18px] flex items-center justify-center ${primaria ? 'bg-lavanda text-inchiostro' : 'bg-zinc-900 border border-white/5 text-zinc-100'}`}>
+                <Icona className="w-5 h-5" />
+              </span>
+              {etichetta}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => (onApriReport ? onApriReport(reportNuovo || meseScorsoYM()) : onApriStatistiche?.())}
+            className="flex flex-col items-center gap-1.5 text-xs font-semibold text-zinc-400 active:scale-95 transition"
+          >
+            <span className="w-14 h-14 rounded-[18px] flex items-center justify-center bg-zinc-900 border border-white/5 text-zinc-100">
+              <FileText className="w-5 h-5" />
+            </span>
+            Report
+          </button>
+        </div>
+      )}
+
+      {/* ENTRATE E USCITE DEL MESE: due riquadri colorati (mockup) */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-emerald-500/10 rounded-[20px] p-4 min-w-0">
+          <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" /> Entrate {riepilogoMese.nomeMese}
+          </p>
+          <Importo valore={riepilogoMese.entrate} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
+        </div>
+        <div className="bg-red-500/10 rounded-[20px] p-4 min-w-0">
+          <p className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" /> Uscite {riepilogoMese.nomeMese}
+          </p>
+          <Importo valore={-riepilogoMese.uscite} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
+        </div>
+      </div>
+
+      {/* ANCORA SPENDIBILE: disponibilità del mese, ritmo giornaliero, cuscinetto, risparmio, ultimi 7 giorni */}
+      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-zinc-400">Ancora spendibile</p>
+            <Importo valore={stimaBudgetOperativo.budgetResiduoMese} nascosto={nascondiDati} className="cifra block text-xl font-extrabold mt-0.5 whitespace-nowrap" />
+          </div>
+          {speseRimanentiMese > 0 && (
+            <div className="text-right min-w-0" title="Liquidità meno le spese fisse ancora da pagare questo mese">
+              <p className="text-xs font-semibold text-zinc-400">Liquidità libera</p>
+              <Importo valore={liquiditaLibera} nascosto={nascondiDati} className="cifra block text-base font-bold mt-0.5 whitespace-nowrap" />
+            </div>
+          )}
+        </div>
+
+        {/* Barra speso / risparmiato sulle entrate del mese */}
+        {riepilogoMese.entrate > 0 && (
+          <div className="mt-3">
+            <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden flex gap-0.5">
+              <div
+                className="bg-red-400 h-full rounded-full transition-all"
+                style={{ width: `${Math.min(100, (riepilogoMese.uscite / riepilogoMese.entrate) * 100)}%` }}
+                title={`Speso: ${((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%`}
+              />
+              <div
+                className="bg-emerald-400 h-full rounded-full transition-all"
+                style={{ width: `${Math.max(0, Math.min(100, (riepilogoMese.risparmio / riepilogoMese.entrate) * 100))}%` }}
+                title={`Risparmiato: ${Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%`}
+              />
+            </div>
+            <div className="flex justify-between items-center text-[11px] text-zinc-400 mt-1">
+              <span>Speso {((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}% delle entrate</span>
+              <span>Risparmiato {Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%</span>
+            </div>
           </div>
         )}
 
-        {/* Indicatori della liquidità */}
-        <div className="relative flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[11px] text-zinc-400">
-          {speseRimanentiMese > 0 && (
-            <span className="flex items-center gap-1.5" title="Liquidità meno le spese fisse ancora da pagare questo mese">
-              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              Libera <strong className="text-zinc-100 font-semibold">{formatCurrency(liquiditaLibera, nascondiDati)}</strong>
-            </span>
-          )}
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 mt-3 text-xs text-zinc-400">
           <span className="flex items-center gap-1.5" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
             <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             {stimaBudgetOperativo.isSurplus ? (
@@ -816,100 +911,73 @@ export default function DashboardTab({
             <span><strong className="text-zinc-100 font-semibold">{String(mesiFondoEmergenza).replace(".", ",")} mesi</strong> di cuscinetto</span>
           </span>
         </div>
+
+        <div className="border-t border-white/5 mt-3 pt-3 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-zinc-400 flex items-center gap-1.5">
+              <PiggyBank className="w-3.5 h-3.5 text-blue-400" />
+              Risparmio di {riepilogoMese.nomeMese}:
+              <strong className={riepilogoMese.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                {riepilogoMese.risparmio >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
+              </strong>
+            </span>
+            {riepilogoMese.savingRate !== null && (
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                riepilogoMese.savingRate >= 20 ? 'bg-emerald-500/15 text-emerald-400'
+                  : riepilogoMese.savingRate >= 0 ? 'bg-blue-400/15 text-blue-400'
+                  : 'bg-red-500/15 text-red-400'
+              }`}>
+                {riepilogoMese.savingRate >= 0 ? '+' : ''}{riepilogoMese.savingRate.toFixed(1)}%
+              </span>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-zinc-400 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-blue-400" />
+              Ultimi 7 giorni: <strong className="text-white">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
+            </span>
+            {digestSettimanale.deltaPerc !== null ? (
+              <span className={`text-[11px] font-bold ${digestSettimanale.deltaPerc <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {digestSettimanale.deltaPerc > 0 ? '+' : ''}{digestSettimanale.deltaPerc.toFixed(0)}% vs settimana prec.
+              </span>
+            ) : (
+              <span className="text-[11px] text-zinc-500">Prima settimana</span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* MINI-CARD RIEPILOGO MENSILE (ENTRATE / USCITE / RISPARMIO NETTO) */}
-      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
-            <PiggyBank className="w-4 h-4 text-blue-400" />
-            Riepilogo {riepilogoMese.nomeMese}
-          </span>
-          {riepilogoMese.savingRate !== null && (
-            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-              riepilogoMese.savingRate >= 20
-                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-                : riepilogoMese.savingRate >= 0
-                ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20'
-                : 'bg-red-500/15 text-red-400 border border-red-500/20'
-            }`}>
-              {riepilogoMese.savingRate >= 0 ? '+' : ''}{riepilogoMese.savingRate.toFixed(1)}% Saving Rate
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center md:text-left">
-          {/* Entrate */}
-          <div className="bg-emerald-500/10 rounded-2xl p-3">
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
-              <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> Entrate
-            </p>
-            <p className="font-bold text-sm md:text-base text-emerald-400 mt-1">
-              +{formatCurrency(riepilogoMese.entrate, nascondiDati)}
-            </p>
+      {/* OBIETTIVI: card piene a colori con l'avanzamento (mockup) */}
+      {obiettivi?.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2 px-0.5">
+            <span className="text-base font-bold">Obiettivi</span>
           </div>
-
-          {/* Uscite */}
-          <div className="bg-red-500/10 rounded-2xl p-3">
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
-              <ArrowDownRight className="w-3.5 h-3.5 text-red-400 shrink-0" /> Uscite
-            </p>
-            <p className="font-bold text-sm md:text-base text-red-400 mt-1">
-              -{formatCurrency(riepilogoMese.uscite, nascondiDati)}
-            </p>
-          </div>
-
-          {/* Risparmio Netto */}
-          <div className="bg-blue-400/10 rounded-2xl p-3">
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
-              <TrendingUp className="w-3.5 h-3.5 text-blue-400 shrink-0" /> Risparmio
-            </p>
-            <p className={`font-bold text-sm md:text-base mt-1 ${
-              riepilogoMese.risparmio >= 0 ? 'text-emerald-300' : 'text-red-400'
-            }`}>
-              {riepilogoMese.risparmio >= 0 ? '+' : ''}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
-            </p>
+          <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 lg:mx-0 lg:px-0 snap-x">
+            {obiettivi.map((o, i) => {
+              const target = Number(o.importo_target) || 0;
+              const attuale = Number(o.importo_attuale) || 0;
+              const perc = target > 0 ? Math.min(100, (attuale / target) * 100) : 0;
+              const colore = COLORI_OBIETTIVI[i % COLORI_OBIETTIVI.length];
+              return (
+                <div key={o.id} className="relative overflow-hidden shrink-0 w-40 rounded-[22px] p-3.5 text-inchiostro snap-start" style={{ backgroundColor: colore }}>
+                  <span className="pointer-events-none absolute -right-5 -top-5 w-16 h-16 rounded-full bg-white/30" aria-hidden="true" />
+                  <p className="relative text-[11px] font-bold opacity-75">{Math.round(perc)}% raggiunto</p>
+                  <p className="relative text-[15px] font-extrabold leading-tight mt-0.5 line-clamp-2">{o.nome}</p>
+                  <p className="relative text-xs font-bold mt-4 cifra whitespace-nowrap">
+                    {formatEuroIntero(attuale, nascondiDati)} / {formatEuroIntero(target, nascondiDati)}
+                  </p>
+                  <div className="relative h-1.5 rounded-full bg-inchiostro/20 mt-1.5 overflow-hidden">
+                    <div className="h-full rounded-full bg-inchiostro" style={{ width: `${perc}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
-
-        {/* RIEPILOGO SETTIMANALE RAPIDO (WEEKLY DIGEST) */}
-        <div className="mt-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/60 flex items-center justify-between gap-2 text-xs">
-          <span className="text-zinc-400 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-blue-400" />
-            Ultimi 7 giorni: <strong className="text-white">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
-          </span>
-          {digestSettimanale.deltaPerc !== null ? (
-            <span className={`text-[11px] font-bold ${digestSettimanale.deltaPerc <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-              {digestSettimanale.deltaPerc > 0 ? '+' : ''}{digestSettimanale.deltaPerc.toFixed(0)}% vs settimana prec.
-            </span>
-          ) : (
-            <span className="text-[11px] text-zinc-500">Prima settimana</span>
-          )}
-        </div>
-
-        {/* Barra di avanzamento Risparmio vs Uscite */}
-        {riepilogoMese.entrate > 0 && (
-          <div className="mt-3 pt-2 border-t border-zinc-800/60">
-            <div className="w-full bg-zinc-800/80 h-2 rounded-full overflow-hidden flex">
-              <div
-                className="bg-red-500/80 h-full transition-all"
-                style={{ width: `${Math.min(100, (riepilogoMese.uscite / riepilogoMese.entrate) * 100)}%` }}
-                title={`Speso: ${((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%`}
-              />
-              <div
-                className="bg-emerald-500/90 h-full transition-all"
-                style={{ width: `${Math.max(0, Math.min(100, (riepilogoMese.risparmio / riepilogoMese.entrate) * 100))}%` }}
-                title={`Risparmiato: ${Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%`}
-              />
-            </div>
-            <div className="flex justify-between items-center text-[10px] text-zinc-400 mt-1">
-              <span>Speso: {((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%</span>
-              <span>Risparmiato: {Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%</span>
-            </div>
-          </div>
-        )}
+      )}
       </div>
-
+      <div className="space-y-6 min-w-0">
       {/* PROMEMORIA BACKUP MENSILE */}
       {backupDaFare && onBackup && !primoCaricamento && transazioni.length > 0 && (
         <div className="w-full p-4 rounded-2xl border border-blue-500/25 bg-blue-600/10 flex items-center justify-between gap-3 animate-in fade-in">
@@ -953,26 +1021,26 @@ export default function DashboardTab({
         </button>
       )}
 
-      {/* BUDGET DEL MESE */}
+      {/* BUDGET PER CATEGORIA (mockup): totale del mese e le categorie più vicine al limite con barre sottili */}
       {budgetMese ? (
         <button
           type="button"
           onClick={onApriStatistiche}
-          className="w-full text-left bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg hover:bg-zinc-900 transition"
+          className="w-full text-left bg-zinc-900 border border-white/5 rounded-3xl p-4 hover:bg-zinc-900/80 transition"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-base font-bold flex items-center gap-2">
               <Target className="w-4 h-4 text-blue-400" /> Budget del mese
             </span>
-            <span className="text-[11px] text-zinc-500 flex items-center gap-0.5">
+            <span className="text-xs text-blue-400 font-semibold flex items-center gap-0.5">
               {budgetMese.giorniRimasti} gg rimasti <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
           <p className="text-sm">
-            <strong className="text-white text-base">{formatCurrency(budgetMese.spesa, nascondiDati)}</strong>
+            <strong className="text-white">{formatCurrency(budgetMese.spesa, nascondiDati)}</strong>
             <span className="text-zinc-400"> di {formatCurrency(budgetMese.budget, nascondiDati)}</span>
           </p>
-          <div className="w-full bg-zinc-800/80 h-2.5 rounded-full overflow-hidden mt-2" role="progressbar" aria-valuenow={Math.round(budgetMese.perc)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden mt-2" role="progressbar" aria-valuenow={Math.round(budgetMese.perc)} aria-valuemin={0} aria-valuemax={100}>
             <div
               className={`h-full rounded-full transition-all ${budgetMese.perc > 100 ? 'bg-red-500' : budgetMese.perc >= 80 ? 'bg-amber-400' : 'bg-emerald-500'}`}
               style={{ width: `${Math.min(100, budgetMese.perc)}%` }}
@@ -981,56 +1049,71 @@ export default function DashboardTab({
           <p className={`text-[11px] mt-1.5 ${budgetMese.proiezione > budgetMese.budget ? 'text-amber-400' : 'text-zinc-500'}`}>
             {budgetMese.perc.toFixed(0)}% usato · a questo ritmo a fine mese: {formatCurrency(budgetMese.proiezione, nascondiDati)}
           </p>
-          {budgetMese.aRischio.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2.5">
-              {budgetMese.aRischio.map(({ cat, perc }) => {
-                const Icona = iconaCategoria(cat);
-                const colore = coloreCategoria(cat);
-                return (
-                  <span key={cat.id} className={`text-[11px] px-2 py-1 rounded-lg flex items-center gap-1 font-semibold ${perc > 100 ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-300'}`}>
-                    <Icona className="w-3 h-3" style={{ color: colore }} /> {cat.nome} {perc.toFixed(0)}%
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          <div className="mt-2 divide-y divide-white/5">
+            {budgetMese.perCategoria.slice(0, 4).map(({ cat, budget, spesa, perc }) => {
+              const Icona = iconaCategoria(cat);
+              const colore = coloreCategoria(cat);
+              const oltre = spesa > budget;
+              return (
+                <div key={cat.id} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}22`, color: colore }}>
+                        <Icona className="w-4 h-4" />
+                      </span>
+                      <span className="truncate">{cat.nome}</span>
+                    </span>
+                    <span className="cifra whitespace-nowrap">{formatCurrency(spesa, nascondiDati)}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-zinc-800 mt-2 overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, perc)}%`, backgroundColor: oltre ? '#FF7A6B' : colore }} />
+                  </div>
+                  <p className={`text-[11px] mt-1 text-right ${oltre ? 'text-red-400' : 'text-zinc-500'}`}>
+                    {oltre
+                      ? `Superato di ${formatCurrency(spesa - budget, nascondiDati)}`
+                      : `Restano ${formatCurrency(budget - spesa, nascondiDati)} su ${formatCurrency(budget, nascondiDati)}`}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </button>
       ) : onApriStatistiche && (
         <button
           type="button"
           onClick={onApriStatistiche}
-          className="w-full text-left px-4 py-3 rounded-2xl border border-dashed border-zinc-800 text-xs text-zinc-500 hover:text-zinc-300 hover:border-zinc-700 transition flex items-center gap-2"
+          className="w-full text-left px-4 py-3 rounded-3xl border border-dashed border-zinc-700 text-xs text-zinc-500 hover:text-zinc-300 transition flex items-center gap-2"
         >
           <Target className="w-4 h-4" /> Imposta dei budget mensili per tenerli d'occhio qui
           <ChevronRight className="w-3.5 h-3.5 ml-auto" />
         </button>
       )}
 
-      {/* WIDGET CREDITI DA RISCUOTERE (SPESE ANTICIPATE) */}
+      {/* CREDITI DA RISCUOTERE (SPESE ANTICIPATE) */}
       {totaleCrediti > 0 && (
-        <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2.5 animate-in fade-in duration-200">
+        <div className="p-4 rounded-3xl bg-zinc-900 border border-white/5 space-y-2.5 animate-in fade-in duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-indigo-400" />
-              Crediti da Riscuotere (Spese Anticipate)
+            <span className="text-base font-bold flex items-center gap-2">
+              <Users className="w-4 h-4 text-blue-400" />
+              Crediti da riscuotere
             </span>
-            <span className="text-xs font-extrabold text-indigo-200 bg-indigo-500/20 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-extrabold text-inchiostro bg-lavanda px-2.5 py-0.5 rounded-full">
               {formatCurrency(totaleCrediti, nascondiDati)}
             </span>
           </div>
-          <div className="divide-y divide-indigo-500/15 text-xs">
+          <div className="divide-y divide-white/5 text-sm">
             {creditiDaRiscuotere.map(t => (
-              <div key={t.id} className="py-2 first:pt-1 last:pb-0 flex items-center justify-between gap-2">
+              <div key={t.id} className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-zinc-200 truncate">{t.nota.replace(/#rimborsabile/gi, '').trim() || 'Anticipo per altri'}</p>
-                  <p className="text-[10px] text-zinc-500">{formatDateIT(t.data)}</p>
+                  <p className="font-semibold text-zinc-100 truncate">{t.nota.replace(/#rimborsabile/gi, '').trim() || 'Anticipo per altri'}</p>
+                  <p className="text-[11px] text-zinc-500">{formatDateIT(t.data)}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-bold text-indigo-300">{formatCurrency(t.importoAssoluto, nascondiDati)}</span>
+                  <span className="font-bold cifra">{formatCurrency(t.importoAssoluto, nascondiDati)}</span>
                   <button
                     type="button"
                     onClick={() => segnaComeRimborsato(t)}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 text-[10px] font-bold border border-indigo-500/30 transition active:scale-95"
+                    className="px-3 py-1.5 rounded-full bg-blue-400/15 hover:bg-blue-400/25 text-blue-400 text-[11px] font-bold transition active:scale-95"
                     title="Segna come incassato/rimborsato"
                   >
                     Rimborsato ✓
@@ -1042,33 +1125,46 @@ export default function DashboardTab({
         </div>
       )}
 
-      {/* ALERT SCADENZE PROSSIMI 7 GIORNI */}
+      {/* PROSSIME SCADENZE (7 GIORNI): elenco con icona, importo e giorni mancanti (mockup) */}
       {speseInScadenza.length > 0 && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-amber-400" />
-              Spese in scadenza (prossimi 7 giorni)
+        <div className="p-4 rounded-3xl bg-zinc-900 border border-white/5 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-base font-bold flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-400" />
+              Prossime scadenze
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
-              {speseInScadenza.length} {speseInScadenza.length === 1 ? 'spesa' : 'spese'}
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-bold">
+              {speseInScadenza.length} in 7 giorni
             </span>
           </div>
-          <div className="space-y-1.5 pt-1 divide-y divide-amber-500/10">
-            {speseInScadenza.map(s => (
-              <div key={s.id} className="pt-1.5 first:pt-0 flex items-center justify-between text-xs">
-                <span className="text-zinc-200 font-medium">{s.nome}</span>
-                <div className="flex items-center gap-2">
-                  <span className={`text-[10px] font-medium ${s.diffDays < 0 ? 'text-red-400' : 'text-amber-400/80'}`}>{s.labelDiff}</span>
-                  {s.irregolare && !s.importo
-                    ? <span className="text-[11px] text-zinc-400 italic">importo da inserire</span>
-                    : <span className="font-bold text-white">{formatCurrency(s.importo, nascondiDati)}</span>}
+          <div className="divide-y divide-white/5">
+            {speseInScadenza.map(s => {
+              const cat = s.categoria_id ? mappaCat[s.categoria_id] : null;
+              const Icona = cat ? iconaCategoria(cat) : Calendar;
+              const colore = cat ? coloreCategoria(cat) : s.irregolare ? '#BF5AF2' : '#F5D565';
+              const urgente = s.diffDays <= 1;
+              return (
+                <div key={s.id} className="py-2.5 flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}22`, color: colore }}>
+                    <Icona className="w-4 h-4" />
+                  </span>
+                  <span className="flex-1 min-w-0 text-sm font-semibold truncate">{s.nome}</span>
+                  <span className="text-right shrink-0">
+                    {s.irregolare && !s.importo
+                      ? <span className="block text-xs text-zinc-400 italic">importo da inserire</span>
+                      : <span className="block text-sm font-bold cifra">{formatCurrency(s.importo, nascondiDati)}</span>}
+                    <span className={`inline-block mt-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${urgente ? 'bg-red-500/15 text-red-400' : 'bg-zinc-800 text-zinc-400'}`}>
+                      {s.labelDiff}
+                    </span>
+                  </span>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
+      </div>
+      </div>
 
       {/* BARRA DI RICERCA & FILTRI */}
       <div className="space-y-3">
