@@ -18,6 +18,7 @@ import { coloreCategoria } from '../utils/aspetto';
 import { rataMutuoPersonale } from '../utils/cointestato';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import BolletteStatisticheCard from './BolletteStatisticheCard';
+import IndipendenzaCard from './IndipendenzaCard';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
@@ -788,6 +789,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {/* ========================================================================= */}
       {sezioneAttiva === 'patrimonio' && (
         <div className="space-y-6 animate-in fade-in duration-200">
+          <IndipendenzaCard transazioni={transazioni} categorie={categorie} patrimonio={patrimonioNetto - valoreFisici} nascondiDati={nascondiDati} />
           <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
