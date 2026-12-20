@@ -877,7 +877,7 @@ export default function App() {
                   )}
 
                   {activeTab === 'statistiche' && (
-                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
+                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} obiettivi={obiettivi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
                   )}
 
                   {activeTab === 'investimenti' && (

@@ -21,7 +21,8 @@ const TEST = [
   ['test-etf.mjs', url('src/utils')],
   ['test-automazioni.mjs', url('src/utils')],
   ['test-scadenze-irregolari.mjs', url('src/utils')],
-  ['test-bollette.mjs', url('.')]
+  ['test-bollette.mjs', url('.')],
+  ['test-proposta-budget.mjs', url('src/utils')]
 ];
 
 let falliti = 0;

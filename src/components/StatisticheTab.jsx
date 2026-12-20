@@ -12,6 +12,7 @@ import { Bot } from 'lucide-react';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
 import ManigliaFoglio from './ManigliaFoglio';
+import PropostaBudgetModal from './PropostaBudgetModal';
 import BadgeCategoria from './BadgeCategoria';
 import { coloreCategoria } from '../utils/aspetto';
 import { rataMutuoPersonale } from '../utils/cointestato';
@@ -28,7 +29,7 @@ function toniPunteggio(score) {
   return { testo: 'text-red-400', badge: 'bg-red-500/15 text-red-300' };
 }
 
-export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], nascondiDati, notify, onApriReport }) {
+export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], obiettivi = [], nascondiDati, notify, onApriReport }) {
   // Vista principale: 'categorie' | 'cashflow' | 'budget'
   const [sezioneAttiva, setSezioneAttiva] = useState('categorie');
 
@@ -87,6 +88,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     }
   });
   const [modalBudgetCat, setModalBudgetCat] = useState(null); // { id, nome, budgetAttuale }
+  const [showProposta, setShowProposta] = useState(false); // pannello "Proponi budget"
 
   useEffect(() => {
     // Un budget vuoto mai salvato non va scritto: sovrascriverebbe quello sincronizzato da un altro dispositivo
@@ -920,6 +922,22 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {/* ========================================================================= */}
       {sezioneAttiva === 'budget' && (
         <div className="space-y-6">
+          {/* PROPONI BUDGET: dallo storico, con ritocco facoltativo di Gemini */}
+          <button
+            type="button"
+            onClick={() => setShowProposta(true)}
+            className="w-full p-4 rounded-3xl bg-zinc-900 border border-white/5 hover:bg-zinc-800/70 transition flex items-center gap-3 text-left"
+          >
+            <span className="w-10 h-10 rounded-2xl bg-lavanda text-inchiostro flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-bold">Proponi budget</span>
+              <span className="block text-xs text-zinc-400">Calcolati dalle tue spese degli ultimi mesi, affinabili con Gemini</span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-zinc-500 shrink-0" />
+          </button>
+
           {/* CARD TOTALE BUDGET */}
           {budgetTotali.budgetTot > 0 && (
             <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-3">
@@ -1392,6 +1410,25 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </button>
           </div>
         </div>
+      )}
+
+      {/* PANNELLO PROPONI BUDGET */}
+      {showProposta && (
+        <PropostaBudgetModal
+          transazioni={transazioni}
+          categorie={categorie}
+          speseRicorrenti={speseRicorrenti}
+          obiettivi={obiettivi}
+          budgetAttuale={budgetMap}
+          nascondiDati={nascondiDati}
+          notify={notify}
+          onClose={() => setShowProposta(false)}
+          onApplica={(nuovi) => {
+            setBudgetMap(prev => ({ ...prev, ...nuovi }));
+            setShowProposta(false);
+            notify?.(`Budget aggiornati: ${Object.keys(nuovi).length} categorie`, 'success');
+          }}
+        />
       )}
 
       {/* MODALE IMPOSTA/MODIFICA BUDGET CATEGORIA */}
