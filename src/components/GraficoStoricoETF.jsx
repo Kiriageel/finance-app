@@ -107,24 +107,24 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
             <ComposedChart margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="gradStoricoEtf" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#7B78FF" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#7B78FF" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
               <XAxis
                 dataKey="t"
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
-                stroke="#71717a"
+                stroke="#9A9ABD"
                 fontSize={10}
                 tickLine={false}
                 tickFormatter={(t) => formattaData(t, range)}
                 minTickGap={40}
               />
               <YAxis
-                stroke="#71717a"
+                stroke="#9A9ABD"
                 fontSize={10}
                 tickLine={false}
                 axisLine={false}
@@ -133,7 +133,7 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
                 tickFormatter={(v) => (nascondiDati ? '•••' : `${v.toFixed(0)}€`)}
               />
               <RechartsTooltip
-                cursor={{ stroke: '#3f3f46' }}
+                cursor={{ stroke: '#2E2E54' }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const d = payload[0].payload;
@@ -149,22 +149,22 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
               {pmc > 0 && (
                 <ReferenceLine
                   y={pmc}
-                  stroke="#f59e0b"
+                  stroke="#F5A524"
                   strokeDasharray="4 4"
-                  label={{ value: 'PMC', position: 'insideTopLeft', fill: '#f59e0b', fontSize: 10 }}
+                  label={{ value: 'PMC', position: 'insideTopLeft', fill: '#F5A524', fontSize: 10 }}
                 />
               )}
               <Area
                 data={punti}
                 dataKey="prezzo"
                 type="monotone"
-                stroke="#3B82F6"
+                stroke="#7B78FF"
                 strokeWidth={2}
                 fill="url(#gradStoricoEtf)"
                 dot={false}
                 isAnimationActive={false}
               />
-              <Scatter data={acquisti} dataKey="acquisto" fill="#10b981" isAnimationActive={false} />
+              <Scatter data={acquisti} dataKey="acquisto" fill="#45DE9C" isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         )}

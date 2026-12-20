@@ -485,7 +485,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="titolo-grande">Statistiche & report</h2>
+        <h2 className="titolo-grande">Analisi</h2>
         <button
           type="button"
           onClick={() => window.print()}
@@ -497,180 +497,55 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         </button>
       </div>
 
-      {/* CARD FINANCIAL HEALTH SCORE (POWERED BY GEMINI AI WEALTH ADVISOR) */}
-      <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-              <Sparkles className="w-6 h-6 text-blue-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Indice di salute finanziaria</h3>
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${toniPunteggio(punteggio).badge}`}>
-                  {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
-                </span>
-                {aiCheckup && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-bold hidden sm:inline">
-                    Gemini AI
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                {aiCheckup
-                  ? `Analisi AI della Knowledge Base aggiornata al ${new Date(aiCheckup.dataCheckup).toLocaleDateString('it-IT')}`
-                  : 'Valutazione basata sui parametri contrattuali e flussi reali'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-            <div>
-              <span className={`cifra text-4xl font-bold ${toniPunteggio(punteggio).testo}`}>{punteggio}</span>
-              <span className="text-zinc-500 font-bold text-sm"> / 100</span>
-            </div>
-            <button
-              type="button"
-              disabled={loadingAI}
-              onClick={eseguiCheckupAI}
-              className="py-2 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/25 transition active:scale-95"
-            >
-              <Sparkles className={`w-3.5 h-3.5 ${loadingAI ? 'animate-spin' : ''}`} />
-              {loadingAI ? 'Analisi...' : 'Checkup AI'}
-            </button>
-          </div>
-        </div>
-
-        {/* NARRATIVA DELL'AI PRIVATE BANKER (Se presente) */}
-        {aiCheckup?.sintesi && (
-          <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80 text-xs text-zinc-300 space-y-1">
-            <span className="text-[11px] font-bold text-blue-400 block">
-              Consulenza dell'Analista AI
-            </span>
-            <p className="leading-relaxed text-zinc-200">{aiCheckup.sintesi}</p>
-          </div>
-        )}
-
-        {/* 4 PILASTRI DI CONTROLLO INTERATTIVI (Clicca per leggere l'analisi completa) */}
-        <div className="space-y-1.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-            {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
-              <button
-                type="button"
-                key={idx}
-                onClick={() => setPilastroDettaglio(c)}
-                title="Leggi l'analisi completa"
-                className="w-full text-left p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
-              >
-                <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <p className="font-bold text-zinc-200 group-hover:text-blue-300 transition text-xs">{c.label}</p>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                      c.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
-                    }`}>
-                      {c.status}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">
-                    {c.dettaglio || c.desc}
-                  </p>
-                </div>
-                <ChevronRight className="w-4 h-4 mt-0.5 text-zinc-600 group-hover:text-blue-400 shrink-0 transition" />
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 3 CONSIGLI PRATICI PERSONALIZZATI DALL'AI */}
-        {aiCheckup?.consigliPratici?.length > 0 && (
-          <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-2 text-xs">
-            <span className="text-[11px] font-bold text-blue-400 block">
-              Consigli strategici personalizzati:
-            </span>
-            <ul className="space-y-1.5 text-zinc-300">
-              {aiCheckup.consigliPratici.map((consiglio, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="text-blue-400 font-bold">•</span>
-                  <span>{consiglio}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
       <NotaQuotaCointestato />
-
-      {/* REPORT MENSILE */}
-      {onApriReport && (
-        <button
-          type="button"
-          onClick={() => onApriReport(meseDaRiportare())}
-          className="w-full p-4 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 transition flex items-center justify-between gap-3 text-left shadow-lg"
-        >
-          <span className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-violet-500/15 text-violet-300 flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5" />
-            </span>
-            <span>
-              <span className="block text-sm font-bold text-white">Report mensile</span>
-              <span className="block text-xs text-zinc-400 first-letter:uppercase">{nomeMese(meseDaRiportare())} e mesi precedenti</span>
-            </span>
-          </span>
-          <ChevronRight className="w-5 h-5 text-zinc-500" />
-        </button>
-      )}
-
-      <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
 
       {/* SELETTORE VISTA PRINCIPALE */}
       {/* Cinque viste sempre su una riga: su iPhone icona sopra l'etichetta, niente pulsante orfano */}
-      <div className="grid grid-cols-5 gap-1 bg-zinc-900 border border-zinc-800 p-1.5 rounded-2xl text-[11px] sm:text-xs md:text-sm font-semibold shadow-lg">
+      <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 md:mx-0 md:px-0 text-xs sm:text-sm font-bold">
         <button
           onClick={() => setSezioneAttiva('categorie')}
           aria-pressed={sezioneAttiva === 'categorie'}
-          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
-            sezioneAttiva === 'categorie' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
+            sezioneAttiva === 'categorie' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <PieIcon className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Categorie</span>
+          <PieIcon className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Categorie</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('cashflow')}
           aria-pressed={sezioneAttiva === 'cashflow'}
-          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
-            sezioneAttiva === 'cashflow' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
+            sezioneAttiva === 'cashflow' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <BarChart3 className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Cash Flow</span>
+          <BarChart3 className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Flusso</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('patrimonio')}
           aria-pressed={sezioneAttiva === 'patrimonio'}
-          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
-            sezioneAttiva === 'patrimonio' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
+            sezioneAttiva === 'patrimonio' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <LineIcon className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Patrimonio</span>
+          <LineIcon className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Patrimonio</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('budget')}
           aria-pressed={sezioneAttiva === 'budget'}
-          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
-            sezioneAttiva === 'budget' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
+            sezioneAttiva === 'budget' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Target className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">Budget</span>
+          <Target className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Budget</span>
         </button>
         <button
           onClick={() => setSezioneAttiva('503020')}
           aria-pressed={sezioneAttiva === '503020'}
-          className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition ${
-            sezioneAttiva === '503020' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
+            sezioneAttiva === '503020' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Compass className="w-4 h-4 shrink-0" /> <span className="whitespace-nowrap">50/30/20</span>
+          <Compass className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">50/30/20</span>
         </button>
       </div>
 
@@ -680,28 +555,28 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'categorie' && (
         <div className="space-y-6">
           <div className="space-y-3">
-            <div className="grid grid-cols-2 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-sm font-semibold">
+            <div className="grid grid-cols-2 bg-zinc-900 border border-white/5 p-1 rounded-full text-sm font-bold">
               <button
                 onClick={() => setTipoStatistica(0)}
-                className={`py-2 rounded-lg ${tipoStatistica === 0 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+                className={`py-2 rounded-full ${tipoStatistica === 0 ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
               >
                 Uscite
               </button>
               <button
                 onClick={() => setTipoStatistica(1)}
-                className={`py-2 rounded-lg ${tipoStatistica === 1 ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+                className={`py-2 rounded-full ${tipoStatistica === 1 ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
               >
                 Entrate
               </button>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">
-              <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold flex-1">
+              <div className="grid grid-cols-3 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold flex-1">
                 {['Mese', 'Anno', 'Tutto'].map((lbl, idx) => (
                   <button
                     key={lbl}
                     onClick={() => setPeriodoFiltro(idx)}
-                    className={`py-2 rounded-lg ${periodoFiltro === idx ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
+                    className={`py-2 rounded-full ${periodoFiltro === idx ? 'bg-zinc-700 text-white' : 'text-zinc-400'}`}
                   >
                     {lbl}
                   </button>
@@ -711,7 +586,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <select
                 value={contoFiltro}
                 onChange={e => setContoFiltro(e.target.value)}
-                className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
+                className="bg-zinc-900 border border-white/5 rounded-full px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
               >
                 <option value="">Tutti i conti</option>
                 {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -741,7 +616,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                         innerRadius="62%"
                         outerRadius="88%"
                         paddingAngle={0}
-                        stroke="#1C1C1E"
+                        stroke="#14142C"
                         strokeWidth={2}
                         isAnimationActive={false}
                       >
@@ -751,9 +626,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       </Pie>
                       <RechartsTooltip
                         formatter={(v) => formatCurrency(v, nascondiDati)}
-                        contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '12px' }}
-                        itemStyle={{ color: '#f4f4f5' }}
-                        labelStyle={{ color: '#a1a1aa' }}
+                        contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '12px' }}
+                        itemStyle={{ color: '#F4F4FF' }}
+                        labelStyle={{ color: '#A6A6C8' }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
@@ -830,18 +705,18 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -12, bottom: 0 }} barGap={2} barCategoryGap="22%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#2C2C2E" vertical={false} />
-                  <XAxis dataKey="label" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
+                  <XAxis dataKey="label" stroke="#9A9ABD" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#9A9ABD" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
                   <RechartsTooltip
                     formatter={(v, name) => [formatCurrency(v, nascondiDati), name === 'entrate' ? 'Entrate' : 'Uscite']}
                     labelFormatter={(lbl, items) => {
                       const ymObj = datiCashFlow.find(d => d.label === lbl);
                       return ymObj?.labelCompleta || lbl;
                     }}
-                    contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '12px', fontSize: '12px' }}
-                    itemStyle={{ color: '#f4f4f5' }}
-                    labelStyle={{ color: '#a1a1aa' }}
+                    contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '12px', fontSize: '12px' }}
+                    itemStyle={{ color: '#F4F4FF' }}
+                    labelStyle={{ color: '#A6A6C8' }}
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                   />
                   <Legend
@@ -850,8 +725,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                     formatter={(value) => (value === 'entrate' ? 'Entrate' : 'Uscite')}
                     wrapperStyle={{ paddingTop: '10px' }}
                   />
-                  <Bar dataKey="entrate" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-                  <Bar dataKey="uscite" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                  <Bar dataKey="entrate" fill="#45DE9C" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                  <Bar dataKey="uscite" fill="#FF7A6B" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -925,14 +800,14 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <AreaChart data={timelinePatrimonio} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorPatrimonio" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.28}/>
-                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0}/>
+                      <stop offset="5%" stopColor="#7B78FF" stopOpacity={0.28}/>
+                      <stop offset="95%" stopColor="#7B78FF" stopOpacity={0.0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#2C2C2E" vertical={false} />
-                  <XAxis dataKey="mese" stroke="#71717a" fontSize={12} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
+                  <XAxis dataKey="mese" stroke="#9A9ABD" fontSize={12} tickLine={false} />
                   <YAxis
-                    stroke="#71717a"
+                    stroke="#9A9ABD"
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
@@ -961,11 +836,11 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   <Area
                     type="monotone"
                     dataKey="patrimonio"
-                    stroke="#3B82F6"
+                    stroke="#7B78FF"
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#colorPatrimonio)"
-                    activeDot={{ r: 5, fill: '#3B82F6', stroke: '#1C1C1E', strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#7B78FF', stroke: '#14142C', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -1288,6 +1163,131 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           </div>
         </div>
       )}
+
+      {/* REPORT MENSILE */}
+      {onApriReport && (
+        <button
+          type="button"
+          onClick={() => onApriReport(meseDaRiportare())}
+          className="w-full p-4 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-violet-500/40 transition flex items-center justify-between gap-3 text-left shadow-lg"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-violet-500/15 text-violet-300 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-bold text-white">Report mensile</span>
+              <span className="block text-xs text-zinc-400 first-letter:uppercase">{nomeMese(meseDaRiportare())} e mesi precedenti</span>
+            </span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-zinc-500" />
+        </button>
+      )}
+
+      <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
+
+      {/* CARD FINANCIAL HEALTH SCORE (POWERED BY GEMINI AI WEALTH ADVISOR) */}
+      <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-6 h-6 text-blue-400" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-white">Indice di salute finanziaria</h3>
+                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${toniPunteggio(punteggio).badge}`}>
+                  {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
+                </span>
+                {aiCheckup && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-bold hidden sm:inline">
+                    Gemini AI
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                {aiCheckup
+                  ? `Analisi AI della Knowledge Base aggiornata al ${new Date(aiCheckup.dataCheckup).toLocaleDateString('it-IT')}`
+                  : 'Valutazione basata sui parametri contrattuali e flussi reali'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <div>
+              <span className={`cifra text-4xl font-bold ${toniPunteggio(punteggio).testo}`}>{punteggio}</span>
+              <span className="text-zinc-500 font-bold text-sm"> / 100</span>
+            </div>
+            <button
+              type="button"
+              disabled={loadingAI}
+              onClick={eseguiCheckupAI}
+              className="py-2 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/25 transition active:scale-95"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${loadingAI ? 'animate-spin' : ''}`} />
+              {loadingAI ? 'Analisi...' : 'Checkup AI'}
+            </button>
+          </div>
+        </div>
+
+        {/* NARRATIVA DELL'AI PRIVATE BANKER (Se presente) */}
+        {aiCheckup?.sintesi && (
+          <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80 text-xs text-zinc-300 space-y-1">
+            <span className="text-[11px] font-bold text-blue-400 block">
+              Consulenza dell'Analista AI
+            </span>
+            <p className="leading-relaxed text-zinc-200">{aiCheckup.sintesi}</p>
+          </div>
+        )}
+
+        {/* 4 PILASTRI DI CONTROLLO INTERATTIVI (Clicca per leggere l'analisi completa) */}
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+            {(aiCheckup?.pilastri || healthScore.checks).map((c, idx) => (
+              <button
+                type="button"
+                key={idx}
+                onClick={() => setPilastroDettaglio(c)}
+                title="Leggi l'analisi completa"
+                className="w-full text-left p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
+              >
+                <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <p className="font-bold text-zinc-200 group-hover:text-blue-300 transition text-xs">{c.label}</p>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                      c.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
+                    }`}>
+                      {c.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">
+                    {c.dettaglio || c.desc}
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 mt-0.5 text-zinc-600 group-hover:text-blue-400 shrink-0 transition" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 3 CONSIGLI PRATICI PERSONALIZZATI DALL'AI */}
+        {aiCheckup?.consigliPratici?.length > 0 && (
+          <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-2 text-xs">
+            <span className="text-[11px] font-bold text-blue-400 block">
+              Consigli strategici personalizzati:
+            </span>
+            <ul className="space-y-1.5 text-zinc-300">
+              {aiCheckup.consigliPratici.map((consiglio, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="text-blue-400 font-bold">•</span>
+                  <span>{consiglio}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {/* MODALE DETTAGLIO CATEGORIA (TORTA) */}
       {dettaglioCat && (

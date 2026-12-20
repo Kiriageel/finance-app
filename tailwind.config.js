@@ -6,29 +6,36 @@ export default {
   ],
   theme: {
     extend: {
+      // Plus Jakarta Sans incluso nell'app (@fontsource-variable, nessun server esterno): funziona offline
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '-apple-system', 'system-ui', '"Segoe UI"', 'sans-serif'],
+      },
       colors: {
-        // Palette in stile iOS (aspetto scuro). Le classi restano le stesse (zinc, blue, …):
-        // cambiano solo i valori, così tutta l'app adotta i colori di sistema senza toccare i componenti.
-        //   zinc-950 = systemGroupedBackground (#000), zinc-900 = secondarySystemGroupedBackground,
-        //   zinc-800 = tertiary / separatori, zinc-500 = secondaryLabel (≥4.5:1 su #1C1C1E e #2C2C2E).
+        // Palette "blu notte + lavanda" (redesign dai mockup Figma). Le classi restano le stesse (zinc, blue, …):
+        // cambiano solo i valori, così tutta l'app cambia aspetto senza toccare la logica dei componenti.
+        //   zinc-950 = fondo, zinc-900 = card, zinc-800 = superfici secondarie / campi / bordi,
+        //   zinc-500 = testo secondario (6,6:1 su card, 6:1 su zinc-800).
         zinc: {
-          100: '#F2F2F7', 200: '#E5E5EA', 300: '#C7C7CC', 400: '#AEAEB2', 500: '#98989F',
-          600: '#636366', 700: '#48484A', 800: '#2C2C2E', 900: '#1C1C1E', 950: '#000000'
+          100: '#F4F4FF', 200: '#E2E2F0', 300: '#C9C9E0', 400: '#A6A6C8', 500: '#9A9ABD',
+          600: '#4A4A70', 700: '#2E2E54', 800: '#1D1D3B', 900: '#14142C', 950: '#0A0A1F'
         },
-        // systemBlue: il 600 è il riempimento dei pulsanti (testo bianco ≥4.5:1),
-        // il 400 è il blu per i testi su fondo scuro (≥4.5:1 su #1C1C1E).
-        blue: { 300: '#70B4FF', 400: '#409CFF', 500: '#0A84FF', 600: '#0974DF', 700: '#0062CE' },
-        emerald: { 300: '#7EE29A', 400: '#30D158', 500: '#30D158', 600: '#248A3D' },
-        green: { 400: '#30D158', 500: '#30D158' },
-        red: { 300: '#FF9F99', 400: '#FF6961', 500: '#FF453A', 600: '#D70015' },
-        amber: { 300: '#FFCC66', 400: '#FFB340', 500: '#FF9F0A', 600: '#C93400' },
-        orange: { 400: '#FFB340', 500: '#FF9F0A' },
-        yellow: { 400: '#FFD60A' },
+        // Accento: il 600 è il riempimento dei pulsanti (indaco, testo bianco 5,4:1),
+        // il 400 è la lavanda per testi e icone (8,5:1 su card).
+        blue: { 300: '#C9C8FF', 400: '#ABA9FF', 500: '#7B78FF', 600: '#5B57E0', 700: '#4A46C8' },
+        emerald: { 300: '#8FEBC2', 400: '#45DE9C', 500: '#45DE9C', 600: '#178553' },
+        green: { 400: '#45DE9C', 500: '#45DE9C' },
+        red: { 300: '#FFADA4', 400: '#FF7A6B', 500: '#FF6B5B', 600: '#C93A30' },
+        amber: { 300: '#FFD999', 400: '#FFC15E', 500: '#F5A524', 600: '#B86E00' },
+        orange: { 400: '#FFB06B', 500: '#FF9640' },
+        yellow: { 400: '#F5D565' },
         violet: { 400: '#D08CF7', 500: '#BF5AF2' },
         purple: { 400: '#D08CF7', 500: '#BF5AF2' },
-        indigo: { 400: '#7D7AFF', 500: '#5E5CE6' },
-        pink: { 400: '#FF6482', 500: '#FF375F' },
-        teal: { 400: '#5DE6FF', 500: '#40CBE0' }
+        indigo: { 400: '#ABA9FF', 500: '#7B78FF' },
+        pink: { 400: '#F59BB1', 500: '#F07A97' },
+        teal: { 400: '#6FD9C0', 500: '#4FC7AC' },
+        // Colori nominati del redesign, per gli elementi nuovi
+        lavanda: '#ABA9FF',
+        inchiostro: '#17153D',
       }
     },
   },

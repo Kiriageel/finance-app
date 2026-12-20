@@ -123,6 +123,9 @@ export default function App() {
   const [showAddTx, setShowAddTx] = useState(
     () => new URLSearchParams(window.location.search).get('action') === 'nuova_spesa'
   );
+  // Tipo con cui si apre il pannello "+" (0 normale, 1 giroconto, 2 obiettivo): le azioni rapide della Dashboard lo scelgono
+  const [tipoNuovaOp, setTipoNuovaOp] = useState(0);
+  const apriNuovaOperazione = useCallback((tipo = 0) => { setTipoNuovaOp(tipo); setShowAddTx(true); }, []);
   const [nascondiDati, setNascondiDati] = useState(() => localStorage.getItem('nascondiDati') === 'true');
   // Report mensile aperto: 'YYYY-MM' (anche da notifica: /?report=2026-11) oppure null
   const [reportAperto, setReportAperto] = useState(() => {
@@ -786,7 +789,7 @@ export default function App() {
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
                   className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition ${
-                    active ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:bg-white/5 hover:text-zinc-100'
+                    active ? 'bg-blue-400/15 text-blue-400 font-semibold' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -797,10 +800,10 @@ export default function App() {
           </nav>
 
           <button
-            onClick={() => setShowAddTx(true)}
+            onClick={() => apriNuovaOperazione(0)}
             title="Nuova operazione"
             aria-label="Nuova operazione"
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-semibold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
+            className="w-full py-3 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full font-bold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
           >
             <Plus className="w-5 h-5 shrink-0" /> <span className="hidden lg:inline">Nuova operazione</span>
           </button>
@@ -817,7 +820,8 @@ export default function App() {
 
         {/* CONTENUTO PRINCIPALE */}
         <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
-          <div className="max-w-4xl mx-auto p-4 md:p-8">
+          {/* La Dashboard su PC usa due colonne (redesign): contenitore più largo solo per lei */}
+          <div className={`${activeTab === 'dashboard' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto p-4 md:p-8`}>
             <ErrorBoundary onReset={refresh}>
               <Suspense fallback={<TabFallback />}>
                 <div key={`${activeTab}-${versioneImpostazioni}`} className="animate-in fade-in">
@@ -845,6 +849,7 @@ export default function App() {
                       datiDaCache={datiDaCache}
                       notify={notify}
                       onOpenSettings={() => setActiveTab('impostazioni')}
+                      onNuovaOperazione={apriNuovaOperazione}
                       onApriStatistiche={() => setActiveTab('statistiche')}
                       onApriReport={setReportAperto}
                       onBackup={() => salvaBackup({ conti, categorie, transazioni, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti })}
@@ -918,8 +923,8 @@ export default function App() {
 
         {/* FLOATING ACTION BUTTON MOBILE */}
         <button
-          onClick={() => setShowAddTx(true)}
-          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
+          onClick={() => apriNuovaOperazione(0)}
+          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full flex items-center justify-center shadow-xl shadow-lavanda/30 active:scale-95 transition"
           aria-label="Nuova transazione"
         >
           <Plus className="w-7 h-7" />
@@ -971,6 +976,7 @@ export default function App() {
             categorie={categorie}
             obiettivi={obiettivi}
             transazioni={transazioni}
+            tipoIniziale={tipoNuovaOp}
             onClose={() => setShowAddTx(false)}
             onSaved={(patch, inCoda) => {
               setShowAddTx(false);

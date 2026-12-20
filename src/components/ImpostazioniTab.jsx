@@ -22,11 +22,48 @@ import { leggiBudget } from '../utils/budget';
 import SelettoreCategoria from './SelettoreCategoria';
 import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } from '../utils/cacheLocale';
 
+// Gruppo dell'elenco impostazioni (stile iOS): titoletto e righe in una card
+function GruppoImpostazioni({ titolo, children }) {
+  return (
+    <section>
+      <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wide px-1 mb-2">{titolo}</h3>
+      <div className="bg-zinc-900 border border-white/5 rounded-3xl divide-y divide-white/5 overflow-hidden">{children}</div>
+    </section>
+  );
+}
+
+// Riga con icona colorata, valore e chevron. Con `children` si espande e mostra il pannello sotto la riga.
+function RigaImpostazione({ Icona, colore, titolo, valore, aperta = false, onClick, children }) {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-expanded={children ? aperta : undefined}
+        className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-white/5 transition"
+      >
+        <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 text-inchiostro" style={{ backgroundColor: colore }}>
+          <Icona className="w-4 h-4" />
+        </span>
+        <span className="flex-1 min-w-0 text-sm font-semibold truncate">{titolo}</span>
+        {valore !== null && valore !== undefined && valore !== '' && (
+          <span className="text-sm text-zinc-400 shrink-0">{valore}</span>
+        )}
+        <ChevronRight className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${aperta ? 'rotate-90' : ''}`} />
+      </button>
+      {children && aperta && <div className="px-3 pb-3 animate-in fade-in">{children}</div>}
+    </div>
+  );
+}
+
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
   onRefresh, notify, userEmail, onLockNow
 }) {
   const [sezione, setSezione] = useState('menu');
+  // Pannello aperto nell'elenco (uno alla volta)
+  const [aperta, setAperta] = useState(null);
+  const apri = (id) => setAperta(a => (a === id ? null : id));
   const [importing, setImporting] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
@@ -407,578 +444,574 @@ export default function ImpostazioniTab({
 
   return (
     <div className="space-y-6">
-      <h2 className="titolo-grande">Impostazioni & backup</h2>
+      <h2 className="titolo-grande">Altro</h2>
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
-        <button onClick={() => setSezione('categorie')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium flex items-center gap-3 text-left">
-            <span className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0"><Tag className="w-4 h-4" /></span>
-            Categorie Entrate / Uscite ({categorie.length})
-          </span>
-          <ChevronRight className="w-4 h-4 text-zinc-500" />
-        </button>
-        <button onClick={() => setSezione('catInv')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium flex items-center gap-3 text-left">
-            <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0"><Star className="w-4 h-4" /></span>
-            Categorie Collezionismo ({categorieInv.length})
-          </span>
-          <ChevronRight className="w-4 h-4 text-zinc-500" />
-        </button>
-        <button onClick={() => setSezione('automazioni')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
-          <span className="font-medium flex items-center gap-3 text-left">
-            <span className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0"><Repeat className="w-4 h-4" /></span>
-            Spese Fisse, Abbonamenti & PAC ({speseRicorrenti.length})
-          </span>
-          <ChevronRight className="w-4 h-4 text-zinc-500" />
-        </button>
-      </div>
-
-      {/* ESPORTAZIONE CSV PER EXCEL / FOGLI GOOGLE */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div>
-          <h3 className="font-bold flex items-center gap-2 text-base">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
-            Esportazione Excel & Fogli Google (CSV)
-          </h3>
-          <p className="text-xs text-zinc-400 mt-1">
-            Esporta i tuoi dati in formato CSV compatibile al 100% con Microsoft Excel e Google Fogli (codifica UTF-8 con delimitatore italiano <code>;</code>).
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            onClick={esportaTransazioniCSV}
-            className="py-3 px-4 rounded-xl bg-emerald-600/15 border border-emerald-500/30 hover:bg-emerald-600/25 text-emerald-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
-          >
-            <Download className="w-4 h-4" /> Esporta Transazioni (CSV)
-          </button>
-          <button
-            onClick={esportaPortafoglioCSV}
-            className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
-          >
-            <Download className="w-4 h-4" /> Esporta Portafoglio (CSV)
-          </button>
-        </div>
-      </div>
-
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-        <div>
-          <h3 className="font-bold">Backup & migrazione dall'App iOS</h3>
-          <p className="text-xs text-zinc-400 mt-1">
-            Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
-          </p>
-          <p className={`text-xs mt-2 font-semibold ${ultimoBackupFatto && Date.now() - ultimoBackupFatto.getTime() < 35 * 86400000 ? 'text-emerald-400' : 'text-amber-300'}`}>
-            {ultimoBackupFatto
-              ? `Ultimo backup: ${ultimoBackupFatto.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`
-              : 'Nessun backup registrato: ti ricorderemo di farlo ogni mese.'}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            onClick={salvaBackupSuDrive}
-            className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
-          >
-            <Cloud className="w-4 h-4 text-blue-400" /> Salva Backup su Google Drive
-          </button>
-
-          <button
-            onClick={esportaBackupJSON}
-            className="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 transition"
-          >
-            <Download className="w-4 h-4 text-zinc-400" /> Scarica JSON Locale
-          </button>
-
-          <label className="py-3 px-4 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
-            <Upload className="w-4 h-4" />
-            {importing ? 'Importazione in corso...' : 'Importa FinanceBackup.json'}
-            <input type="file" accept=".json,application/json" onChange={importaBackupJSON} disabled={importing} className="hidden" />
-          </label>
-        </div>
-
-        {copiaRipristino && (
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
-            <p className="text-xs text-amber-100/90 leading-relaxed">
-              <strong>Copia di prima del ripristino</strong> ({new Date(copiaRipristino.creataIl).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}),
-              salvata su questo dispositivo{riepilogoCopia ? `: ${riepilogoCopia}` : ''}. Se il ripristino non ti convince, puoi tornare a questi dati.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={importing}
-                onClick={tornaAllaCopia}
-                className="py-2 px-3.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold rounded-xl transition disabled:opacity-50"
-              >
-                Torna a questi dati
-              </button>
-              <button
-                type="button"
-                onClick={() => scaricaFileJSON(copiaRipristino.backup, `FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date(copiaRipristino.creataIl).toISOString().slice(0, 10)}.json`)}
-                className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition"
-              >
-                Scarica
-              </button>
-              <button
-                type="button"
-                disabled={importing}
-                onClick={eliminaCopia}
-                className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
-              >
-                Elimina copia
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* VALORE ORARIO LAVORATIVO (CCNL & COSTO DEL TEMPO) */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base">
-              <Clock className="w-5 h-5 text-amber-400" />
-              Valore del Tuo Tempo (Costo in Ore di Lavoro)
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Imposta il tuo valore orario netto per visualizzare quante ore o giornate di lavoro costa ogni spesa che inserisci.
-            </p>
-          </div>
-          {tariffaOraria && (
-            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
-              {parseFloat(tariffaOraria).toFixed(2)} €/ora
-            </span>
-          )}
-        </div>
-
-        <form onSubmit={handleSalvaTariffa} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-            <div>
-              <label className="text-xs text-zinc-400 block mb-1">Il tuo valore orario netto (€/ora)</label>
-              <input
-                type="text"
-                placeholder="es. 16.50"
-                value={tariffaOraria}
-                onChange={e => setTariffaOraria(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white"
-              />
-            </div>
-            <button
-              type="submit"
-              className="py-2.5 px-4 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold rounded-xl transition"
-            >
-              Salva valore orario
-            </button>
-          </div>
-
-          {/* Calcolatore rapido da CCNL bancario / ore mensili */}
-          <div className="pt-2 border-t border-zinc-800/80">
-            <p className="text-[11px] text-zinc-400 font-medium mb-1.5">Oppure calcola dal tuo stipendio netto (CCNL bancario / indennità):</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                placeholder="Stipendio netto (€)"
-                value={stipendioCalc}
-                onChange={e => setStipendioCalc(e.target.value)}
-                className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="Ore mensili (es. 150)"
-                value={oreMeseCalc}
-                onChange={e => setOreMeseCalc(e.target.value)}
-                className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
-                title="Nel CCNL bancario l'orario settimanale è 37.5 ore = ~150 ore al mese"
-              />
-              <button
-                type="button"
-                onClick={calcolaDaStipendio}
-                className="py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl transition"
-              >
-                Calcola e applica
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-
-      {/* SINCRONIZZAZIONE TRA DISPOSITIVI */}
-      <div className={`border rounded-2xl p-5 space-y-3 shadow-lg ${
-        statoSync.stato === 'non-configurata' || statoSync.stato === 'errore' ? 'bg-amber-500/5 border-amber-500/30' : 'bg-zinc-900 border-zinc-800'
-      }`}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <RefreshCw className="w-5 h-5 text-blue-400" />
-              Sincronizzazione tra dispositivi
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Chiave Gemini, budget, mutuo, stipendio, pesi ETF e colori dei conti sono condivisi tra tutti i dispositivi del tuo account.
-            </p>
-          </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
-            statoSync.stato === 'attiva' ? 'bg-emerald-500/15 text-emerald-400'
-              : statoSync.stato === 'sconosciuto' ? 'bg-zinc-800 text-zinc-400'
-              : 'bg-amber-500/15 text-amber-300'
-          }`}>
-            {statoSync.stato === 'attiva' ? 'Attiva ✓' : statoSync.stato === 'non-configurata' ? 'Non attiva' : statoSync.stato === 'errore' ? 'Errore' : 'In verifica…'}
-          </span>
-        </div>
-
-        {statoSync.stato === 'non-configurata' && (
-          <div className="text-xs text-amber-200/90 space-y-1.5 leading-relaxed">
-            <p>Il database non ha ancora la tabella delle impostazioni condivise. Per attivarla (una volta sola):</p>
-            <ol className="list-decimal pl-5 space-y-0.5 text-zinc-300">
-              <li>apri il progetto su <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">supabase.com</a> → <strong>SQL Editor</strong>;</li>
-              <li>incolla il contenuto di <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261205_operazioni_atomiche.sql</code> e premi <strong>Run</strong>;</li>
-              <li>torna qui e premi <strong>Riprova</strong>.</li>
-            </ol>
-          </div>
-        )}
-        {statoSync.stato === 'errore' && statoSync.errore && (
-          <p className="text-xs text-amber-300 break-words">{statoSync.errore}</p>
-        )}
-
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
-          <span className="text-[11px] text-zinc-500">
-            {statoSync.ultimaSync ? `Ultima sincronizzazione: ${new Date(statoSync.ultimaSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : ''}
-          </span>
-          <button
-            type="button"
-            onClick={sincronizzaOra}
-            disabled={syncInCorso}
-            className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncInCorso ? 'animate-spin' : ''}`} />
-            {statoSync.stato === 'non-configurata' ? 'Riprova' : 'Sincronizza ora'}
-          </button>
-        </div>
-      </div>
-
-      {/* NOTIFICHE */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-lg">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <Bell className="w-5 h-5 text-amber-400" />
-              Notifiche
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Promemoria il giorno prima di ogni addebito automatico e, il primo del mese, l'avviso che il report è pronto.
-              Si attivano per ogni dispositivo.
-            </p>
-          </div>
-          {notifiche.stato === 'attive' && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-500/15 text-emerald-400">Attive ✓</span>
-          )}
-        </div>
-
-        {notifiche.stato === 'installa-app' && (
-          <p className="text-xs text-amber-200/90 leading-relaxed">
-            Su iPhone e iPad le notifiche funzionano solo con l'app aggiunta alla schermata Home:
-            in Safari tocca <strong>Condividi → Aggiungi alla schermata Home</strong>, poi apri l'app da lì.
-          </p>
-        )}
-        {notifiche.stato === 'non-supportate' && (
-          <p className="text-xs text-zinc-400">Questo browser non supporta le notifiche push.</p>
-        )}
-        {notifiche.stato === 'negate' && (
-          <p className="text-xs text-amber-200/90">
-            Le notifiche sono bloccate per questa app: riattivale dalle impostazioni del sistema (su iPhone: Impostazioni → Notifiche → FinanceApp).
-          </p>
-        )}
-        {notifiche.stato === 'tabella-mancante' && (
-          <p className="text-xs text-amber-200/90">
-            Esegui su Supabase (SQL Editor) la migrazione <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261206_notifiche_push.sql</code>, poi riattiva.
-          </p>
-        )}
-
-        {notifiche.stato === 'attive' && (
-          <div className="space-y-2">
-            {[
-              ['scadenze', 'Addebiti di domani', 'Abbonamenti, PAC, rate e bollette automatiche'],
-              ['reportMensile', 'Report mensile', 'Il primo di ogni mese']
-            ].map(([campo, titolo, descrizione]) => (
-              <label key={campo} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
-                <span>
-                  <span className="block text-sm font-semibold text-white">{titolo}</span>
-                  <span className="block text-[11px] text-zinc-500">{descrizione}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(notifiche[campo])}
-                  onChange={e => cambiaPreferenza(campo, e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
-                />
-              </label>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          {(notifiche.stato === 'disattive' || notifiche.stato === 'tabella-mancante') && (
-            <button
-              type="button"
-              disabled={notificheInCorso}
-              onClick={() => eseguiNotifiche(() => attivaNotifiche(), 'Notifiche attivate su questo dispositivo.')}
-              className="py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-xl transition flex items-center gap-2 disabled:opacity-50"
-            >
-              <Bell className="w-4 h-4" /> Attiva su questo dispositivo
-            </button>
-          )}
-          {notifiche.stato === 'attive' && (
-            <>
-              <button
-                type="button"
-                disabled={notificheInCorso}
-                onClick={() => eseguiNotifiche(inviaNotificaProva, n => (n > 0 ? `Notifica di prova inviata a ${n} dispositiv${n === 1 ? 'o' : 'i'}.` : 'Nessun dispositivo raggiunto.'))}
-                className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition disabled:opacity-50"
-              >
-                Invia una prova
-              </button>
-              <button
-                type="button"
-                disabled={notificheInCorso}
-                onClick={() => eseguiNotifiche(disattivaNotifiche, 'Notifiche disattivate su questo dispositivo.')}
-                className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
-              >
-                Disattiva
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <DiagnosticaCard notify={notify} />
-
-      {/* INTELLIGENZA ARTIFICIALE (GOOGLE GEMINI AI WEALTH ADVISOR) */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <Sparkles className="w-5 h-5 text-blue-400" />
-              Google Gemini AI (Consulente Finanziario)
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
-            </p>
-          </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
-            geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
-          }`}>
-            {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
-          </span>
-        </div>
-
-        <form onSubmit={handleSalvaGeminiKey} className="space-y-3">
-          <div>
-            <label className="text-xs text-zinc-400 block mb-1">Chiave API Google Gemini (AI Studio)</label>
-            <div className="relative">
-              <input
-                type={showGeminiKey ? 'text' : 'password'}
-                placeholder="Incolla qui la tua API key..."
-                value={geminiApiKey}
-                onChange={e => setGeminiApiKey(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowGeminiKey(!showGeminiKey)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
-              >
-                {showGeminiKey ? 'Nascondi' : 'Mostra'}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-zinc-800/60">
-            <a
-              href="https://aistudio.google.com/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
-            >
-              🔑 Ottieni chiave gratuita su Google AI Studio ↗
-            </a>
-            <button
-              type="submit"
-              className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition active:scale-95"
-            >
-              Salva chiave API
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* IMPORTAZIONE ESTRATTO CONTO BANCARIO (CSV) */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <FileUp className="w-5 h-5 text-blue-400" />
-              Importazione Estratto Conto (CSV)
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, BPM, Fineco, Intesa).
-            </p>
-          </div>
-          <button
-            onClick={() => setShowImportCSV(true)}
-            className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition shrink-0 active:scale-95"
-          >
-            <Upload className="w-4 h-4" /> Importa CSV Banca
-          </button>
-        </div>
-      </div>
-
-      {/* SICUREZZA & BLOCCO PIN */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-bold flex items-center gap-2 text-base">
-              <Lock className="w-5 h-5 text-amber-400" />
-              Sicurezza & blocco PIN
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
-            </p>
-          </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
-            {hasPin ? 'Attivo' : 'Non impostato'}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          {!hasPin ? (
-            <button
-              onClick={() => setShowPinModal(true)}
-              className="py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
-            >
-              <ShieldCheck className="w-4 h-4" /> Imposta PIN di Sicurezza
-            </button>
-          ) : (
-            <>
-              <button
-                onClick={() => setShowPinModal(true)}
-                className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition"
-              >
-                Modifica PIN
-              </button>
-              <button
-                onClick={handleRimuoviPin}
-                className="py-2 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold transition"
-              >
-                Rimuovi PIN
-              </button>
-              {onLockNow && (
-                <button
-                  onClick={onLockNow}
-                  className="py-2 px-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 text-xs font-bold ml-auto transition"
-                >
-                  🔒 Blocca Subito
-                </button>
-              )}
-            </>
-          )}
-        </div>
-
-        {hasPin && (
-          <label className="flex items-center gap-2.5 pt-2 text-xs text-zinc-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoLock}
-              onChange={e => handleToggleAutoLock(e.target.checked)}
-              className="w-4 h-4 rounded text-blue-600 bg-zinc-950 border-zinc-700"
-            />
-            <span>Blocca l'app quando passi ad un'altra schermata o app</span>
-          </label>
-        )}
-
-        {/* TOGGLE FACE ID / TOUCH ID */}
-        <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-              <ScanFace className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-zinc-200">Sblocco con Face ID / Touch ID</p>
-              <p className="text-[10px] text-zinc-500">Accedi subito con scansione biometrica nativa</p>
-            </div>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={hasBiometrics}
-              onChange={e => handleToggleBiometrics(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-          </label>
-        </div>
-      </div>
-
-      {/* DIAGNOSTICA & RICONCILIAZIONE SALDI */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div>
-          <h3 className="font-bold flex items-center gap-2 text-base">
-            <Database className="w-5 h-5 text-indigo-400" />
-            Diagnostica dati & riconciliazione saldi
-          </h3>
-          <p className="text-xs text-zinc-400 mt-1">
-            Verifica l'integrità del database e la corrispondenza tra saldi dei conti e transazioni collegate.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Conti</p>
-            <p className="font-bold text-sm text-white mt-0.5">{conti.length}</p>
-          </div>
-          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Transazioni</p>
-            <p className="font-bold text-sm text-white mt-0.5">{transazioni.length}</p>
-          </div>
-          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Collezione</p>
-            <p className="font-bold text-sm text-white mt-0.5">{invFisici.length}</p>
-          </div>
-          <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">ETF & Titoli</p>
-            <p className="font-bold text-sm text-white mt-0.5">{invFinanziari.length}</p>
-          </div>
-        </div>
-
-        <div className="bg-zinc-950 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 text-xs">
-          {conti.map(c => {
-            const movs = transazioni.filter(t => t.conto_id === c.id);
-            const sommaMov = movs.reduce((s, t) => s + Number(t.importo || 0), 0);
-            return (
-              <div key={c.id} className="p-3 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-zinc-200">{c.nome}</p>
-                  <p className="text-[10px] text-zinc-500">{movs.length} transazioni collegate</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-white">Saldo: {formatCurrency(c.saldo_iniziale)}</p>
-                  <p className="text-[10px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
-        <div>
+      {/* PROFILO (mockup) */}
+      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4 flex items-center gap-3">
+        <img src="/icon-192.png" alt="" className="w-12 h-12 rounded-full shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-sm truncate">{userEmail}</p>
           <p className="text-xs text-zinc-400">Connesso su Supabase cloud</p>
-          <p className="font-semibold text-sm">{userEmail}</p>
         </div>
         <button
           onClick={() => supabase.auth.signOut()}
-          className="px-4 py-2 rounded-xl bg-red-500/15 text-red-400 text-xs font-bold hover:bg-red-500/25"
+          className="shrink-0 px-4 py-2 rounded-full bg-red-500/15 text-red-400 text-xs font-bold hover:bg-red-500/25"
         >
           Disconnetti
         </button>
       </div>
+
+      {/* Elenco raggruppato in stile Impostazioni di iOS: ogni riga apre il suo pannello */}
+      <GruppoImpostazioni titolo="Gestione">
+        <RigaImpostazione Icona={Tag} colore="#6AA2FF" titolo="Categorie entrate e uscite" valore={categorie.length} onClick={() => setSezione('categorie')} />
+        <RigaImpostazione Icona={Star} colore="#F5D565" titolo="Categorie collezionismo" valore={categorieInv.length} onClick={() => setSezione('catInv')} />
+        <RigaImpostazione Icona={Repeat} colore="#45DE9C" titolo="Spese fisse, abbonamenti e PAC" valore={speseRicorrenti.length} onClick={() => setSezione('automazioni')} />
+      </GruppoImpostazioni>
+
+      <GruppoImpostazioni titolo="Dati">
+        <RigaImpostazione Icona={Cloud} colore="#6AA2FF" titolo="Backup e ripristino" valore={ultimoBackupFatto ? formatDateIT(ultimoBackupFatto.toISOString()) : 'Mai'} aperta={aperta === 'backup'} onClick={() => apri('backup')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <h3 className="font-bold">Backup & migrazione dall'App iOS</h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
+              </p>
+              <p className={`text-xs mt-2 font-semibold ${ultimoBackupFatto && Date.now() - ultimoBackupFatto.getTime() < 35 * 86400000 ? 'text-emerald-400' : 'text-amber-300'}`}>
+                {ultimoBackupFatto
+                  ? `Ultimo backup: ${ultimoBackupFatto.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                  : 'Nessun backup registrato: ti ricorderemo di farlo ogni mese.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={salvaBackupSuDrive}
+                className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+              >
+                <Cloud className="w-4 h-4 text-blue-400" /> Salva Backup su Google Drive
+              </button>
+
+              <button
+                onClick={esportaBackupJSON}
+                className="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 transition"
+              >
+                <Download className="w-4 h-4 text-zinc-400" /> Scarica JSON Locale
+              </button>
+
+              <label className="py-3 px-4 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                <Upload className="w-4 h-4" />
+                {importing ? 'Importazione in corso...' : 'Importa FinanceBackup.json'}
+                <input type="file" accept=".json,application/json" onChange={importaBackupJSON} disabled={importing} className="hidden" />
+              </label>
+            </div>
+
+            {copiaRipristino && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
+                <p className="text-xs text-amber-100/90 leading-relaxed">
+                  <strong>Copia di prima del ripristino</strong> ({new Date(copiaRipristino.creataIl).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}),
+                  salvata su questo dispositivo{riepilogoCopia ? `: ${riepilogoCopia}` : ''}. Se il ripristino non ti convince, puoi tornare a questi dati.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={tornaAllaCopia}
+                    className="py-2 px-3.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold rounded-xl transition disabled:opacity-50"
+                  >
+                    Torna a questi dati
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scaricaFileJSON(copiaRipristino.backup, `FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date(copiaRipristino.creataIl).toISOString().slice(0, 10)}.json`)}
+                    className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition"
+                  >
+                    Scarica
+                  </button>
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={eliminaCopia}
+                    className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
+                  >
+                    Elimina copia
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={RefreshCw} colore="#4FC7AC" titolo="Sincronizzazione" valore={statoSync.stato === 'non-configurata' || statoSync.stato === 'errore' ? '⚠︎' : null} aperta={aperta === 'sync'} onClick={() => apri('sync')}>
+          <div className={`border rounded-2xl p-5 space-y-3 shadow-lg ${
+            statoSync.stato === 'non-configurata' || statoSync.stato === 'errore' ? 'bg-amber-500/5 border-amber-500/30' : 'bg-zinc-900 border-zinc-800'
+          }`}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base text-white">
+                  <RefreshCw className="w-5 h-5 text-blue-400" />
+                  Sincronizzazione tra dispositivi
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Chiave Gemini, budget, mutuo, stipendio, pesi ETF e colori dei conti sono condivisi tra tutti i dispositivi del tuo account.
+                </p>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
+                statoSync.stato === 'attiva' ? 'bg-emerald-500/15 text-emerald-400'
+                  : statoSync.stato === 'sconosciuto' ? 'bg-zinc-800 text-zinc-400'
+                  : 'bg-amber-500/15 text-amber-300'
+              }`}>
+                {statoSync.stato === 'attiva' ? 'Attiva ✓' : statoSync.stato === 'non-configurata' ? 'Non attiva' : statoSync.stato === 'errore' ? 'Errore' : 'In verifica…'}
+              </span>
+            </div>
+
+            {statoSync.stato === 'non-configurata' && (
+              <div className="text-xs text-amber-200/90 space-y-1.5 leading-relaxed">
+                <p>Il database non ha ancora la tabella delle impostazioni condivise. Per attivarla (una volta sola):</p>
+                <ol className="list-decimal pl-5 space-y-0.5 text-zinc-300">
+                  <li>apri il progetto su <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">supabase.com</a> → <strong>SQL Editor</strong>;</li>
+                  <li>incolla il contenuto di <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261205_operazioni_atomiche.sql</code> e premi <strong>Run</strong>;</li>
+                  <li>torna qui e premi <strong>Riprova</strong>.</li>
+                </ol>
+              </div>
+            )}
+            {statoSync.stato === 'errore' && statoSync.errore && (
+              <p className="text-xs text-amber-300 break-words">{statoSync.errore}</p>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
+              <span className="text-[11px] text-zinc-500">
+                {statoSync.ultimaSync ? `Ultima sincronizzazione: ${new Date(statoSync.ultimaSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={sincronizzaOra}
+                disabled={syncInCorso}
+                className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncInCorso ? 'animate-spin' : ''}`} />
+                {statoSync.stato === 'non-configurata' ? 'Riprova' : 'Sincronizza ora'}
+              </button>
+            </div>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={FileSpreadsheet} colore="#45DE9C" titolo="Esporta in Excel / Fogli" aperta={aperta === 'csv'} onClick={() => apri('csv')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div>
+              <h3 className="font-bold flex items-center gap-2 text-base">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+                Esportazione Excel & Fogli Google (CSV)
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Esporta i tuoi dati in formato CSV compatibile al 100% con Microsoft Excel e Google Fogli (codifica UTF-8 con delimitatore italiano <code>;</code>).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={esportaTransazioniCSV}
+                className="py-3 px-4 rounded-xl bg-emerald-600/15 border border-emerald-500/30 hover:bg-emerald-600/25 text-emerald-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+              >
+                <Download className="w-4 h-4" /> Esporta Transazioni (CSV)
+              </button>
+              <button
+                onClick={esportaPortafoglioCSV}
+                className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
+              >
+                <Download className="w-4 h-4" /> Esporta Portafoglio (CSV)
+              </button>
+            </div>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={FileUp} colore="#FFB06B" titolo="Importa estratto conto" aperta={aperta === 'importa'} onClick={() => apri('importa')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base text-white">
+                  <FileUp className="w-5 h-5 text-blue-400" />
+                  Importazione Estratto Conto (CSV)
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, BPM, Fineco, Intesa).
+                </p>
+              </div>
+              <button
+                onClick={() => setShowImportCSV(true)}
+                className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition shrink-0 active:scale-95"
+              >
+                <Upload className="w-4 h-4" /> Importa CSV Banca
+              </button>
+            </div>
+          </div>
+        </RigaImpostazione>
+      </GruppoImpostazioni>
+
+      <GruppoImpostazioni titolo="Sicurezza">
+        <RigaImpostazione Icona={Lock} colore="#FF7A6B" titolo="PIN e Face ID" aperta={aperta === 'pin'} onClick={() => apri('pin')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base">
+                  <Lock className="w-5 h-5 text-amber-400" />
+                  Sicurezza & blocco PIN
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
+                </p>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
+                {hasPin ? 'Attivo' : 'Non impostato'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {!hasPin ? (
+                <button
+                  onClick={() => setShowPinModal(true)}
+                  className="py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
+                >
+                  <ShieldCheck className="w-4 h-4" /> Imposta PIN di Sicurezza
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setShowPinModal(true)}
+                    className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition"
+                  >
+                    Modifica PIN
+                  </button>
+                  <button
+                    onClick={handleRimuoviPin}
+                    className="py-2 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold transition"
+                  >
+                    Rimuovi PIN
+                  </button>
+                  {onLockNow && (
+                    <button
+                      onClick={onLockNow}
+                      className="py-2 px-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 text-xs font-bold ml-auto transition"
+                    >
+                      🔒 Blocca Subito
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {hasPin && (
+              <label className="flex items-center gap-2.5 pt-2 text-xs text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoLock}
+                  onChange={e => handleToggleAutoLock(e.target.checked)}
+                  className="w-4 h-4 rounded text-blue-600 bg-zinc-950 border-zinc-700"
+                />
+                <span>Blocca l'app quando passi ad un'altra schermata o app</span>
+              </label>
+            )}
+
+            {/* TOGGLE FACE ID / TOUCH ID */}
+            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                  <ScanFace className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-zinc-200">Sblocco con Face ID / Touch ID</p>
+                  <p className="text-[10px] text-zinc-500">Accedi subito con scansione biometrica nativa</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={hasBiometrics}
+                  onChange={e => handleToggleBiometrics(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+              </label>
+            </div>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={Database} colore="#ABA9FF" titolo="Riconciliazione saldi" aperta={aperta === 'riconcilia'} onClick={() => apri('riconcilia')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div>
+              <h3 className="font-bold flex items-center gap-2 text-base">
+                <Database className="w-5 h-5 text-indigo-400" />
+                Diagnostica dati & riconciliazione saldi
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Verifica l'integrità del database e la corrispondenza tra saldi dei conti e transazioni collegate.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+                <p className="text-zinc-500 text-[10px]">Conti</p>
+                <p className="font-bold text-sm text-white mt-0.5">{conti.length}</p>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+                <p className="text-zinc-500 text-[10px]">Transazioni</p>
+                <p className="font-bold text-sm text-white mt-0.5">{transazioni.length}</p>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+                <p className="text-zinc-500 text-[10px]">Collezione</p>
+                <p className="font-bold text-sm text-white mt-0.5">{invFisici.length}</p>
+              </div>
+              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
+                <p className="text-zinc-500 text-[10px]">ETF & Titoli</p>
+                <p className="font-bold text-sm text-white mt-0.5">{invFinanziari.length}</p>
+              </div>
+            </div>
+
+            <div className="bg-zinc-950 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 text-xs">
+              {conti.map(c => {
+                const movs = transazioni.filter(t => t.conto_id === c.id);
+                const sommaMov = movs.reduce((s, t) => s + Number(t.importo || 0), 0);
+                return (
+                  <div key={c.id} className="p-3 flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-zinc-200">{c.nome}</p>
+                      <p className="text-[10px] text-zinc-500">{movs.length} transazioni collegate</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-bold text-white">Saldo: {formatCurrency(c.saldo_iniziale)}</p>
+                      <p className="text-[10px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={ShieldCheck} colore="#9A9ABD" titolo="Registro errori" aperta={aperta === 'diagnostica'} onClick={() => apri('diagnostica')}>
+          <DiagnosticaCard notify={notify} />
+        </RigaImpostazione>
+      </GruppoImpostazioni>
+
+      <GruppoImpostazioni titolo="Assistente e avvisi">
+        <RigaImpostazione Icona={Bell} colore="#F59BB1" titolo="Notifiche" aperta={aperta === 'notifiche'} onClick={() => apri('notifiche')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base text-white">
+                  <Bell className="w-5 h-5 text-amber-400" />
+                  Notifiche
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Promemoria il giorno prima di ogni addebito automatico e, il primo del mese, l'avviso che il report è pronto.
+                  Si attivano per ogni dispositivo.
+                </p>
+              </div>
+              {notifiche.stato === 'attive' && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-500/15 text-emerald-400">Attive ✓</span>
+              )}
+            </div>
+
+            {notifiche.stato === 'installa-app' && (
+              <p className="text-xs text-amber-200/90 leading-relaxed">
+                Su iPhone e iPad le notifiche funzionano solo con l'app aggiunta alla schermata Home:
+                in Safari tocca <strong>Condividi → Aggiungi alla schermata Home</strong>, poi apri l'app da lì.
+              </p>
+            )}
+            {notifiche.stato === 'non-supportate' && (
+              <p className="text-xs text-zinc-400">Questo browser non supporta le notifiche push.</p>
+            )}
+            {notifiche.stato === 'negate' && (
+              <p className="text-xs text-amber-200/90">
+                Le notifiche sono bloccate per questa app: riattivale dalle impostazioni del sistema (su iPhone: Impostazioni → Notifiche → FinanceApp).
+              </p>
+            )}
+            {notifiche.stato === 'tabella-mancante' && (
+              <p className="text-xs text-amber-200/90">
+                Esegui su Supabase (SQL Editor) la migrazione <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261206_notifiche_push.sql</code>, poi riattiva.
+              </p>
+            )}
+
+            {notifiche.stato === 'attive' && (
+              <div className="space-y-2">
+                {[
+                  ['scadenze', 'Addebiti di domani', 'Abbonamenti, PAC, rate e bollette automatiche'],
+                  ['reportMensile', 'Report mensile', 'Il primo di ogni mese']
+                ].map(([campo, titolo, descrizione]) => (
+                  <label key={campo} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+                    <span>
+                      <span className="block text-sm font-semibold text-white">{titolo}</span>
+                      <span className="block text-[11px] text-zinc-500">{descrizione}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(notifiche[campo])}
+                      onChange={e => cambiaPreferenza(campo, e.target.checked)}
+                      className="w-5 h-5 accent-blue-600 shrink-0"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(notifiche.stato === 'disattive' || notifiche.stato === 'tabella-mancante') && (
+                <button
+                  type="button"
+                  disabled={notificheInCorso}
+                  onClick={() => eseguiNotifiche(() => attivaNotifiche(), 'Notifiche attivate su questo dispositivo.')}
+                  className="py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-xl transition flex items-center gap-2 disabled:opacity-50"
+                >
+                  <Bell className="w-4 h-4" /> Attiva su questo dispositivo
+                </button>
+              )}
+              {notifiche.stato === 'attive' && (
+                <>
+                  <button
+                    type="button"
+                    disabled={notificheInCorso}
+                    onClick={() => eseguiNotifiche(inviaNotificaProva, n => (n > 0 ? `Notifica di prova inviata a ${n} dispositiv${n === 1 ? 'o' : 'i'}.` : 'Nessun dispositivo raggiunto.'))}
+                    className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition disabled:opacity-50"
+                  >
+                    Invia una prova
+                  </button>
+                  <button
+                    type="button"
+                    disabled={notificheInCorso}
+                    onClick={() => eseguiNotifiche(disattivaNotifiche, 'Notifiche disattivate su questo dispositivo.')}
+                    className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
+                  >
+                    Disattiva
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={Sparkles} colore="#D08CF7" titolo="Assistente Gemini" aperta={aperta === 'gemini'} onClick={() => apri('gemini')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base text-white">
+                  <Sparkles className="w-5 h-5 text-blue-400" />
+                  Google Gemini AI (Consulente Finanziario)
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
+                </p>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
+                geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
+              }`}>
+                {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
+              </span>
+            </div>
+
+            <form onSubmit={handleSalvaGeminiKey} className="space-y-3">
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">Chiave API Google Gemini (AI Studio)</label>
+                <div className="relative">
+                  <input
+                    type={showGeminiKey ? 'text' : 'password'}
+                    placeholder="Incolla qui la tua API key..."
+                    value={geminiApiKey}
+                    onChange={e => setGeminiApiKey(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowGeminiKey(!showGeminiKey)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
+                  >
+                    {showGeminiKey ? 'Nascondi' : 'Mostra'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-zinc-800/60">
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
+                >
+                  🔑 Ottieni chiave gratuita su Google AI Studio ↗
+                </a>
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition active:scale-95"
+                >
+                  Salva chiave API
+                </button>
+              </div>
+            </form>
+          </div>
+        </RigaImpostazione>
+        <RigaImpostazione Icona={Briefcase} colore="#F5D565" titolo="Valore del tuo tempo" aperta={aperta === 'orario'} onClick={() => apri('orario')}>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-bold flex items-center gap-2 text-base">
+                  <Clock className="w-5 h-5 text-amber-400" />
+                  Valore del Tuo Tempo (Costo in Ore di Lavoro)
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Imposta il tuo valore orario netto per visualizzare quante ore o giornate di lavoro costa ogni spesa che inserisci.
+                </p>
+              </div>
+              {tariffaOraria && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
+                  {parseFloat(tariffaOraria).toFixed(2)} €/ora
+                </span>
+              )}
+            </div>
+
+            <form onSubmit={handleSalvaTariffa} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div>
+                  <label className="text-xs text-zinc-400 block mb-1">Il tuo valore orario netto (€/ora)</label>
+                  <input
+                    type="text"
+                    placeholder="es. 16.50"
+                    value={tariffaOraria}
+                    onChange={e => setTariffaOraria(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="py-2.5 px-4 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold rounded-xl transition"
+                >
+                  Salva valore orario
+                </button>
+              </div>
+
+              {/* Calcolatore rapido da CCNL bancario / ore mensili */}
+              <div className="pt-2 border-t border-zinc-800/80">
+                <p className="text-[11px] text-zinc-400 font-medium mb-1.5">Oppure calcola dal tuo stipendio netto (CCNL bancario / indennità):</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Stipendio netto (€)"
+                    value={stipendioCalc}
+                    onChange={e => setStipendioCalc(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Ore mensili (es. 150)"
+                    value={oreMeseCalc}
+                    onChange={e => setOreMeseCalc(e.target.value)}
+                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
+                    title="Nel CCNL bancario l'orario settimanale è 37.5 ore = ~150 ore al mese"
+                  />
+                  <button
+                    type="button"
+                    onClick={calcolaDaStipendio}
+                    className="py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl transition"
+                  >
+                    Calcola e applica
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </RigaImpostazione>
+      </GruppoImpostazioni>
 
       {/* MODALE IMPORT CSV BANCA */}
       {showImportCSV && (
@@ -1060,7 +1093,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
         nome: nome.trim(),
         is_entrata: isEntrata,
         icona: isEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
-        colore_hex: isEntrata ? '#34C759' : '#FF3B30'
+        colore_hex: isEntrata ? '#45DE9C' : '#FF7A6B'
       }));
       setNome('');
       notify('Categoria creata');
@@ -1077,7 +1110,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
         nome: editNome.trim(),
         is_entrata: editEntrata,
         icona: editEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
-        colore_hex: editEntrata ? '#34C759' : '#FF3B30'
+        colore_hex: editEntrata ? '#45DE9C' : '#FF7A6B'
       }).eq('id', id));
       setEditingId(null);
       notify('Categoria aggiornata');
@@ -1306,9 +1339,9 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
-                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
-                <Bar dataKey="totale" fill="#3B82F6" radius={[0, 4, 4, 0]} maxBarSize={24} />
+                <YAxis type="category" dataKey="conto" width={100} stroke="#A6A6C8" fontSize={12} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '10px' }} itemStyle={{ color: '#F4F4FF' }} labelStyle={{ color: '#A6A6C8' }} />
+                <Bar dataKey="totale" fill="#7B78FF" radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>

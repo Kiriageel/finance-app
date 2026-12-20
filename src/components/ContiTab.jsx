@@ -5,7 +5,7 @@ import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza, rateScaduteDalla } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
-import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
+import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti } from '../utils/aspetto';
 import ContoCointestatoSezione from './ContoCointestatoSezione';
 import DivisioneMutuoCard from './DivisioneMutuoCard';
 import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
@@ -16,6 +16,7 @@ import { eseguitaNelMese } from '../utils/automazioni';
 import { leggiPiani, rateNelMese, CHIAVE_SCADENZE_IRREGOLARI } from '../utils/scadenzeIrregolari';
 import ScadenzeIrregolariCard from './ScadenzeIrregolariCard';
 import BolletteEmailCard from './BolletteEmailCard';
+import Importo from './Importo';
 import { NOMI_FORNITURA } from '../utils/bollette';
 
 export default function ContiTab({
@@ -393,39 +394,37 @@ export default function ContiTab({
     }
   }
 
+  const liquiditaTotale = conti.reduce((s, c) => s + Number(c.saldo_iniziale || 0), 0);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="titolo-grande">I miei conti</h2>
-        <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setSezioneConti('saldi')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'saldi' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
-          >
-            <ListFilter className="w-3.5 h-3.5" /> Saldi
-          </button>
-          <button
-            type="button"
-            onClick={() => setSezioneConti('scadenze')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'scadenze' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
-          >
-            <CalendarDays className="w-3.5 h-3.5" /> Scadenze
-          </button>
-          <button
-            type="button"
-            onClick={() => setSezioneConti('mutuo')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'mutuo' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
-          >
-            <Home className="w-3.5 h-3.5" /> Mutuo
-          </button>
-          <button
-            type="button"
-            onClick={() => setSezioneConti('cointestato')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition ${sezioneConti === 'cointestato' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
-          >
-            <Users className="w-3.5 h-3.5" /> Cointestato
-          </button>
+      {/* INTESTAZIONE (mockup): titolo, liquidità totale e selettore a pillola */}
+      <div className="space-y-4">
+        <div>
+          <h2 className="titolo-grande">Conti</h2>
+          <p className="text-sm text-zinc-400 mt-0.5">
+            Liquidità totale{' '}
+            <Importo valore={liquiditaTotale} nascosto={nascondiDati} className="cifra font-bold text-zinc-100" />
+          </p>
+        </div>
+        <div className="grid grid-cols-4 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
+          {[
+            { id: 'saldi', etichetta: 'Saldi', Icona: ListFilter },
+            { id: 'scadenze', etichetta: 'Scadenze', Icona: CalendarDays },
+            { id: 'mutuo', etichetta: 'Mutuo', Icona: Home },
+            { id: 'cointestato', etichetta: 'Cointestato', Icona: Users },
+          ].map(({ id, etichetta, Icona }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSezioneConti(id)}
+              aria-pressed={sezioneConti === id}
+              className={`min-w-0 px-1 py-2 rounded-full flex items-center justify-center gap-1.5 transition ${sezioneConti === id ? 'bg-lavanda text-inchiostro' : 'text-zinc-400 hover:text-white'}`}
+            >
+              <Icona className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+              <span className="truncate">{etichetta}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -858,8 +857,125 @@ export default function ContiTab({
         </div>
       )}
 
-      {/* CARD PROIEZIONE SALDO FUTURO A 30/60 GIORNI */}
+      {/* VISTA SALDI: carte dei conti, nuovo conto, previsione a 30/60 giorni */}
       {sezioneConti === 'saldi' && (<>
+      {conti.length === 0 ? (
+        <p className="text-center text-zinc-500 py-10 text-sm">Nessun conto presente. Creane uno qui sotto!</p>
+      ) : (
+        // Conti come "carte" colorate nel colore scelto (redesign); in modifica la carta torna scura con i campi
+        <div className="flex sm:grid sm:grid-cols-2 gap-3 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+          {conti.map(conto => (
+            <div
+              key={conto.id}
+              className={editingId === conto.id
+                ? 'w-full shrink-0 p-4 flex items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-3xl sm:col-span-2'
+                : 'relative overflow-hidden w-[82%] sm:w-auto shrink-0 snap-start min-h-[150px] p-4 flex flex-col justify-between gap-3 rounded-3xl text-inchiostro'}
+              style={editingId === conto.id ? undefined : { backgroundColor: coloriConti[conto.id] }}
+            >
+              {editingId === conto.id ? (
+                <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    value={editNome}
+                    onChange={e => setEditNome(e.target.value)}
+                    className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <input
+                    inputMode="decimal"
+                    value={editSaldo}
+                    onChange={e => setEditSaldo(e.target.value)}
+                    className="sm:w-36 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <div className="flex items-center gap-1.5 flex-wrap" role="radiogroup" aria-label="Colore del conto">
+                    {PALETTE.slice(0, 8).map(col => (
+                      <button
+                        key={col}
+                        type="button"
+                        role="radio"
+                        aria-checked={coloriConti[conto.id] === col}
+                        aria-label={`Colore ${col}`}
+                        onClick={() => scegliColore(conto.id, col)}
+                        className={`w-6 h-6 rounded-full transition ${coloriConti[conto.id] === col ? 'ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-70 hover:opacity-100'}`}
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => salvaModifica(conto.id)} className="p-2 rounded-lg bg-emerald-600 text-white" title="Salva">
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setEditingId(null)} className="p-2 rounded-lg bg-zinc-800 text-zinc-300" title="Annulla">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Cerchi decorativi della carta */}
+                  <span className="pointer-events-none absolute -right-8 -bottom-10 w-36 h-36 rounded-full border-[22px] border-white/25" aria-hidden="true" />
+                  <span className="pointer-events-none absolute right-2 bottom-0 w-16 h-16 rounded-full border-[12px] border-white/20" aria-hidden="true" />
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-9 h-9 rounded-xl bg-inchiostro/15 flex items-center justify-center shrink-0">
+                        <Landmark className="w-[18px] h-[18px]" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-extrabold truncate leading-tight">{conto.nome}</p>
+                        {cointestati?.[conto.id] && (
+                          <p className="text-[11px] font-bold opacity-75">Cointestato · tua quota {cointestati[conto.id].quota}%</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingId(conto.id);
+                          setEditNome(conto.nome);
+                          setEditSaldo(String(conto.saldo_iniziale));
+                        }}
+                        className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition"
+                        title="Modifica conto"
+                        aria-label="Modifica conto"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => eliminaConto(conto.id)} className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition" title="Elimina conto" aria-label="Elimina conto">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <Importo
+                    valore={conto.saldo_iniziale}
+                    nascosto={nascondiDati}
+                    className="relative cifra font-extrabold text-[26px] whitespace-nowrap leading-tight"
+                  />
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+        <input
+          type="text"
+          placeholder="Nome conto (es. Intesa, Revolut)"
+          value={nome}
+          onChange={e => setNome(e.target.value)}
+          className="col-span-2 md:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder="Saldo attuale (€)"
+          value={saldo}
+          onChange={e => setSaldo(e.target.value)}
+          className="min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+        />
+        <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm whitespace-nowrap">
+          + Aggiungi conto
+        </button>
+      </form>
+
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
         <div className="space-y-3">
           <div className="flex justify-between items-start gap-2">
@@ -953,107 +1069,6 @@ export default function ContiTab({
         )}
       </div>
 
-      <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
-        <input
-          type="text"
-          placeholder="Nome conto (es. Intesa, Revolut)"
-          value={nome}
-          onChange={e => setNome(e.target.value)}
-          className="col-span-2 md:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
-        />
-        <input
-          type="text"
-          inputMode="decimal"
-          placeholder="Saldo attuale (€)"
-          value={saldo}
-          onChange={e => setSaldo(e.target.value)}
-          className="min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
-        />
-        <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm whitespace-nowrap">
-          + Aggiungi conto
-        </button>
-      </form>
-
-      {conti.length === 0 ? (
-        <p className="text-center text-zinc-500 py-10 text-sm">Nessun conto presente. Creane uno qui sopra!</p>
-      ) : (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
-          {conti.map(conto => (
-            <div key={conto.id} className="p-4 flex items-center justify-between gap-3">
-              {editingId === conto.id ? (
-                <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                  <input
-                    value={editNome}
-                    onChange={e => setEditNome(e.target.value)}
-                    className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
-                  />
-                  <input
-                    inputMode="decimal"
-                    value={editSaldo}
-                    onChange={e => setEditSaldo(e.target.value)}
-                    className="sm:w-36 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
-                  />
-                  <div className="flex items-center gap-1.5 flex-wrap" role="radiogroup" aria-label="Colore del conto">
-                    {PALETTE.slice(0, 8).map(col => (
-                      <button
-                        key={col}
-                        type="button"
-                        role="radio"
-                        aria-checked={coloriConti[conto.id] === col}
-                        aria-label={`Colore ${col}`}
-                        onClick={() => scegliColore(conto.id, col)}
-                        className={`w-6 h-6 rounded-full transition ${coloriConti[conto.id] === col ? 'ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-70 hover:opacity-100'}`}
-                        style={{ backgroundColor: col }}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => salvaModifica(conto.id)} className="p-2 rounded-lg bg-emerald-600 text-white" title="Salva">
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => setEditingId(null)} className="p-2 rounded-lg bg-zinc-800 text-zinc-300" title="Annulla">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: sfondoTenue(coloriConti[conto.id]), color: coloriConti[conto.id] }}
-                    >
-                      <Landmark className="w-5 h-5" />
-                    </div>
-                    {/* Nome sopra, saldo sotto: su iPhone il nome non viene più troncato */}
-                    <div className="min-w-0">
-                      <p className="text-sm text-zinc-300 font-medium truncate">{conto.nome}</p>
-                      <p className="cifra font-bold text-lg whitespace-nowrap leading-tight">{formatCurrency(conto.saldo_iniziale, nascondiDati)}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingId(conto.id);
-                        setEditNome(conto.nome);
-                        setEditSaldo(String(conto.saldo_iniziale));
-                      }}
-                      className="p-2 rounded-lg text-zinc-500 hover:text-blue-400 hover:bg-zinc-800 transition"
-                      title="Modifica conto"
-                      aria-label="Modifica conto"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => eliminaConto(conto.id)} className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition" title="Elimina conto" aria-label="Elimina conto">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
       </>)}
     </div>
   );

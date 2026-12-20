@@ -28,7 +28,7 @@ function RigaTransazione({ tx, cat, conto, coloreConto, nascondiDati, onEdit, on
   const puoModificare = !isGiroconto;
 
   const Icona = isObiettivo ? Target : isPartner ? Users : isGiroconto ? ArrowLeftRight : iconaCategoria(cat);
-  const colore = isGiroconto ? '#60a5fa' : coloreCategoria(cat);
+  const colore = isGiroconto ? '#6AA2FF' : coloreCategoria(cat);
   const titolo = isObiettivo ? 'Obiettivo' : isPartner ? 'Conto cointestato' : isGiroconto ? 'Giroconto' : (cat?.nome || 'Senza Categoria');
   const ora = new Date(tx.data);
   const mostraOra = ora.getHours() !== 0 || ora.getMinutes() !== 0;

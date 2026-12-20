@@ -15,17 +15,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Cifre in evidenza (patrimonio, totali, importo da inserire): su iPhone/iPad/Mac usano
-   SF Pro Rounded, il carattere di sistema arrotondato (zero download); altrove il sans di sistema. */
+/* Cifre in evidenza (patrimonio, totali, importo da inserire): Plus Jakarta Sans in grassetto
+   con cifre tabulari (il font è incluso nel bundle, quindi funziona anche offline). */
 .cifra {
-  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Plus Jakarta Sans Variable", -apple-system, system-ui, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
 /* Focus da tastiera visibile su PC (il tocco e il mouse non lo mostrano) */
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:focus-visible, summary:focus-visible {
-  outline: 2px solid #0A84FF;
+  outline: 2px solid #ABA9FF;
   outline-offset: 2px;
 }
 
@@ -51,7 +51,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
 .titolo-grande {
   font-size: 2.125rem;
   line-height: 1.15;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
 
@@ -59,7 +59,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
    sui contenuti (tab bar, pulsante "+", avvisi), mai per le card. Poche superfici piccole:
    il backdrop-filter costa, e la fluidità viene prima. */
 .vetro {
-  background: rgba(30, 30, 32, 0.72);
+  background: rgba(20, 20, 44, 0.78);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid rgba(255, 255, 255, 0.09);
@@ -67,10 +67,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
 }
 /* Riduci trasparenza / Aumenta contrasto: superficie opaca e bordo più marcato */
 @media (prefers-reduced-transparency: reduce) {
-  .vetro { background: #1C1C1E; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .vetro { background: #14142C; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .vetro { background: #1C1C1E; border-color: rgba(255, 255, 255, 0.35); }
+  .vetro { background: #14142C; border-color: rgba(255, 255, 255, 0.35); }
 }
 
 /* Caroselli orizzontali (tag, chip) senza barra di scorrimento visibile */
@@ -85,7 +85,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #48484A;
+  background: #2E2E54;
   border-radius: 9999px;
 }
 
@@ -124,3 +124,8 @@ input[type="date"] {
   min-width: 0 !important;
   display: block !important;
 }
+/* Decimali in grigio negli importi grandi (dal mockup "Balance"): vedi components/Importo.jsx */
+.decimali { opacity: 0.5; }
+
+/* Forme geometriche della card del patrimonio: decorative, non intercettano il tocco */
+.forme-patrimonio { position: absolute; top: 0; right: 0; width: 150px; height: 130px; pointer-events: none; }

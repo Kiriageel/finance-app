@@ -14,12 +14,16 @@ import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalanci
 import ManigliaFoglio from './ManigliaFoglio';
 import RivalutaSerieModal from './RivalutaSerieModal';
 import { linkPrezzo, ordinePerRivalutazione, ultimaValutazione } from '../utils/collezione';
+import Importo from './Importo';
+import { COLORI_OBIETTIVI } from '../utils/aspetto';
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
 const GraficoCollezione = lazy(() => import('./GraficoCollezione'));
 
 const GIORNI_PROMEMORIA_VALUTAZIONE = 180;
+// Colori dei badge dei ticker ETF (a rotazione, come nei mockup)
+const COLORI_TICKER = ['#4FC7AC', '#6AA2FF', '#F5D565', '#F59BB1', '#ABA9FF', '#FFB06B'];
 
 // Timestamp dell'ultima valutazione nota (storico, altrimenti data di acquisto/creazione)
 export default function InvestimentiTab({
@@ -250,9 +254,10 @@ export default function InvestimentiTab({
             <button
               onClick={() => setShowSimFIRE(true)}
               title="Simulatore FIRE"
-              className="px-3 py-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center gap-1.5 hover:bg-purple-500/25 transition whitespace-nowrap"
+              aria-label="Simulatore FIRE"
+              className="px-3 py-2 rounded-full bg-zinc-900 border border-white/5 text-zinc-100 text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-800 transition whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4" /> FIRE
+              <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">FIRE</span>
             </button>
           )}
           <button
@@ -261,20 +266,21 @@ export default function InvestimentiTab({
               else if (subTab === 1) setShowAddETF(true);
               else setShowAddObiettivo(true);
             }}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+            aria-label="Aggiungi"
+            className="px-3 sm:px-4 py-2 rounded-full bg-lavanda hover:bg-blue-300 text-inchiostro text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> Aggiungi
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Aggiungi</span>
           </button>
         </div>
       </div>
 
       {/* SEGMENTED CONTROL */}
-      <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+      <div className="grid grid-cols-3 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
         {['Collezionismo', 'ETF & Finanza', 'Obiettivi'].map((lbl, idx) => (
           <button
             key={lbl}
             onClick={() => setSubTab(idx)}
-            className={`py-2.5 rounded-lg transition ${subTab === idx ? 'bg-zinc-800 text-white shadow' : 'text-zinc-400'}`}
+            className={`py-2.5 rounded-full transition ${subTab === idx ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
           >
             {lbl}
           </button>
@@ -451,22 +457,25 @@ export default function InvestimentiTab({
       {/* --- SUBTAB 1: ETF & FINANZA --- */}
       {subTab === 1 && (
         <div className="space-y-4">
+          {/* VALORE DEL PORTAFOGLIO ETF (mockup): cifra grande, guadagno con percentuale, tocco = proiezioni */}
           <div
             onClick={() => setShowProjETF(true)}
-            className="cursor-pointer bg-zinc-900 hover:bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 transition"
+            className="cursor-pointer relative overflow-hidden bg-zinc-900 hover:bg-zinc-900/80 border border-white/5 rounded-[28px] p-6 transition"
           >
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-zinc-400 font-medium">Valore portafoglio ETF</span>
-              <span className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 text-xs font-bold flex items-center gap-1">
+            <span className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-teal-500/10" aria-hidden="true" />
+            <div className="relative flex justify-between items-center mb-2">
+              <span className="text-sm text-zinc-400 font-semibold">Valore portafoglio ETF</span>
+              <span className="px-2.5 py-1 rounded-full bg-blue-400/15 text-blue-400 text-xs font-bold flex items-center gap-1">
                 <TrendingUp className="w-3.5 h-3.5" /> Proiezioni
               </span>
             </div>
-            <p className="cifra text-4xl font-bold">{formatCurrency(valoreAttualeETF, nascondiDati)}</p>
-            <div className="flex justify-between items-center mt-3 text-xs">
-              <span className="text-zinc-400">Investito: {formatCurrency(totaleInvestitoETF, nascondiDati)}</span>
-              <span className={`font-bold text-sm ${profittoETF >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+            <Importo valore={valoreAttualeETF} nascosto={nascondiDati} className="relative cifra block text-4xl md:text-5xl font-extrabold leading-tight" />
+            <div className="relative flex flex-wrap items-center gap-2 mt-3 text-xs">
+              <span className={`px-2.5 py-1 rounded-full font-bold ${profittoETF >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                 {profittoETF >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(profittoETF, nascondiDati)}
+                {totaleInvestitoETF > 0 && ` · ${profittoETF >= 0 ? '+' : ''}${((profittoETF / totaleInvestitoETF) * 100).toFixed(1).replace('.', ',')}%`}
               </span>
+              <span className="text-zinc-400">su {formatCurrency(totaleInvestitoETF, nascondiDati)} investiti</span>
             </div>
 
             {/* SIMULATORE FISCALE POST-CAPITAL GAIN (26%) */}
@@ -493,6 +502,46 @@ export default function InvestimentiTab({
               <RefreshCw className="w-3.5 h-3.5" /> Aggiorna quotazioni Yahoo Finance
             </button>
           </div>
+
+          {invFinanziari.length === 0 ? (
+            <p className="text-center py-12 text-zinc-500 text-sm">Nessun ETF registrato.</p>
+          ) : (
+            // Righe con il ticker in un badge colorato (mockup)
+            <div className="bg-zinc-900 border border-white/5 rounded-3xl divide-y divide-white/5 overflow-hidden">
+              {invFinanziari.map((etf, i) => {
+                const { quote, investito: speso, pmc, prezzo: live, valore: attuale } = riepiloghiETF.get(etf.id) || riepilogoETF(etf, prezziLive);
+                const prof = attuale - speso;
+                const percProf = speso > 0 ? (prof / speso) * 100 : 0;
+                const colore = COLORI_TICKER[i % COLORI_TICKER.length];
+
+                return (
+                  <button
+                    type="button"
+                    key={etf.id}
+                    onClick={() => setSelectedETF(etf)}
+                    className="w-full text-left p-4 flex items-center gap-3 hover:bg-white/5 transition"
+                  >
+                    <span className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 text-[11px] font-extrabold text-inchiostro" style={{ backgroundColor: colore }}>
+                      {String(etf.simbolo || '?').split('.')[0].slice(0, 4).toUpperCase()}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-bold text-sm truncate">{etf.nome || etf.simbolo}</span>
+                      <span className="block text-[11px] text-zinc-400 mt-0.5 truncate">
+                        {nascondiDati ? '****' : quote.toLocaleString('it-IT', { maximumFractionDigits: 4 })} quote · PMC {formatCurrency(pmc, nascondiDati)} · live {formatCurrency(live, nascondiDati)}
+                      </span>
+                    </span>
+                    <span className="text-right shrink-0">
+                      <span className="block font-bold text-sm cifra">{formatCurrency(attuale, nascondiDati)}</span>
+                      <span className={`inline-block mt-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${prof >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+                        {prof >= 0 ? '+' : ''}{percProf.toFixed(1).replace('.', ',')}%
+                      </span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* CARD SMART REBALANCING PAC */}
           {smartRebalancing && (
@@ -670,59 +719,25 @@ export default function InvestimentiTab({
             </div>
           )}
 
-          {invFinanziari.length === 0 ? (
-            <p className="text-center py-12 text-zinc-500 text-sm">Nessun ETF registrato.</p>
-          ) : (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
-              {invFinanziari.map(etf => {
-                const { quote, investito: speso, pmc, prezzo: live, valore: attuale } = riepiloghiETF.get(etf.id) || riepilogoETF(etf, prezziLive);
-                const prof = attuale - speso;
-
-                return (
-                  <div
-                    key={etf.id}
-                    onClick={() => setSelectedETF(etf)}
-                    className="p-4 flex items-center justify-between hover:bg-zinc-800/50 cursor-pointer transition"
-                  >
-                    <div>
-                      <p className="font-bold text-base">{etf.simbolo}</p>
-                      <p className="text-xs text-zinc-400">{etf.nome}</p>
-                      <p className="text-[11px] text-zinc-500 mt-1">
-                        Quote: {nascondiDati ? '****' : quote.toFixed(4)} • PMC: {formatCurrency(pmc, nascondiDati)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="font-bold">{formatCurrency(attuale, nascondiDati)}</p>
-                        <p className={`text-xs font-semibold ${prof >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {prof >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(prof, nascondiDati)}
-                        </p>
-                        <p className="text-[10px] text-blue-400">Live: {formatCurrency(live, nascondiDati)}</p>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-zinc-500" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
       )}
 
       {/* --- SUBTAB 2: OBIETTIVI --- */}
       {subTab === 2 && (
-        <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           {obiettivi.length === 0 ? (
-            <p className="text-center py-12 text-zinc-500 text-sm">Nessun obiettivo impostato.</p>
+            <p className="sm:col-span-2 text-center py-12 text-zinc-500 text-sm">Nessun obiettivo impostato.</p>
           ) : (
-            obiettivi.map(ob => {
+            obiettivi.map((ob, i) => {
+              const colore = COLORI_OBIETTIVI[i % COLORI_OBIETTIVI.length];
               const perc = ob.importo_target > 0 ? Math.min(100, (ob.importo_attuale / ob.importo_target) * 100) : 0;
               return (
-                <div key={ob.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Target className="w-5 h-5 text-blue-400" />
-                      <span className="font-bold">{ob.nome}</span>
+                <div key={ob.id} className="relative overflow-hidden rounded-3xl p-5 space-y-3 text-inchiostro" style={{ backgroundColor: colore }}>
+                  <span className="pointer-events-none absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/25" aria-hidden="true" />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Target className="w-5 h-5 shrink-0" />
+                      <span className="font-extrabold truncate">{ob.nome}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -735,13 +750,13 @@ export default function InvestimentiTab({
                             notify(err.message, 'error');
                           }
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold hover:bg-emerald-500/30"
+                        className="px-3 py-1.5 rounded-full bg-inchiostro text-white text-xs font-bold hover:bg-inchiostro/80 whitespace-nowrap"
                       >
                         + 50€
                       </button>
                       <button
                         onClick={() => setEditObiettivo(ob)}
-                        className="p-1 text-zinc-500 hover:text-blue-400"
+                        className="w-8 h-8 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20"
                         aria-label="Modifica obiettivo"
                       >
                         <Pencil className="w-4 h-4" />
@@ -757,21 +772,21 @@ export default function InvestimentiTab({
                             notify(err.message, 'error');
                           }
                         }}
-                        className="p-1 text-zinc-500 hover:text-red-400"
+                        className="w-8 h-8 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                  <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+                  <div className="relative w-full h-2.5 bg-inchiostro/15 rounded-full overflow-hidden">
                     <div
-                      className={`h-full transition-all ${perc >= 100 ? 'bg-emerald-500' : 'bg-blue-500'}`}
+                      className="h-full rounded-full bg-inchiostro transition-all"
                       style={{ width: `${perc}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-xs text-zinc-400">
+                  <div className="relative flex justify-between gap-2 text-xs font-semibold">
                     <span>{formatCurrency(ob.importo_attuale, nascondiDati)} messi da parte</span>
-                    <span className="font-bold text-zinc-200">Su {formatCurrency(ob.importo_target, nascondiDati)} ({perc.toFixed(0)}%)</span>
+                    <span className="font-extrabold">Su {formatCurrency(ob.importo_target, nascondiDati)} ({perc.toFixed(0)}%)</span>
                   </div>
                 </div>
               );
