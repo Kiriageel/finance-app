@@ -135,6 +135,10 @@ Bollette da email (`20261210_bollette_email.sql`), stessa cartella `$T` con `tes
 `node test-sql-bollette.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261205_operazioni_atomiche.sql <repo>/supabase/migrations/20261210_bollette_email.sql`
 (server idempotente e senza UPDATE, isolamento utenti, pagamento atomico mai doppio, rollback se il movimento fallisce).
 
+Busta paga da email (`20261220_buste_paga_email.sql`), stessa cartella `$T` con `test-sql-buste-paga.mjs` copiato:
+`node test-sql-buste-paga.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261205_operazioni_atomiche.sql <repo>/supabase/migrations/20261210_bollette_email.sql <repo>/supabase/migrations/20261220_buste_paga_email.sql`
+(server idempotente senza UPDATE, isolamento utenti, registrazione atomica mai doppia, busta ignorata, rollback). Nei test della busta paga usa SOLO cedolini finti: il repository è pubblico.
+
 ## 7. Icona dell'app
 Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
 ```bash

@@ -1,17 +1,24 @@
 // Bollette lette dalle email (tabella bollette, riempita da /api/bollette tramite lo script Google dell'utente).
 // Le domiciliate vengono registrate in automatico alla scadenza (App → pagaBolletta, a prova di doppioni);
 // le altre restano da pagare con un tocco.
+// Lo stesso script legge anche i cedolini della busta paga (vedi bustaPaga.js e /api/stipendi).
 
-export const CHIAVE_BOLLETTE = 'finance_app_bollette'; // { conto_id, categorie: { gas, luce, acqua, altro } } (sincronizzata)
+import { leggiBustaPaga } from './bustaPaga.js';
+
+export const CHIAVE_BOLLETTE = 'finance_app_bollette'; // { conto_id, categorie: { gas, luce, acqua, altro }, stipendio: { conto_id, categoria_id } } (sincronizzata)
 
 export const NOMI_FORNITURA = { gas: 'Gas', luce: 'Luce', acqua: 'Acqua', altro: 'Altro' };
 
 export function leggiConfigBollette() {
   try {
     const v = JSON.parse(localStorage.getItem(CHIAVE_BOLLETTE) || '{}');
-    return { conto_id: v?.conto_id || '', categorie: (v && typeof v.categorie === 'object' && v.categorie) || {} };
+    return {
+      conto_id: v?.conto_id || '',
+      categorie: (v && typeof v.categorie === 'object' && v.categorie) || {},
+      stipendio: (v && typeof v.stipendio === 'object' && v.stipendio) || {}
+    };
   } catch {
-    return { conto_id: '', categorie: {} };
+    return { conto_id: '', categorie: {}, stipendio: {} };
   }
 }
 
@@ -78,14 +85,16 @@ export async function improntaCodice(codice) {
 
 /** Testo dello script Google Apps Script da incollare su script.google.com. */
 export function scriptApps({ url, codice }) {
-  return `// FinanceApp — bollette dalle email (Illumia). Incolla tutto in un nuovo progetto su script.google.com,
+  return `// FinanceApp — bollette (Illumia) e busta paga dalle email. Incolla tutto in un nuovo progetto su script.google.com,
 // salva, scegli la funzione "installa" e premi Esegui (la prima volta Google chiede il permesso di leggere Gmail).
+// Per la busta paga attiva prima il servizio "Drive API": a sinistra Servizi (+) → Drive API → Aggiungi.
 // Per i confronti con gli anni passati esegui UNA volta anche "importaStorico": legge le fatture più vecchie.
 // Il codice qui sotto è personale: non condividerlo. Se lo perdi, rigeneralo dall'app.
 const URL_APP = '${url}';
 const CODICE = '${codice}';
 const RICERCA = 'from:(illumia.it) subject:(fattura) newer_than:90d -label:FinanceApp';
 const RICERCA_STORICO = 'from:(illumia.it) subject:(fattura) -label:FinanceApp';
+const RICERCA_BUSTE = 'has:attachment filename:CED_ORD newer_than:60d -label:FinanceApp';
 
 // Invia all'app le email dei thread (a blocchi da 30) e li etichetta. Ritorna { registrate, scartate }.
 function inviaThread(thread) {
@@ -139,10 +148,55 @@ function importaStorico() {
   if (scartate.length) console.log('Email non riconosciute (' + scartate.length + '): ' + elencoScartate(scartate));
 }
 
+// ---- Busta paga ----
+// Il PDF viene letto QUI, nel tuo account Google: all'app arrivano solo mese, netto, data valuta e tredicesima.
+// Lettore del cedolino (stessa funzione dell'app, verificata dai suoi test):
+const leggiBustaPaga = (${leggiBustaPaga.toString()});
+// --- fine lettore busta paga
+
+// Testo del PDF: copia temporanea convertita in documento Google, letta e subito cancellata.
+function testoPdf(blob) {
+  if (typeof Drive === 'undefined') throw new Error('FinanceApp: attiva il servizio "Drive API" (Servizi + → Drive API → Aggiungi)');
+  const file = Drive.Files.create({ name: 'FinanceApp - lettura temporanea', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'it' });
+  try {
+    return DocumentApp.openById(file.id).getBody().getText();
+  } finally {
+    try { Drive.Files.remove(file.id); } catch (e) { DriveApp.getFileById(file.id).setTrashed(true); }
+  }
+}
+
+function controllaBustePaga() {
+  const thread = GmailApp.search(RICERCA_BUSTE, 0, 10);
+  if (!thread.length) return;
+  const etichetta = GmailApp.getUserLabelByName('FinanceApp') || GmailApp.createLabel('FinanceApp');
+  const buste = [];
+  const scartate = [];
+  thread.forEach(t => t.getMessages().forEach(m => m.getAttachments().forEach(a => {
+    const nome = a.getName();
+    if (!/CED_ORD.*\\.pdf$/i.test(nome)) return;
+    const esito = leggiBustaPaga(testoPdf(a.copyBlob()), nome);
+    if (esito.ok) buste.push(esito.busta);
+    else scartate.push(nome + ' (' + esito.motivo + ')');
+  })));
+  if (buste.length) {
+    const r = UrlFetchApp.fetch(URL_APP + '/api/stipendi', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + CODICE },
+      payload: JSON.stringify({ buste: buste })
+    });
+    if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
+  }
+  thread.forEach(t => t.addLabel(etichetta));
+  // Un cedolino non riconosciuto fa fallire l'esecuzione: Google te lo segnala per email.
+  if (scartate.length) throw new Error('FinanceApp: buste paga da controllare a mano → ' + scartate.join('; '));
+}
+
 function installa() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('controllaBollette').timeBased().everyHours(6).create();
+  ScriptApp.newTrigger('controllaBustePaga').timeBased().everyHours(6).create();
   controllaBollette();
+  controllaBustePaga();
 }
 `;
 }

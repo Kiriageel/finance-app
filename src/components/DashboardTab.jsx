@@ -11,6 +11,7 @@ import { mappaColoriConti, iconaCategoria, coloreCategoria, COLORI_OBIETTIVI } f
 import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
 import Importo from './Importo';
+import BustePagaCard from './BustePagaCard';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
 import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
@@ -99,7 +100,7 @@ function Sparkline({ valori, colore = '#7B78FF' }) {
 
 export default function DashboardTab({
   conti, categorie, transazioni, obiettivi, speseRicorrenti = [], bollette = [], transazioniAnalisi, ricorrentiAnalisi, saldoConti, valoreFisici, valoreETF, patrimonioNetto,
-  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings, onNuovaOperazione,
+  nascondiDati, setNascondiDati, onRefresh, onPatch, isOnline = true, loading, primoCaricamento = false, datiDaCache = false, notify, onOpenSettings, onNuovaOperazione, bustePaga = [], onRicaricaBustePaga,
   onApriStatistiche, onApriReport, onBackup
 }) {
   // Promemoria backup mensile (si aggiorna anche se il backup arriva da un altro dispositivo)
@@ -840,6 +841,19 @@ export default function DashboardTab({
           </button>
         </div>
       )}
+
+      {/* STIPENDIO DALLA BUSTA PAGA (email): da confermare con un tocco */}
+      <BustePagaCard
+        bustePaga={bustePaga}
+        conti={conti}
+        categorie={categorie}
+        transazioni={transazioni}
+        isOnline={isOnline}
+        nascondiDati={nascondiDati}
+        onPatch={onPatch}
+        onRicarica={onRicaricaBustePaga || (() => {})}
+        notify={notify}
+      />
 
       {/* ENTRATE E USCITE DEL MESE: due riquadri colorati (mockup) */}
       <div className="grid grid-cols-2 gap-3">

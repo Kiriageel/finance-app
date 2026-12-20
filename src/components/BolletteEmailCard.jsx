@@ -11,6 +11,7 @@ import {
   CHIAVE_BOLLETTE, NOMI_FORNITURA, leggiConfigBollette, movimentoBolletta, generaCodice, improntaCodice, scriptApps
 } from '../utils/bollette';
 import SelettoreCategoria from './SelettoreCategoria';
+import { configStipendio } from '../utils/bustaPaga';
 
 // Indirizzo che lo script chiamerà: sempre il dominio di produzione (pubblico), anche se l'app è aperta
 // dall'indirizzo di un singolo deploy (protetto da Vercel → 401). In sviluppo: l'indirizzo attuale.
@@ -109,6 +110,8 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
   const recenti = mostraStorico ? registrate : registrate.slice(0, 4);
   const fattura = (b) => (b.data_emissione ? `fattura del ${dataBreve(b.data_emissione)} · ` : '');
   const uscite = categorie.filter(c => !c.is_entrata);
+  const entrate = categorie.filter(c => c.is_entrata);
+  const stipendio = configStipendio(config, conti, categorie); // scelta dell'utente o predefiniti (Conto Personale, Stipendio)
 
   return (
     <div className="space-y-3">
@@ -116,12 +119,12 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
         <div>
           <h4 className="font-bold text-sm text-white flex items-center gap-2">
             <Mail className="w-4 h-4 text-teal-400" />
-            Bollette da email
+            Bollette e busta paga da email
           </h4>
           <p className="text-[11px] text-zinc-500 mt-0.5">
             {collegata
               ? `Gmail collegata dal ${dataBreve(collegata)} · le domiciliate si registrano da sole alla scadenza`
-              : 'Le bollette Illumia arrivano dalla tua Gmail con importo e scadenza.'}
+              : 'Le bollette Illumia e la busta paga arrivano dalla tua Gmail.'}
           </p>
         </div>
         <button
@@ -168,6 +171,36 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
           </div>
 
           <div className="pt-2 border-t border-zinc-800 space-y-2">
+            <p className="text-xs font-semibold text-zinc-300">Stipendio dalla busta paga</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Conto di accredito</label>
+                <select
+                  value={stipendio.conto_id}
+                  onChange={e => cambiaConfig({ ...config, stipendio: { ...config.stipendio, conto_id: e.target.value } })}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm"
+                >
+                  <option value="">Scegli il conto…</option>
+                  {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] text-zinc-400 block mb-0.5">Categoria</label>
+                <SelettoreCategoria
+                  categorie={entrate}
+                  valore={stipendio.categoria_id}
+                  onChange={id => cambiaConfig({ ...config, stipendio: { ...config.stipendio, categoria_id: id } })}
+                  compatto
+                />
+              </div>
+            </div>
+            <p className="text-[10px] text-zinc-500">
+              La busta compare in Dashboard e la registri tu con un tocco, alla data valuta. Per attivarla serve lo script nuovo
+              (qui sotto) e la migrazione <code className="text-zinc-400">20261220_buste_paga_email.sql</code> su Supabase.
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-zinc-800 space-y-2">
             <p className="text-xs font-semibold text-zinc-300">Collegamento con Gmail</p>
             {!script ? (
               <button
@@ -183,8 +216,9 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                 <ol className="text-[11px] text-zinc-400 list-decimal pl-4 space-y-0.5">
                   <li>Copia lo script qui sotto (contiene il tuo codice personale: compare solo ora).</li>
                   <li>Dal PC apri <strong className="text-zinc-200">script.google.com</strong> → Nuovo progetto, cancella il testo presente e incolla.</li>
-                  <li>Salva, scegli la funzione <strong className="text-zinc-200">installa</strong> e premi <strong className="text-zinc-200">Esegui</strong>; consenti l'accesso a Gmail.</li>
-                  <li>Fatto: ogni 6 ore lo script controlla le nuove bollette.</li>
+                  <li>Per la busta paga: a sinistra <strong className="text-zinc-200">Servizi (+)</strong> → <strong className="text-zinc-200">Drive API</strong> → Aggiungi.</li>
+                  <li>Salva, scegli la funzione <strong className="text-zinc-200">installa</strong> e premi <strong className="text-zinc-200">Esegui</strong>; consenti l'accesso a Gmail e Drive.</li>
+                  <li>Fatto: ogni 6 ore lo script controlla le nuove bollette e i cedolini.</li>
                   <li>Per i confronti con gli anni passati: scegli <strong className="text-zinc-200">importaStorico</strong> e premi Esegui una volta. Le fatture già scadute entrano solo nelle statistiche, senza movimenti.</li>
                 </ol>
                 <textarea
@@ -199,7 +233,8 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
               </>
             )}
             <p className="text-[10px] text-zinc-500">
-              Lo script gira nel tuo account Google e invia all'app solo le email di Illumia. Nel database c'è solo l'impronta del codice.
+              Lo script gira nel tuo account Google e invia all'app solo le email di Illumia e, dei cedolini, solo mese, netto e data valuta
+              (il PDF resta in Gmail). Nel database c'è solo l'impronta del codice.
               Le bollette scadute prima del collegamento vengono considerate già registrate.
             </p>
           </div>
