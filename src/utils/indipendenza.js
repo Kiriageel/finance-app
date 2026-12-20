@@ -178,21 +178,53 @@ Rispondi SOLO con questo JSON:
 {"giudizio": "2-3 frasi", "traguardo": {"titolo": "breve", "descrizione": "1-2 frasi con cifra e anno"}, "leve": [{"titolo": "breve", "dettaglio": "1 frase", "euroMese": numero o null}], "dubbi": ["frase"]}`;
 }
 
-/** Controlla e ripulisce la risposta di Gemini: null se non è utilizzabile. */
-export function validaValutazioneIndipendenza(r) {
-  const testo = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+/**
+ * Controlla e ripulisce la risposta di Gemini: null se non è utilizzabile.
+ * Tollerante sulla forma (Gemini a volte avvolge il JSON in un array o in una chiave, cambia i nomi
+ * dei campi o usa stringhe al posto di oggetti), rigida sul contenuto: serve almeno il giudizio.
+ */
+export function validaValutazioneIndipendenza(risposta) {
+  const testo = (v, max) => {
+    if (Array.isArray(v)) v = v.filter(x => typeof x === 'string').join(' ');
+    else if (v && typeof v === 'object') v = v.testo ?? v.descrizione ?? v.dettaglio ?? v.titolo;
+    return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+  };
+  const chiaviMinuscole = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v]));
+  const primo = (o, nomi) => { for (const n of nomi) if (o[n] !== undefined && o[n] !== null) return o[n]; return undefined; };
+
+  let r = risposta;
+  if (Array.isArray(r)) r = r.find(x => x && typeof x === 'object');
   if (!r || typeof r !== 'object') return null;
-  const giudizio = testo(r.giudizio, 600);
+  r = chiaviMinuscole(r);
+  const NOMI_GIUDIZIO = ['giudizio', 'giudizio_realistico', 'giudiziorealistico', 'valutazione', 'sintesi', 'commento', 'analisi'];
+  // Un solo livello di involucro: { "valutazione": { giudizio, … } }
+  if (primo(r, NOMI_GIUDIZIO) === undefined || typeof primo(r, NOMI_GIUDIZIO) === 'object') {
+    const interno = Object.values(r).find(v => v && typeof v === 'object' && !Array.isArray(v) && primo(chiaviMinuscole(v), NOMI_GIUDIZIO) !== undefined);
+    if (interno) r = chiaviMinuscole(interno);
+  }
+  const giudizio = testo(primo(r, NOMI_GIUDIZIO), 600);
   if (!giudizio) return null;
-  const traguardo = r.traguardo && testo(r.traguardo.titolo, 80) && testo(r.traguardo.descrizione, 400)
-    ? { titolo: testo(r.traguardo.titolo, 80), descrizione: testo(r.traguardo.descrizione, 400) } : null;
-  const leve = (Array.isArray(r.leve) ? r.leve : [])
-    .filter(l => l && testo(l.titolo, 80))
+
+  let t = primo(r, ['traguardo', 'traguardo_intermedio', 'traguardointermedio', 'obiettivo_intermedio']);
+  let traguardo = null;
+  if (typeof t === 'string' && t.trim()) traguardo = { titolo: 'Traguardo', descrizione: t.trim().slice(0, 400) };
+  else if (t && typeof t === 'object') {
+    t = chiaviMinuscole(t);
+    const descrizione = testo(primo(t, ['descrizione', 'dettaglio', 'testo']), 400);
+    if (descrizione) traguardo = { titolo: testo(primo(t, ['titolo', 'nome']), 80) || 'Traguardo', descrizione };
+  }
+
+  const leveGrezze = primo(r, ['leve', 'azioni', 'suggerimenti']);
+  const leve = (Array.isArray(leveGrezze) ? leveGrezze : [])
+    .map(l => (typeof l === 'string' ? { titolo: l } : l && typeof l === 'object' ? chiaviMinuscole(l) : null))
+    .filter(l => l && testo(primo(l, ['titolo', 'nome', 'leva']), 120))
     .slice(0, 4)
     .map(l => {
-      const n = Number(l.euroMese);
-      return { titolo: testo(l.titolo, 80), dettaglio: testo(l.dettaglio, 300) || '', euroMese: Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n) : null };
+      const n = Number(String(primo(l, ['euromese', 'euro_mese', 'effetto', 'impatto']) ?? '').replace(',', '.'));
+      return { titolo: testo(primo(l, ['titolo', 'nome', 'leva']), 120), dettaglio: testo(primo(l, ['dettaglio', 'descrizione']), 300) || '', euroMese: Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n) : null };
     });
-  const dubbi = (Array.isArray(r.dubbi) ? r.dubbi : []).map(x => testo(x, 300)).filter(Boolean).slice(0, 3);
+  const dubbiGrezzi = primo(r, ['dubbi', 'dati_sospetti', 'datisospetti', 'avvertenze']);
+  const dubbi = (Array.isArray(dubbiGrezzi) ? dubbiGrezzi : typeof dubbiGrezzi === 'string' ? [dubbiGrezzi] : [])
+    .map(x => testo(x, 300)).filter(Boolean).slice(0, 3);
   return { giudizio, traguardo, leve, dubbi };
 }

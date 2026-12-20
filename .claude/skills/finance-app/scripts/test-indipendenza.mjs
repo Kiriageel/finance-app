@@ -81,5 +81,9 @@ verifica('leve ripulite (max 4, importi negativi → null), dubbi vuoti tolti', 
 verifica('senza giudizio → scartata', I.validaValutazioneIndipendenza({ leve: [] }) === null && I.validaValutazioneIndipendenza(null) === null);
 verifica('impronta stabile sui piccoli cambi', I.improntaIndipendenza({ patrimonio: 20010, spese: 25000, risparmio: 5000, annoBase: 2070, rendimento: 3, prelievo: 4 }) === I.improntaIndipendenza({ patrimonio: 20100, spese: 25000, risparmio: 5000, annoBase: 2070, rendimento: 3, prelievo: 4 }));
 
+const avvolta = I.validaValutazioneIndipendenza([{ valutazione: { Giudizio: ['Frase uno.', 'Frase due.'], traguardo_intermedio: 'Fondo di emergenza di 6 mesi', leve: ['Ridurre le spese di casa', { nome: 'PAC', descrizione: 'x', euro_mese: '50,5' }], dati_sospetti: 'Spese una tantum' } }]);
+verifica('forme alternative: array, involucro, chiavi diverse, stringhe', avvolta?.giudizio === 'Frase uno. Frase due.' && avvolta.traguardo?.descrizione === 'Fondo di emergenza di 6 mesi' && avvolta.leve.length === 2 && avvolta.leve[1].euroMese === 51 && avvolta.dubbi.length === 1, JSON.stringify(avvolta));
+verifica('giudizio come oggetto con testo', I.validaValutazioneIndipendenza({ giudizio: { testo: 'ok' } })?.giudizio === 'ok');
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

@@ -91,8 +91,12 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
         mutuo, fineMutuo, perCategoria: flusso.perCategoria, annoBase: simBase.anno, rendimento, prelievo,
         obiettivo: simBase.obiettivoOggi, fondo: fondo.dati, scenari: ipotesi
       });
-      const valutazione = validaValutazioneIndipendenza(await chiamaGeminiJSON(prompt, undefined, { temperature: 0.3 }));
-      if (!valutazione) throw new Error('Risposta di Gemini non utilizzabile: riprova.');
+      const grezza = await chiamaGeminiJSON(prompt, undefined, { temperature: 0.3 });
+      const valutazione = validaValutazioneIndipendenza(grezza);
+      if (!valutazione) {
+        console.warn('[indipendenza] risposta Gemini scartata, chiavi:', Array.isArray(grezza) ? 'array' : Object.keys(grezza || {}).join(','));
+        throw new Error('Risposta di Gemini non utilizzabile: riprova.');
+      }
       const salvata = { impronta, data: new Date().toISOString(), valutazione };
       localStorage.setItem(CHIAVE_AI, JSON.stringify(salvata));
       setAi(salvata);
