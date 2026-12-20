@@ -6,7 +6,7 @@
 // - Supabase, /api/* (quotazioni), Gemini e ogni altra origine: MAI in cache (dati finanziari sempre live;
 //   la copia offline dei dati la gestisce l'app in IndexedDB).
 
-const VERSIONE = 'v6';
+const VERSIONE = 'v7';
 const CACHE_SHELL = `finance-shell-${VERSIONE}`;
 const CACHE_ASSETS = `finance-assets-${VERSIONE}`;
 const MAX_ASSETS = 80;
