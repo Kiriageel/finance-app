@@ -15,44 +15,87 @@ const RE_INVESTIMENTO = /invest|etf|\bpac\b|risparm|fondo pensione/i;
 const RE_MUTUO = /mutuo/i;
 
 /**
- * Entrate e spese degli ultimi 12 mesi completi (dalle transazioni "solo la tua quota").
- * Escluse: giroconti e versamenti senza categoria. Le categorie di investimento (nome, oppure usate da
- * un'automazione collegata a un ETF: `categorieRisparmio`) sono risparmio, non spese.
- * @returns {{ entrate, spese, mutuo, risparmio, mesi, perCategoria: [{ nome, totale, tipo }] }}
- *   importi annui; tipo = 'entrata' | 'spesa' | 'risparmio'
+ * Entrate e spese ORDINARIE degli ultimi 12 mesi completi (dalle transazioni "solo la tua quota").
+ * - Escluse: giroconti e versamenti senza categoria.
+ * - Risparmio, non spesa: categorie di investimento (nome, o usate da un'automazione collegata a un ETF:
+ *   `categorieRisparmio`).
+ * - Netto per categoria: in una categoria di spesa le entrate (rimborsi, vendite) riducono la spesa
+ *   (compro un'auto e vendo la vecchia: conta la differenza).
+ * - Straordinarie: un singolo movimento di una categoria di spesa grande almeno quanto un mese tipico
+ *   di spese (mediana, minimo 1.000 €) è una tantum, tranne nelle categorie con un'automazione (`categorieFisse`): non dice quanto spendi di solito, quindi resta fuori
+ *   da spese e risparmio (il suo effetto è già nel patrimonio di oggi). Con `includiStraordinarie` si conta.
+ * @returns {{ entrate, spese, mutuo, risparmio, mesi, perCategoria: [{ nome, totale, tipo }],
+ *   straordinarie: [{ data, nome, importo, nota }], totaleStraordinarie, soglia }}
  */
-export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(), categorieRisparmio = new Set()) {
+export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(), categorieRisparmio = new Set(), { includiStraordinarie = false, categorieFisse = new Set() } = {}) {
   const fine = new Date(oggi.getFullYear(), oggi.getMonth(), 1); // inizio del mese corrente (escluso)
   const inizio = new Date(fine.getFullYear() - 1, fine.getMonth(), 1);
   const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const da = ym(inizio);
   const a = ym(fine);
   const nomeCat = new Map(categorie.map(c => [c.id, String(c.nome || '')]));
+
+  const nellaFinestra = transazioni.filter(tx => tx.categoria_id && tx.data && tx.data.slice(0, 7) >= da && tx.data.slice(0, 7) < a);
+  const nome = (tx) => nomeCat.get(tx.categoria_id) || 'Senza nome';
+  const isRisparmio = (tx) => categorieRisparmio.has(tx.categoria_id) || RE_INVESTIMENTO.test(nome(tx));
+
+  // Tipo di ogni categoria: di spesa se le uscite superano le entrate
+  const flussiCat = new Map();
+  for (const tx of nellaFinestra) {
+    if (isRisparmio(tx)) continue;
+    const v = flussiCat.get(tx.categoria_id) || { uscite: 0, entrate: 0 };
+    const imp = Number(tx.importo) || 0;
+    if (imp < 0) v.uscite -= imp; else v.entrate += imp;
+    flussiCat.set(tx.categoria_id, v);
+  }
+  const diSpesa = (id) => { const v = flussiCat.get(id); return v && v.uscite >= v.entrate; };
+
+  // Mese tipico di spesa (mediana) → soglia delle straordinarie
+  const perMese = new Map();
+  for (const tx of nellaFinestra) {
+    const imp = Number(tx.importo) || 0;
+    if (imp < 0 && !isRisparmio(tx) && diSpesa(tx.categoria_id)) perMese.set(tx.data.slice(0, 7), (perMese.get(tx.data.slice(0, 7)) || 0) - imp);
+  }
+  const mensili = [...perMese.values()].sort((x, y) => x - y);
+  const mediana = mensili.length ? (mensili.length % 2 ? mensili[(mensili.length - 1) / 2] : (mensili[mensili.length / 2 - 1] + mensili[mensili.length / 2]) / 2) : 0;
+  const soglia = Math.max(1000, mediana);
+
   let entrate = 0;
   let spese = 0;
   let mutuo = 0;
   const mesi = new Set();
   const perCat = new Map();
-  for (const tx of transazioni) {
-    if (!tx.categoria_id || !tx.data) continue;
-    const m = tx.data.slice(0, 7);
-    if (m < da || m >= a) continue;
+  const straordinarie = [];
+  for (const tx of nellaFinestra) {
     const imp = Number(tx.importo) || 0;
-    const nome = nomeCat.get(tx.categoria_id) || 'Senza nome';
-    const risparmio = categorieRisparmio.has(tx.categoria_id) || RE_INVESTIMENTO.test(nome);
-    const tipo = risparmio ? 'risparmio' : imp > 0 ? 'entrata' : 'spesa';
-    const chiave = `${tipo}|${nome}`;
-    perCat.set(chiave, { nome, tipo, totale: (perCat.get(chiave)?.totale || 0) + Math.abs(imp) * (risparmio && imp > 0 ? -1 : 1) });
-    if (risparmio) continue;
-    mesi.add(m);
-    if (imp > 0) entrate += imp;
-    else {
-      spese += -imp;
-      if (RE_MUTUO.test(nome)) mutuo += -imp;
+    const n = nome(tx);
+    if (isRisparmio(tx)) {
+      const k = `risparmio|${n}`;
+      perCat.set(k, { nome: n, tipo: 'risparmio', totale: (perCat.get(k)?.totale || 0) - imp });
+      continue;
     }
+    mesi.add(tx.data.slice(0, 7));
+    const spesa = diSpesa(tx.categoria_id);
+    // Le spese con un'automazione (assicurazioni, bollo, mutuo…) sono ricorrenti anche se grandi
+    if (spesa && Math.abs(imp) >= soglia && !categorieFisse.has(tx.categoria_id) && !RE_MUTUO.test(n)) {
+      straordinarie.push({ data: tx.data, nome: n, importo: imp, nota: String(tx.nota || '').slice(0, 80) });
+      if (!includiStraordinarie) continue;
+    }
+    if (spesa) {
+      spese -= imp; // le entrate della categoria (rimborsi, vendite) riducono la spesa
+      if (RE_MUTUO.test(n)) mutuo -= imp;
+    } else {
+      entrate += imp;
+    }
+    const k = `${spesa ? 'spesa' : 'entrata'}|${n}`;
+    perCat.set(k, { nome: n, tipo: spesa ? 'spesa' : 'entrata', totale: (perCat.get(k)?.totale || 0) + (spesa ? -imp : imp) });
   }
   const perCategoria = [...perCat.values()].map(c => ({ ...c, totale: arrot(c.totale) })).filter(c => c.totale > 0).sort((x, y) => y.totale - x.totale);
-  return { entrate: arrot(entrate), spese: arrot(spese), mutuo: arrot(mutuo), risparmio: arrot(entrate - spese), mesi: mesi.size, perCategoria };
+  straordinarie.sort((x, y) => Math.abs(y.importo) - Math.abs(x.importo));
+  return {
+    entrate: arrot(entrate), spese: arrot(Math.max(0, spese)), mutuo: arrot(Math.max(0, mutuo)), risparmio: arrot(entrate - Math.max(0, spese)), mesi: mesi.size,
+    perCategoria, straordinarie, totaleStraordinarie: arrot(straordinarie.reduce((t, x) => t - x.importo, 0)), soglia: arrot(soglia)
+  };
 }
 
 /**
@@ -149,6 +192,7 @@ export function costruisciPromptIndipendenza(d) {
   const e = (v) => `${Math.round(Number(v) || 0).toLocaleString('it-IT')} €`;
   const cat = (d.perCategoria || []).filter(c => c.tipo === 'spesa').slice(0, 12).map(c => `- ${c.nome}: ${e(c.totale)} l'anno`).join('\n');
   const risp = (d.perCategoria || []).filter(c => c.tipo === 'risparmio').map(c => `- ${c.nome}: ${e(c.totale)} l'anno`).join('\n') || '- nessuna';
+  const straord = (d.straordinarie || []).slice(0, 8).map(x => `- ${x.nome}: ${e(x.importo)} il ${x.data}`).join('\n') || '- nessuna';
   const scen = (d.scenari || []).map(s => `- ${s.testo}: ${s.anno ? 'nel ' + s.anno : 'oltre 60 anni'}`).join('\n');
   return `Sei un pianificatore finanziario italiano, concreto e onesto. Valuta il percorso verso l'indipendenza finanziaria di una persona.
 Rispondi in italiano, con frasi brevi e semplici, senza gergo (se usi un termine tecnico spiegalo in 5 parole). Non è consulenza: niente prodotti o titoli specifici.
@@ -163,6 +207,8 @@ Spese principali:
 ${cat || '- non disponibili'}
 Contati come risparmio (investimenti):
 ${risp}
+Spese/entrate straordinarie ESCLUSE dal calcolo (una tantum, già riflesse nel patrimonio; non sono spese ricorrenti, non suggerire di tagliarle):
+${straord}
 
 PROIEZIONE DELL'APP (rendimento ${d.rendimento}% oltre l'inflazione, prelievo ${d.prelievo}% l'anno, obiettivo = spese / prelievo = ${e(d.obiettivo)})
 - Al ritmo attuale: ${d.annoBase ? 'nel ' + d.annoBase : 'oltre 60 anni'}
@@ -172,7 +218,7 @@ COSA VOGLIO
 1. Un giudizio realistico: la data ha senso? Considera che la pensione pubblica e il fondo pensione dopo i 67 anni riducono molto il capitale necessario, quindi l'obiettivo vero è spesso "arrivare alla pensione" o "lavorare meno prima", non smettere del tutto.
 2. Un traguardo intermedio più utile e vicino (es. fondo di emergenza di N mesi, "indipendenza parziale" che copre le spese fisse, lavorare part-time da una certa età, capitale oltre il quale si potrebbe smettere di aggiungere e lasciarlo crescere fino alla pensione), con cifra e anno stimati.
 3. Le leve concrete, in ordine di efficacia, guardando le spese principali: massimo 4, ciascuna con l'effetto stimato in euro al mese (numero o null).
-4. Eventuali dati che sembrano strani (es. una categoria di risparmio contata come spesa, spese una tantum che gonfiano il totale).
+4. Eventuali dati che sembrano ancora strani nelle spese ordinarie (es. una categoria di risparmio contata come spesa). Le leve devono riguardare solo spese ricorrenti.
 
 Rispondi SOLO con questo JSON:
 {"giudizio": "2-3 frasi", "traguardo": {"titolo": "breve", "descrizione": "1-2 frasi con cifra e anno"}, "leve": [{"titolo": "breve", "dettaglio": "1 frase", "euroMese": numero o null}], "dubbi": ["frase"]}`;

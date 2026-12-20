@@ -31,6 +31,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
   const [taglio, setTaglio] = useState(0);
   const [info, setInfo] = useState(false);
   const [mostraCategorie, setMostraCategorie] = useState(false);
+  const [includiStraordinarie, setIncludiStraordinarie] = useState(false);
   const [ai, setAi] = useState(() => leggiJSON(CHIAVE_AI, null));
   const [aiStato, setAiStato] = useState({ caricamento: false, errore: '' });
 
@@ -42,7 +43,11 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
     () => new Set(speseRicorrenti.filter(s => s.etf_collegato_id && s.categoria_id).map(s => s.categoria_id)),
     [speseRicorrenti]
   );
-  const flusso = useMemo(() => flussoAnnuo(transazioni, categorie, new Date(), categorieRisparmio), [transazioni, categorie, categorieRisparmio]);
+  const categorieFisse = useMemo(() => new Set(speseRicorrenti.filter(s => s.categoria_id).map(s => s.categoria_id)), [speseRicorrenti]);
+  const flusso = useMemo(
+    () => flussoAnnuo(transazioni, categorie, new Date(), categorieRisparmio, { includiStraordinarie, categorieFisse }),
+    [transazioni, categorie, categorieRisparmio, includiStraordinarie, categorieFisse]
+  );
   const configMutuo = useMemo(() => leggiJSON('finance_app_mutuo_config', {}), []);
   const fineMutuo = useMemo(() => annoFineMutuo(configMutuo), [configMutuo]);
   const mutuo = useMemo(
@@ -88,7 +93,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
     try {
       const prompt = costruisciPromptIndipendenza({
         eta: eta(annoOggi), patrimonio: base.patrimonio, entrate: flusso.entrate, spese: flusso.spese, risparmio: flusso.risparmio,
-        mutuo, fineMutuo, perCategoria: flusso.perCategoria, annoBase: simBase.anno, rendimento, prelievo,
+        mutuo, fineMutuo, perCategoria: flusso.perCategoria, straordinarie: includiStraordinarie ? [] : flusso.straordinarie, annoBase: simBase.anno, rendimento, prelievo,
         obiettivo: simBase.obiettivoOggi, fondo: fondo.dati, scenari: ipotesi
       });
       const grezza = await chiamaGeminiJSON(prompt, undefined, { temperature: 0.3 });
@@ -191,6 +196,25 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
             <p className={`cifra text-sm font-bold ${flusso.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{euro(Math.round(flusso.risparmio / 12))}</p>
           </div>
         </div>
+        {flusso.straordinarie.length > 0 && (
+          <div className="mt-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-1.5">
+            <p className="text-amber-200">
+              {includiStraordinarie ? 'Conto anche' : 'Non conto'} {flusso.straordinarie.length === 1 ? 'un movimento straordinario' : `${flusso.straordinarie.length} movimenti straordinari`} (oltre {euro(flusso.soglia)}, cioè più di un mese tipico di spese): non dicono quanto spendi di solito e sono già nel patrimonio di oggi.
+            </p>
+            <div className="divide-y divide-white/5">
+              {flusso.straordinarie.map((x, i) => (
+                <div key={i} className="py-1 flex justify-between gap-3">
+                  <span className="text-zinc-300 truncate">{x.nome}{x.nota ? ` · ${x.nota}` : ''} <span className="text-zinc-500">{x.data.split('-').reverse().join('/')}</span></span>
+                  <span className={`cifra shrink-0 ${x.importo < 0 ? 'text-white' : 'text-emerald-400'}`}>{x.importo > 0 ? '+' : ''}{euro(x.importo)}</span>
+                </div>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-zinc-300 pt-1">
+              <input type="checkbox" checked={includiStraordinarie} onChange={e => setIncludiStraordinarie(e.target.checked)} className="accent-[#ABA9FF]" />
+              Contali come spese normali
+            </label>
+          </div>
+        )}
         <button type="button" onClick={() => setMostraCategorie(v => !v)} aria-expanded={mostraCategorie}
           className="mt-2 text-xs text-lavanda font-semibold flex items-center gap-1">
           Cosa conto come spesa e come risparmio <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mostraCategorie ? 'rotate-180' : ''}`} />
@@ -206,7 +230,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
                 </span>
               </div>
             ))}
-            <p className="py-2 text-[11px] text-zinc-500">Ultimi 12 mesi completi. Contano come risparmio le categorie delle automazioni collegate a un ETF e quelle con "invest", "ETF", "PAC" o "risparmio" nel nome.</p>
+            <p className="py-2 text-[11px] text-zinc-500">Ultimi 12 mesi completi, al netto di rimborsi e vendite nella stessa categoria. Contano come risparmio le categorie delle automazioni collegate a un ETF e quelle con "invest", "ETF", "PAC" o "risparmio" nel nome.</p>
           </div>
         )}
       </div>

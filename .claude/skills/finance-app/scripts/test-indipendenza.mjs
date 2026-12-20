@@ -26,6 +26,29 @@ const f = I.flussoAnnuo(tx, categorie, new Date(2027, 0, 15));
 verifica('entrate, spese, mutuo', f.entrate === 24000 && f.spese === 15600 && f.mutuo === 6000, JSON.stringify(f));
 verifica('risparmio = entrate − spese (il PAC resta risparmio)', f.risparmio === 8400 && f.mesi === 12);
 
+console.log('Straordinarie e netto per categoria');
+const cat3 = [{ id: 1, nome: 'Stipendio' }, { id: 2, nome: 'Spesa' }, { id: 6, nome: 'Auto' }];
+const tx3 = [];
+for (let m = 1; m <= 12; m++) {
+  const mm = String(m).padStart(2, '0');
+  tx3.push({ data: `2026-${mm}-05`, importo: 2500, categoria_id: 1 });
+  tx3.push({ data: `2026-${mm}-10`, importo: -1200, categoria_id: 2 });
+  tx3.push({ data: `2026-${mm}-12`, importo: -100, categoria_id: 6 }); // benzina
+}
+tx3.push({ data: '2026-06-01', importo: -22000, categoria_id: 6, nota: 'Auto nuova' });
+tx3.push({ data: '2026-06-02', importo: 15000, categoria_id: 6, nota: 'Vendita auto vecchia' });
+tx3.push({ data: '2026-07-01', importo: 80, categoria_id: 6, nota: 'Rimborso' });
+const f3 = I.flussoAnnuo(tx3, cat3, new Date(2027, 0, 15));
+verifica('acquisto e vendita auto esclusi (straordinari)', f3.straordinarie.length === 2 && f3.totaleStraordinarie === 7000 && f3.soglia === 1300, JSON.stringify({ s: f3.straordinarie.length, t: f3.totaleStraordinarie, soglia: f3.soglia }));
+verifica('spese ordinarie: spesa + benzina − rimborso', f3.spese === 14400 + 1200 - 80 && f3.entrate === 30000, JSON.stringify(f3));
+verifica('la vendita non è un\'entrata (categoria di spesa)', f3.perCategoria.every(c => !(c.nome === 'Auto' && c.tipo === 'entrata')));
+const f3b = I.flussoAnnuo(tx3, cat3, new Date(2027, 0, 15), new Set(), { includiStraordinarie: true });
+verifica('se incluse: conta la differenza 22.000 − 15.000', f3b.spese === 15520 + 7000 && f3b.entrate === 30000);
+verifica('stipendio grande non è "straordinario" (categoria di entrata)', !f3.straordinarie.some(x => x.nome === 'Stipendio'));
+
+const f3c = I.flussoAnnuo([...tx3, { data: '2026-03-01', importo: -1500, categoria_id: 7 }], [...cat3, { id: 7, nome: 'Assicurazione' }], new Date(2027, 0, 15), new Set(), { categorieFisse: new Set([7]) });
+verifica('spesa annuale con automazione: non straordinaria', !f3c.straordinarie.some(s => s.nome === 'Assicurazione') && f3c.spese === 15520 + 1500);
+
 console.log('Fine del mutuo');
 verifica('stipula 2024 + 30 anni = 2054', I.annoFineMutuo({ dataStipula: '2024-06-01', durataAnni: '30' }) === 2054);
 verifica('dati mancanti → null', I.annoFineMutuo({}) === null);
