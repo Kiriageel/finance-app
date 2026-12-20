@@ -10,6 +10,7 @@ import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils
 import { mappaColoriConti, iconaCategoria, coloreCategoria } from '../utils/aspetto';
 import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
+import Importo from './Importo';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
 import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
@@ -20,12 +21,36 @@ import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-r
 
 // Scelte speciali del filtro per categoria
 const FILTRI_CATEGORIA = [
-  { id: 'tutti', nome: 'Tutte le categorie', icona: IconaTutte, colore: '#a1a1aa' },
-  { id: 'giroconto', nome: 'Solo giroconti', icona: IconaGiroconto, colore: '#60a5fa' }
+  { id: 'tutti', nome: 'Tutte le categorie', icona: IconaTutte, colore: '#A6A6C8' },
+  { id: 'giroconto', nome: 'Solo giroconti', icona: IconaGiroconto, colore: '#6AA2FF' }
 ];
 
 // Colori della composizione del patrimonio (blu/ambra/verde acqua: distinguibili anche con daltonismo)
-const COLORI_COMPOSIZIONE = { liquidita: '#3b82f6', collezioni: '#d97706', etf: '#0d9488' };
+const COLORI_COMPOSIZIONE = { liquidita: '#6AA2FF', collezioni: '#F5D565', etf: '#4FC7AC' };
+
+// Importo arrotondato all'euro (tessere della composizione: lo spazio su iPhone è poco)
+function formatEuroIntero(val, hidden = false) {
+  if (hidden) return '**** €';
+  return Math.round(Number(val) || 0).toLocaleString('it-IT') + ' €';
+}
+
+// Forme della card del patrimonio (cerchio = liquidità, quarto di cerchio = collezioni, mezzaluna = ETF):
+// la dimensione di ognuna segue il peso della voce nel patrimonio. Solo decorative (la composizione esatta
+// è nelle tessere e nella barra sotto), SVG puro: nessun costo di avvio.
+function FormePatrimonio({ liquidita, collezioni, etf }) {
+  const v = { l: Math.max(0, liquidita || 0), c: Math.max(0, collezioni || 0), e: Math.max(0, etf || 0) };
+  const tot = v.l + v.c + v.e;
+  if (tot <= 0) return null;
+  const lato = k => Math.round(28 + 70 * Math.sqrt(v[k] / tot));
+  const rl = lato('l'), rc = lato('c'), re = lato('e');
+  return (
+    <svg className="forme-patrimonio" viewBox="0 0 150 130" aria-hidden="true">
+      {v.l > 0 && <circle cx={150 - rl * 0.45} cy={rl * 0.42} r={rl / 2} fill={COLORI_COMPOSIZIONE.liquidita} />}
+      {v.c > 0 && <path d={`M150 ${130 - rc} A ${rc} ${rc} 0 0 0 ${150 - rc} 130 L150 130 Z`} fill={COLORI_COMPOSIZIONE.collezioni} />}
+      {v.e > 0 && <path d={`M${150 - rl * 0.95 - re} 0 a ${re / 2} ${re / 2} 0 0 0 ${re} 0 Z`} fill={COLORI_COMPOSIZIONE.etf} />}
+    </svg>
+  );
+}
 
 const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -34,7 +59,7 @@ function chiaveGiorno(d) {
 }
 
 // Mini-grafico SVG (niente Recharts: resta nel bundle di avvio senza pesare)
-function Sparkline({ valori, colore = '#3B82F6' }) {
+function Sparkline({ valori, colore = '#7B78FF' }) {
   if (!valori || valori.length < 2) return null;
   const min = Math.min(...valori);
   const max = Math.max(...valori);
@@ -692,14 +717,14 @@ export default function DashboardTab({
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-white/5 hover:bg-zinc-800 transition"
             title="Aggiorna dati e prezzi"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : 'text-zinc-300'}`} />
           </button>
           <button
             onClick={onOpenSettings}
-            className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-white/5 hover:bg-zinc-800 transition"
             title="Backup & impostazioni"
           >
             <Settings className="w-4 h-4 text-zinc-300" />
@@ -707,13 +732,16 @@ export default function DashboardTab({
         </div>
       </div>
 
-      {/* CARD PATRIMONIO NETTO */}
-      <div className="bg-zinc-900 rounded-3xl p-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-zinc-400">Patrimonio netto</span>
+      {/* CARD PATRIMONIO NETTO: fondo nero con forme geometriche proporzionali alla composizione */}
+      <div className="relative overflow-hidden bg-black border border-white/10 rounded-[28px] p-6">
+        {!primoCaricamento && !nascondiDati && (
+          <FormePatrimonio liquidita={saldoConti} collezioni={valoreFisici} etf={valoreETF} />
+        )}
+        <div className="relative flex items-center justify-between mb-2">
+          <span className="text-sm font-semibold text-zinc-400">Patrimonio netto</span>
           <button
             onClick={() => setNascondiDati(!nascondiDati)}
-            className="p-2 rounded-xl hover:bg-zinc-800 text-blue-400 transition"
+            className="p-2 rounded-full bg-black/40 hover:bg-zinc-800 text-blue-400 transition"
             title={nascondiDati ? 'Mostra importi' : 'Nascondi importi'}
           >
             {nascondiDati ? <EyeOff className="w-5 h-5 text-zinc-400" /> : <Eye className="w-5 h-5" />}
@@ -722,10 +750,12 @@ export default function DashboardTab({
         {primoCaricamento ? (
           <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-zinc-800/80 animate-pulse" aria-label="Caricamento" />
         ) : (
-          <>
-            <div className={`cifra text-[2.5rem] leading-none md:text-6xl font-bold mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}>
-              {formatCurrency(patrimonioNetto, nascondiDati)}
-            </div>
+          <div className="relative">
+            <Importo
+              valore={patrimonioNetto}
+              nascosto={nascondiDati}
+              className={`cifra block text-[2.5rem] leading-none md:text-6xl font-extrabold mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}
+            />
             <div className="flex items-center gap-2 mt-3 text-xs">
               <span className={`px-2 py-0.5 rounded-full font-bold ${andamento.deltaMese >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                 {andamento.deltaMese >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(andamento.deltaMese, nascondiDati)}
@@ -733,33 +763,32 @@ export default function DashboardTab({
               <span className="text-zinc-500">da inizio mese</span>
             </div>
             <div className="mt-3 -mx-1" title={nascondiDati ? undefined : andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
-              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#30D158' : '#FF453A'} />
+              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#45DE9C' : '#FF7A6B'} />
               <div className="flex justify-between text-[10px] text-zinc-500 px-1 mt-0.5">
                 <span>{andamento.etichette[0]}</span>
                 <span>oggi</span>
               </div>
             </div>
-          </>
+          </div>
         )}
-        <div className="border-t border-zinc-800 my-4" />
-        {/* Composizione: tre voci etichettate + barra proporzionale (colori validati per il daltonismo) */}
-        <div className="grid grid-cols-3 gap-2 text-xs md:text-sm">
+        {/* Composizione: tre tessere etichettate + barra proporzionale (colori distinguibili anche con daltonismo) */}
+        <div className="relative grid grid-cols-3 gap-2 mt-4 text-xs md:text-sm">
           {[
             { nome: 'Liquidità', valore: saldoConti, colore: COLORI_COMPOSIZIONE.liquidita },
             { nome: 'Collezioni', valore: valoreFisici, colore: COLORI_COMPOSIZIONE.collezioni },
             { nome: 'ETF', valore: valoreETF, colore: COLORI_COMPOSIZIONE.etf }
-          ].map((voce, i) => (
-            <div key={voce.nome} className={i === 1 ? 'text-center' : i === 2 ? 'text-right' : ''}>
-              <p className={`text-zinc-400 flex items-center gap-1.5 ${i === 1 ? 'justify-center' : i === 2 ? 'justify-end' : ''}`}>
+          ].map(voce => (
+            <div key={voce.nome} className="bg-zinc-900 rounded-2xl px-3 py-2.5 min-w-0">
+              <p className="text-zinc-400 font-semibold text-[11px] md:text-xs flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: voce.colore }} aria-hidden="true" />
                 {voce.nome}
               </p>
-              <p className="cifra font-semibold text-sm md:text-base mt-0.5 whitespace-nowrap">{formatCurrency(voce.valore, nascondiDati)}</p>
+              <p className="cifra font-bold text-sm md:text-base mt-0.5 whitespace-nowrap truncate">{formatEuroIntero(voce.valore, nascondiDati)}</p>
             </div>
           ))}
         </div>
         {composizione && (
-          <div className="flex gap-0.5 h-1.5 mt-3 rounded-full overflow-hidden" role="img" aria-label={composizione.descrizione}>
+          <div className="relative flex gap-0.5 h-1.5 mt-3 rounded-full overflow-hidden" role="img" aria-label={composizione.descrizione}>
             {composizione.parti.map(p => (
               <div key={p.chiave} className="h-full first:rounded-l-full last:rounded-r-full" style={{ flexGrow: p.valore, backgroundColor: p.colore }} title={p.titolo} />
             ))}
@@ -767,7 +796,7 @@ export default function DashboardTab({
         )}
 
         {/* Indicatori della liquidità */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[11px] text-zinc-400">
+        <div className="relative flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[11px] text-zinc-400">
           {speseRimanentiMese > 0 && (
             <span className="flex items-center gap-1.5" title="Liquidità meno le spese fisse ancora da pagare questo mese">
               <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -790,7 +819,7 @@ export default function DashboardTab({
       </div>
 
       {/* MINI-CARD RIEPILOGO MENSILE (ENTRATE / USCITE / RISPARMIO NETTO) */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg">
+      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4">
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
             <PiggyBank className="w-4 h-4 text-blue-400" />
@@ -811,7 +840,7 @@ export default function DashboardTab({
 
         <div className="grid grid-cols-3 gap-2 text-center md:text-left">
           {/* Entrate */}
-          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+          <div className="bg-emerald-500/10 rounded-2xl p-3">
             <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
               <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> Entrate
             </p>
@@ -821,7 +850,7 @@ export default function DashboardTab({
           </div>
 
           {/* Uscite */}
-          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+          <div className="bg-red-500/10 rounded-2xl p-3">
             <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
               <ArrowDownRight className="w-3.5 h-3.5 text-red-400 shrink-0" /> Uscite
             </p>
@@ -831,7 +860,7 @@ export default function DashboardTab({
           </div>
 
           {/* Risparmio Netto */}
-          <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+          <div className="bg-blue-400/10 rounded-2xl p-3">
             <p className="text-[11px] text-zinc-400 flex items-center gap-1 justify-center md:justify-start">
               <TrendingUp className="w-3.5 h-3.5 text-blue-400 shrink-0" /> Risparmio
             </p>
@@ -1298,7 +1327,7 @@ export default function DashboardTab({
                       tx={tx}
                       cat={mappaCat[tx.categoria_id]}
                       conto={mappaConti[tx.conto_id]}
-                      coloreConto={coloriConti[tx.conto_id] || '#52525b'}
+                      coloreConto={coloriConti[tx.conto_id] || '#2E2E54'}
                       nascondiDati={nascondiDati}
                       onEdit={onModificaRiga}
                       onDuplica={onDuplicaRiga}

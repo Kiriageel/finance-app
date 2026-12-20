@@ -269,12 +269,12 @@ export default function InvestimentiTab({
       </div>
 
       {/* SEGMENTED CONTROL */}
-      <div className="grid grid-cols-3 bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
+      <div className="grid grid-cols-3 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
         {['Collezionismo', 'ETF & Finanza', 'Obiettivi'].map((lbl, idx) => (
           <button
             key={lbl}
             onClick={() => setSubTab(idx)}
-            className={`py-2.5 rounded-lg transition ${subTab === idx ? 'bg-zinc-800 text-white shadow' : 'text-zinc-400'}`}
+            className={`py-2.5 rounded-full transition ${subTab === idx ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
           >
             {lbl}
           </button>

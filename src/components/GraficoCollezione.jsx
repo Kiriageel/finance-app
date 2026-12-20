@@ -43,14 +43,14 @@ export default function GraficoCollezione({ items, nascondiDati }) {
           <ComposedChart data={serie} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="gradCollezione" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                <stop offset="5%" stopColor="#7B78FF" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#7B78FF" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-            <XAxis dataKey="mese" stroke="#71717a" fontSize={10} tickLine={false} tickFormatter={etichettaMese} minTickGap={30} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
+            <XAxis dataKey="mese" stroke="#9A9ABD" fontSize={10} tickLine={false} tickFormatter={etichettaMese} minTickGap={30} />
             <YAxis
-              stroke="#71717a"
+              stroke="#9A9ABD"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -58,7 +58,7 @@ export default function GraficoCollezione({ items, nascondiDati }) {
               tickFormatter={(v) => (nascondiDati ? '•••' : `${Math.round(v)}€`)}
             />
             <RechartsTooltip
-              cursor={{ stroke: '#3f3f46' }}
+              cursor={{ stroke: '#2E2E54' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const d = payload[0].payload;
@@ -71,8 +71,8 @@ export default function GraficoCollezione({ items, nascondiDati }) {
                 );
               }}
             />
-            <Area dataKey="valore" type="monotone" stroke="#3B82F6" strokeWidth={2} fill="url(#gradCollezione)" dot={false} isAnimationActive={false} />
-            <Line dataKey="speso" type="stepAfter" stroke="#71717a" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+            <Area dataKey="valore" type="monotone" stroke="#7B78FF" strokeWidth={2} fill="url(#gradCollezione)" dot={false} isAnimationActive={false} />
+            <Line dataKey="speso" type="stepAfter" stroke="#9A9ABD" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

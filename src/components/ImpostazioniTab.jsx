@@ -1060,7 +1060,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
         nome: nome.trim(),
         is_entrata: isEntrata,
         icona: isEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
-        colore_hex: isEntrata ? '#34C759' : '#FF3B30'
+        colore_hex: isEntrata ? '#45DE9C' : '#FF7A6B'
       }));
       setNome('');
       notify('Categoria creata');
@@ -1077,7 +1077,7 @@ function GestioneCategorieView({ categorie, transazioni = [], onBack, onRefresh,
         nome: editNome.trim(),
         is_entrata: editEntrata,
         icona: editEntrata ? 'arrow.down.circle.fill' : 'cart.fill',
-        colore_hex: editEntrata ? '#34C759' : '#FF3B30'
+        colore_hex: editEntrata ? '#45DE9C' : '#FF7A6B'
       }).eq('id', id));
       setEditingId(null);
       notify('Categoria aggiornata');
@@ -1306,9 +1306,9 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
-                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
-                <Bar dataKey="totale" fill="#3B82F6" radius={[0, 4, 4, 0]} maxBarSize={24} />
+                <YAxis type="category" dataKey="conto" width={100} stroke="#A6A6C8" fontSize={12} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '10px' }} itemStyle={{ color: '#F4F4FF' }} labelStyle={{ color: '#A6A6C8' }} />
+                <Bar dataKey="totale" fill="#7B78FF" radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>

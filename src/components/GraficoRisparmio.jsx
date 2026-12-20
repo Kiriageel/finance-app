@@ -30,7 +30,7 @@ export default function GraficoRisparmio({ serie, meseSelezionato, onSelezionaMe
       </div>
       <div className="relative" style={{ height: ALTEZZA + 18 }}>
         <svg className="w-full" height={ALTEZZA} viewBox={`0 0 100 ${ALTEZZA}`} preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" x2="100" y1={zero} y2={zero} stroke="#3f3f46" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
+          <line x1="0" x2="100" y1={zero} y2={zero} stroke="#2E2E54" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
           {serie.map((m, i) => {
             const h = haNegativi ? (Math.abs(m.risparmio) / intervallo) * ALTEZZA : (Math.abs(m.risparmio) / massimo) * (ALTEZZA - 4);
             const y = m.risparmio >= 0 ? zero - h : zero;
@@ -43,7 +43,7 @@ export default function GraficoRisparmio({ serie, meseSelezionato, onSelezionaMe
                 y={y}
                 height={Math.max(h, 0.8)}
                 rx="1"
-                fill={m.risparmio >= 0 ? '#30D158' : '#FF453A'}
+                fill={m.risparmio >= 0 ? '#45DE9C' : '#FF7A6B'}
                 opacity={selezionato ? 1 : 0.45}
               />
             );

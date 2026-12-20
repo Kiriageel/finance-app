@@ -5,7 +5,7 @@ import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza, rateScaduteDalla } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
-import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, sfondoTenue } from '../utils/aspetto';
+import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti } from '../utils/aspetto';
 import ContoCointestatoSezione from './ContoCointestatoSezione';
 import DivisioneMutuoCard from './DivisioneMutuoCard';
 import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
@@ -16,6 +16,7 @@ import { eseguitaNelMese } from '../utils/automazioni';
 import { leggiPiani, rateNelMese, CHIAVE_SCADENZE_IRREGOLARI } from '../utils/scadenzeIrregolari';
 import ScadenzeIrregolariCard from './ScadenzeIrregolariCard';
 import BolletteEmailCard from './BolletteEmailCard';
+import Importo from './Importo';
 import { NOMI_FORNITURA } from '../utils/bollette';
 
 export default function ContiTab({
@@ -977,9 +978,16 @@ export default function ContiTab({
       {conti.length === 0 ? (
         <p className="text-center text-zinc-500 py-10 text-sm">Nessun conto presente. Creane uno qui sopra!</p>
       ) : (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+        // Conti come "carte" colorate nel colore scelto (redesign); in modifica la carta torna scura con i campi
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {conti.map(conto => (
-            <div key={conto.id} className="p-4 flex items-center justify-between gap-3">
+            <div
+              key={conto.id}
+              className={editingId === conto.id
+                ? 'p-4 flex items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-3xl sm:col-span-2'
+                : 'relative overflow-hidden min-h-[140px] p-4 flex flex-col justify-between gap-3 rounded-3xl text-inchiostro'}
+              style={editingId === conto.id ? undefined : { backgroundColor: coloriConti[conto.id] }}
+            >
               {editingId === conto.id ? (
                 <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
@@ -1018,36 +1026,44 @@ export default function ContiTab({
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: sfondoTenue(coloriConti[conto.id]), color: coloriConti[conto.id] }}
-                    >
-                      <Landmark className="w-5 h-5" />
+                  {/* Cerchi decorativi della carta */}
+                  <span className="pointer-events-none absolute -right-8 -bottom-10 w-36 h-36 rounded-full border-[22px] border-white/25" aria-hidden="true" />
+                  <span className="pointer-events-none absolute right-2 bottom-0 w-16 h-16 rounded-full border-[12px] border-white/20" aria-hidden="true" />
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-9 h-9 rounded-xl bg-inchiostro/15 flex items-center justify-center shrink-0">
+                        <Landmark className="w-[18px] h-[18px]" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-extrabold truncate leading-tight">{conto.nome}</p>
+                        {cointestati?.[conto.id] && (
+                          <p className="text-[11px] font-bold opacity-75">Cointestato · tua quota {cointestati[conto.id].quota}%</p>
+                        )}
+                      </div>
                     </div>
-                    {/* Nome sopra, saldo sotto: su iPhone il nome non viene più troncato */}
-                    <div className="min-w-0">
-                      <p className="text-sm text-zinc-300 font-medium truncate">{conto.nome}</p>
-                      <p className="cifra font-bold text-lg whitespace-nowrap leading-tight">{formatCurrency(conto.saldo_iniziale, nascondiDati)}</p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingId(conto.id);
+                          setEditNome(conto.nome);
+                          setEditSaldo(String(conto.saldo_iniziale));
+                        }}
+                        className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition"
+                        title="Modifica conto"
+                        aria-label="Modifica conto"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => eliminaConto(conto.id)} className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition" title="Elimina conto" aria-label="Elimina conto">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingId(conto.id);
-                        setEditNome(conto.nome);
-                        setEditSaldo(String(conto.saldo_iniziale));
-                      }}
-                      className="p-2 rounded-lg text-zinc-500 hover:text-blue-400 hover:bg-zinc-800 transition"
-                      title="Modifica conto"
-                      aria-label="Modifica conto"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => eliminaConto(conto.id)} className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition" title="Elimina conto" aria-label="Elimina conto">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <Importo
+                    valore={conto.saldo_iniziale}
+                    nascosto={nascondiDati}
+                    className="relative cifra font-extrabold text-[26px] whitespace-nowrap leading-tight"
+                  />
                 </>
               )}
             </div>

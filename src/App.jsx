@@ -786,7 +786,7 @@ export default function App() {
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
                   className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition ${
-                    active ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:bg-white/5 hover:text-zinc-100'
+                    active ? 'bg-blue-400/15 text-blue-400 font-semibold' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -800,7 +800,7 @@ export default function App() {
             onClick={() => setShowAddTx(true)}
             title="Nuova operazione"
             aria-label="Nuova operazione"
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-semibold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
+            className="w-full py-3 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full font-bold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
           >
             <Plus className="w-5 h-5 shrink-0" /> <span className="hidden lg:inline">Nuova operazione</span>
           </button>
@@ -919,7 +919,7 @@ export default function App() {
         {/* FLOATING ACTION BUTTON MOBILE */}
         <button
           onClick={() => setShowAddTx(true)}
-          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
+          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full flex items-center justify-center shadow-xl shadow-lavanda/30 active:scale-95 transition"
           aria-label="Nuova transazione"
         >
           <Plus className="w-7 h-7" />
