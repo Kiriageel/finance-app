@@ -22,7 +22,8 @@ const TEST = [
   ['test-automazioni.mjs', url('src/utils')],
   ['test-scadenze-irregolari.mjs', url('src/utils')],
   ['test-bollette.mjs', url('.')],
-  ['test-proposta-budget.mjs', url('src/utils')]
+  ['test-proposta-budget.mjs', url('src/utils')],
+  ['test-busta-paga.mjs', url('.')]
 ];
 
 let falliti = 0;

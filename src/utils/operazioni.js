@@ -283,6 +283,20 @@ export async function pagaBolletta(id, transazioni) {
   return { eseguita, patch: eseguita ? patchRegistrazione(op) : null };
 }
 
+/**
+ * Stipendio letto dalla busta paga: segna registrata la busta del mese e scrive l'entrata in un'unica
+ * transazione (RPC registra_busta_paga). eseguita = false se era già registrata/ignorata altrove.
+ */
+export async function registraBustaPaga(mese, transazioni) {
+  const op = preparaOperazione({ transazioni });
+  const res = await supabase.rpc('registra_busta_paga', { p_mese: mese, p_transazioni: op.transazioni });
+  if (isFunzioneMancante(res.error)) {
+    throw new Error('Esegui su Supabase la migrazione 20261220_buste_paga_email.sql');
+  }
+  const eseguita = Boolean(assertOk(res));
+  return { eseguita, patch: eseguita ? patchRegistrazione(op) : null };
+}
+
 // ============================================================
 // CODA OFFLINE
 // Le nuove operazioni inserite senza rete vengono salvate sul dispositivo e inviate

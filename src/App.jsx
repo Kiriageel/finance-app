@@ -161,6 +161,8 @@ export default function App() {
   const [bollette, setBollette] = useState([]);
   const [statoBollette, setStatoBollette] = useState('sconosciuto'); // 'attiva' | 'mancante' | 'errore'
   const bolletteRunningRef = useRef(false);
+  // Buste paga lette dalle email in attesa di conferma (tabella opzionale: senza migrazione resta vuota)
+  const [bustePaga, setBustePaga] = useState([]);
   const caricaTuttoRef = useRef(null);
   const loadedUserIdRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -368,6 +370,18 @@ export default function App() {
     return inviate > 0 || scartate.length > 0;
   }, [notify]);
 
+  // Buste paga arrivate dalle email e non ancora confermate (le registra l'utente dalla Dashboard)
+  const caricaBustePaga = useCallback(async () => {
+    const res = await supabase.from('buste_paga').select('*').is('registrata_il', null).eq('ignorata', false).order('mese');
+    if (res.error) {
+      const mancante = ['42P01', 'PGRST205'].includes(res.error.code) || /does not exist|could not find the table/i.test(res.error.message || '');
+      if (!mancante) console.warn('[buste paga]', res.error.message);
+      setBustePaga([]);
+      return;
+    }
+    setBustePaga(res.data || []);
+  }, []);
+
   // Carica le bollette e, all'avvio, registra quelle domiciliate arrivate a scadenza
   // (paga_bolletta: prenotazione + movimento in un'unica transazione, niente doppioni tra dispositivi).
   const caricaBollette = useCallback(async (contiList, addebita = false) => {
@@ -448,6 +462,7 @@ export default function App() {
 
       aggiornaPrezziETF(etfData);
       caricaBollette(contiData, eseguiAutomazioni).catch(err => console.warn('[bollette]', err));
+      caricaBustePaga().catch(err => console.warn('[buste paga]', err));
 
       if (eseguiAutomazioni && speseData.length > 0 && !automazioniRunningRef.current) {
         await processaSpeseRicorrenti(speseData, contiData, etfData, obData);
@@ -465,7 +480,7 @@ export default function App() {
     }
     // processaSpeseRicorrenti è stabile (useCallback senza dipendenze)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aggiornaPrezziETF, notify, inviaCoda, applicaPatch, caricaBollette]);
+  }, [aggiornaPrezziETF, notify, inviaCoda, applicaPatch, caricaBollette, caricaBustePaga]);
   useEffect(() => { caricaTuttoRef.current = caricaTutto; }, [caricaTutto]);
   const ricaricaBollette = useCallback(() => caricaBollette(conti, false), [caricaBollette, conti]);
 
@@ -833,6 +848,8 @@ export default function App() {
                       obiettivi={obiettivi}
                       speseRicorrenti={speseRicorrenti}
                       bollette={bollette}
+                      bustePaga={bustePaga}
+                      onRicaricaBustePaga={caricaBustePaga}
                       transazioniAnalisi={transazioniAnalisi}
                       ricorrentiAnalisi={ricorrentiAnalisi}
                       saldoConti={saldoConti}
