@@ -16,6 +16,7 @@ import RivalutaSerieModal from './RivalutaSerieModal';
 import { linkPrezzo, ordinePerRivalutazione, ultimaValutazione } from '../utils/collezione';
 import Importo from './Importo';
 import { COLORI_OBIETTIVI } from '../utils/aspetto';
+import FondoPensioneSezione from './FondoPensioneSezione';
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('./GraficoStoricoETF'));
@@ -30,7 +31,8 @@ export default function InvestimentiTab({
   conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
   prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify
 }) {
-  const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi
+  const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi, 3 = Pensione
+  const [apriFondo, setApriFondo] = useState(0); // contatore: il "+" apre l'aggiornamento del fondo pensione
   const [valutazioneAI, setValutazioneAI] = useState(getUltimaValutazioneRebalancing);
   const [caricamentoAI, setCaricamentoAI] = useState(false);
 
@@ -248,7 +250,7 @@ export default function InvestimentiTab({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="titolo-grande truncate">{subTab === 2 ? 'I miei obiettivi' : 'Portafoglio'}</h2>
+        <h2 className="titolo-grande truncate">{subTab === 2 ? 'I miei obiettivi' : subTab === 3 ? 'Previdenza' : 'Portafoglio'}</h2>
         <div className="flex items-center gap-2 shrink-0">
           {subTab === 1 && (
             <button
@@ -264,6 +266,7 @@ export default function InvestimentiTab({
             onClick={() => {
               if (subTab === 0) setShowAddFisico(true);
               else if (subTab === 1) setShowAddETF(true);
+              else if (subTab === 3) setApriFondo(n => n + 1);
               else setShowAddObiettivo(true);
             }}
             aria-label="Aggiungi"
@@ -275,14 +278,15 @@ export default function InvestimentiTab({
       </div>
 
       {/* SEGMENTED CONTROL */}
-      <div className="grid grid-cols-3 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
-        {['Collezionismo', 'ETF & Finanza', 'Obiettivi'].map((lbl, idx) => (
+      <div className="grid grid-cols-4 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
+        {[['Collezionismo', 'Collezione'], ['ETF & Finanza', 'ETF'], ['Obiettivi', 'Obiettivi'], ['Pensione', 'Pensione']].map(([lbl, breve], idx) => (
           <button
             key={lbl}
             onClick={() => setSubTab(idx)}
             className={`py-2.5 rounded-full transition ${subTab === idx ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
           >
-            {lbl}
+            <span className="sm:hidden">{breve}</span>
+            <span className="hidden sm:inline">{lbl}</span>
           </button>
         ))}
       </div>
@@ -721,6 +725,9 @@ export default function InvestimentiTab({
 
         </div>
       )}
+
+      {/* --- SUBTAB 3: FONDO PENSIONE (fuori dal patrimonio netto) --- */}
+      {subTab === 3 && <FondoPensioneSezione nascondiDati={nascondiDati} notify={notify} apriModifica={apriFondo} />}
 
       {/* --- SUBTAB 2: OBIETTIVI --- */}
       {subTab === 2 && (

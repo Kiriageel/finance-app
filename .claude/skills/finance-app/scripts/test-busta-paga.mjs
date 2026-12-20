@@ -4,7 +4,7 @@
 // I testi sono FINTI (nomi, codici e importi inventati) ma con la stessa struttura del cedolino reale.
 const radice = process.argv[2];
 const { leggiBustaPaga, configStipendio, movimentoStipendio, stipendioGiaPresente, nomeMeseBusta } = await import(`${radice}/src/utils/bustaPaga.js`);
-const { validaBusta } = await import(`${radice}/api/_stipendi.js`);
+const { validaBusta, validaFondo } = await import(`${radice}/api/_stipendi.js`);
 const { scriptApps } = await import(`${radice}/src/utils/bollette.js`);
 
 let ok = 0;
@@ -30,6 +30,14 @@ Coordinate Bancarie
 IT00X0000000000000000000000
 Imponibile Fiscale
 3.000,00
+Ritenute prev. IVS
+280,00
+TFR dest. F.P.C.
+210,50
+Totale ctr. F.P.C.
+160,25
+Tot. ded. mese F.P.C.
+160,25
 Totale Competenze
 3.210,40
 Data valuta
@@ -62,12 +70,18 @@ verifica('netto 2105,25', a.busta?.netto === 2105.25, a.busta?.netto);
 verifica('mese 2026-11', a.busta?.mese === '2026-11');
 verifica('data valuta 2026-11-27', a.busta?.data_valuta === '2026-11-27', a.busta?.data_valuta);
 verifica('senza tredicesima', a.busta?.tredicesima === false);
+verifica('fondo pensione letto', a.busta?.fondo?.tfr === 210.5 && a.busta.fondo.contributi === 160.25 && a.busta.fondo.deducibile === 160.25, JSON.stringify(a.busta?.fondo));
 
 const b = leggiBustaPaga(righe, '2026_12_D_CED_ORD_ROSSI_MARIO.pdf');
 verifica('ordine a righe: letto', b.ok, b.motivo);
 verifica('netto 4199,90 con la terna coerente', b.busta?.netto === 4199.9, b.busta?.netto);
 verifica('data valuta 2026-12-20', b.busta?.data_valuta === '2026-12-20');
 verifica('tredicesima riconosciuta', b.busta?.tredicesima === true);
+verifica('senza righe del fondo: busta valida, niente fondo', b.ok && b.busta.fondo === undefined);
+const fondoAssurdo = leggiBustaPaga(colonne.replace('210,50', '9.999,00'));
+verifica('fondo non plausibile: busta valida, fondo ignorato', fondoAssurdo.ok && fondoAssurdo.busta.fondo === undefined);
+const dedOltre = leggiBustaPaga(colonne.replace('Tot. ded. mese F.P.C.\n160,25', 'Tot. ded. mese F.P.C.\n900,00'));
+verifica('deducibile oltre i contributi: fondo ignorato', dedOltre.ok && dedOltre.busta.fondo === undefined);
 verifica('senza nome file va bene lo stesso', leggiBustaPaga(righe).ok);
 
 console.log('Scarti (mai indovinare)');
@@ -87,6 +101,13 @@ verifica('netto negativo', !validaBusta({ mese: '2026-12', netto: -5, data_valut
 verifica('netto testo', !validaBusta({ mese: '2026-12', netto: 'tanti', data_valuta: '2026-12-20' }).ok);
 verifica('data inesistente', !validaBusta({ mese: '2026-02', netto: 1000, data_valuta: '2026-02-30' }).ok);
 verifica('data lontana', !validaBusta({ mese: '2026-12', netto: 1000, data_valuta: '2026-06-20' }).ok);
+verifica('fondo valido passa', JSON.stringify(validaBusta({ mese: '2026-12', netto: 2000, data_valuta: '2026-12-20', fondo: { tfr: 210.5, contributi: 160.25, deducibile: 160.25 } }).fondo) === '{"tfr":210.5,"contributi":160.25,"deducibile":160.25}');
+verifica('fondo assente → null', validaBusta({ mese: '2026-12', netto: 2000, data_valuta: '2026-12-20' }).fondo === null);
+verifica('fondo negativo → null', validaFondo({ tfr: -1, contributi: 10 }, 2000) === null);
+verifica('fondo testo → null', validaFondo({ tfr: 'x', contributi: 10 }, 2000) === null);
+verifica('fondo oltre il netto → null', validaFondo({ tfr: 2500, contributi: 10 }, 2000) === null);
+verifica('deducibile oltre i contributi → null', validaFondo({ tfr: 10, contributi: 10, deducibile: 50 }, 2000) === null);
+verifica('deducibile mancante ammesso', validaFondo({ tfr: 10, contributi: 10 }, 2000)?.deducibile === null);
 verifica('tredicesima solo se true', validaBusta({ mese: '2026-12', netto: 1000, data_valuta: '2026-12-20', tredicesima: 'si' }).busta.tredicesima === false);
 
 console.log('Copia nello script Google');
@@ -95,11 +116,12 @@ verifica('lo script contiene la funzione', script.includes('const leggiBustaPaga
 verifica('lo script invia a /api/stipendi', script.includes("/api/stipendi"));
 verifica('cerca i PDF e riconosce i cedolini CED_ORD', script.includes('filename:pdf') && script.includes('CED_ORD'));
 verifica('funzione di diagnosi', script.includes('function diagnosiBustaPaga()'));
+verifica('recupero dello storico in installa', script.includes('function recuperaStoricoBuste()') && /installa\(\) \{[\s\S]*recuperaStoricoBuste\(\);/.test(script));
 // La funzione copiata nello script funziona da sola (nessun riferimento esterno)
 const inizio = script.indexOf('const leggiBustaPaga = (');
 const copia = new Function(`${script.slice(inizio, script.indexOf('\n// --- fine lettore', inizio))}\nreturn leggiBustaPaga;`)();
 const c = copia(colonne, '2026_11_D_CED_ORD_ROSSI_MARIO.pdf');
-verifica('la copia nello script legge come l\'originale', c.ok && c.busta.netto === 2105.25 && c.busta.data_valuta === '2026-11-27');
+verifica('la copia nello script legge come l\'originale', c.ok && c.busta.netto === 2105.25 && c.busta.data_valuta === '2026-11-27' && c.busta.fondo?.tfr === 210.5);
 
 console.log('Lato app');
 const conti = [{ id: 'c1', nome: 'Conto deposito' }, { id: 'c2', nome: 'Conto Personale' }];

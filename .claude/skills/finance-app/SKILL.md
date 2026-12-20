@@ -139,6 +139,10 @@ Busta paga da email (`20261220_buste_paga_email.sql`), stessa cartella `$T` con 
 `node test-sql-buste-paga.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261205_operazioni_atomiche.sql <repo>/supabase/migrations/20261210_bollette_email.sql <repo>/supabase/migrations/20261220_buste_paga_email.sql`
 (server idempotente senza UPDATE, isolamento utenti, registrazione atomica mai doppia, busta ignorata, rollback). Nei test della busta paga usa SOLO cedolini finti: il repository è pubblico.
 
+Fondo pensione (`20261220_fondo_pensione.sql`), stessa cartella con `test-sql-fondo-pensione.mjs` copiato:
+`node test-sql-fondo-pensione.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261220_fondo_pensione.sql`
+(server idempotente senza UPDATE, valori controllati, isolamento utenti, il client legge e cancella solo i suoi).
+
 ## 7. Icona dell'app
 Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
 ```bash
