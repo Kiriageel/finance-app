@@ -104,7 +104,14 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
           In <strong>{anniMesi(config.iscrizione, foto.data)}</strong> sono stati versati <strong>{euro(stato.versatoUfficiale)}</strong>
           {' '}(TFR {euro(foto.tfr)}, tuoi {euro(foto.aderente)}, azienda {euro(foto.azienda)}) e il fondo ha reso
           {' '}<strong className={stato.rendimento >= 0 ? 'text-emerald-400' : 'text-red-400'}>{stato.rendimento >= 0 ? '+' : ''}{euro(stato.rendimento)}</strong>
+          {stato.rendimentoPerc !== null && <>: <strong>{stato.rendimentoPerc >= 0 ? '+' : ''}{perc(stato.rendimentoPerc)} in totale</strong></>}
           {storico !== null && <>, circa <strong>{perc(storico)} l'anno</strong></>}.
+          {storico !== null && (
+            <p className="text-[11px] text-zinc-500 mt-1.5">
+              Perché l'annuo non è il totale diviso per gli anni: i soldi sono entrati un po' ogni mese, quindi in media nel fondo
+              ce n'era circa la metà. Il dato annuo si aggiorna da solo a ogni nuovo valore ufficiale (con "Come finora").
+            </p>
+          )}
         </div>
 
         {/* IPOTESI */}
