@@ -73,6 +73,7 @@ verifica('senza nome file va bene lo stesso', leggiBustaPaga(righe).ok);
 console.log('Scarti (mai indovinare)');
 const rotto = colonne.replace('2.105,25', '2.150,25');
 verifica('netto incoerente con i totali → scartata', !leggiBustaPaga(rotto).ok && /competenze/.test(leggiBustaPaga(rotto).motivo));
+verifica('mese a una cifra nel nome del file', leggiBustaPaga(colonne, '2026_11_D_CED_ORD_X.pdf').ok && !leggiBustaPaga(colonne, '2026_9_D_CED_ORD_X.pdf').ok && leggiBustaPaga(colonne.replace('Novembre 2026', 'Settembre 2026').replace('27/11/2026', '26/09/2026'), '2026_9_D_CED_ORD_X.pdf').ok);
 verifica('mese del file diverso → scartata', !leggiBustaPaga(colonne, '2026_10_D_CED_ORD_X.pdf').ok);
 verifica('senza netto → scartata', !leggiBustaPaga(colonne.replace('Netto a pagare', 'Netto')).ok);
 verifica('senza periodo → scartata', !leggiBustaPaga(colonne.replace('Periodo di paga', 'Periodo')).ok);

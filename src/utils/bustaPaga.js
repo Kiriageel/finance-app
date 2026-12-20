@@ -60,8 +60,9 @@ export function leggiBustaPaga(testo, nomeFile) {
   const meseNum = MESI.indexOf(per[1].toLowerCase()) + 1;
   const mese = anno + '-' + String(meseNum).padStart(2, '0');
 
-  const f = /(?:^|\D)(20\d{2})_(\d{2})_/.exec(String(nomeFile || ''));
-  if (f && (f[1] + '-' + f[2]) !== mese) return { ok: false, motivo: 'il mese del nome del file non coincide con il periodo di paga' };
+  // Nome del file "AAAA_M_…" o "AAAA_MM_…" (settembre arriva come 2026_9_…)
+  const f = /(?:^|\D)(20\d{2})_(\d{1,2})_/.exec(String(nomeFile || ''));
+  if (f && (f[1] + '-' + f[2].padStart(2, '0')) !== mese) return { ok: false, motivo: 'il mese del nome del file non coincide con il periodo di paga' };
 
   // Data valuta: SOLO la prima data dopo l'etichetta (le successive potrebbero essere altre date, come quella
   // di stampa), accettata solo se vicina al mese di paga
