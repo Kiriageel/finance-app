@@ -45,8 +45,8 @@ export function normalizzaConfig(v) {
     nascita: /^\d{4}-\d{2}-\d{2}$/.test(c.nascita || '') ? c.nascita : '',
     iscrizione: /^\d{4}-\d{2}-\d{2}$/.test(c.iscrizione || '') ? c.iscrizione : '',
     eta_pensione: Number(c.eta_pensione) >= 57 && Number(c.eta_pensione) <= 75 ? Number(c.eta_pensione) : 67,
-    // Rendimento annuo netto ipotizzato per le proiezioni (scelta dell'utente)
-    rendimento_atteso: Number.isFinite(Number(c.rendimento_atteso)) && c.rendimento_atteso !== null && c.rendimento_atteso !== '' ? Number(c.rendimento_atteso) : 2
+    // Rendimento annuo netto per le proiezioni scelto dall'utente; null = quello realizzato finora
+    rendimento_atteso: Number.isFinite(Number(c.rendimento_atteso)) && c.rendimento_atteso !== null && c.rendimento_atteso !== '' ? Number(c.rendimento_atteso) : null
   };
 }
 

@@ -73,5 +73,22 @@ const v = Array.from({ length: 8 }, (_, i) => ({ mese: `2026-${String(i + 1).pad
 verifica('8 mesi → riportati a 12', P.versamentoAnnuoDaCedolini(v) === 3600);
 verifica('meno di 6 mesi → null', P.versamentoAnnuoDaCedolini(v.slice(0, 5)) === null);
 
+console.log('Proiezione leggibile');
+verifica('rendimento storico: 1000 su 10.000 versati in 2 anni → 10%/anno', P.rendimentoStorico({ iscrizione: '2024-01-01', dataFotografia: '2026-01-01', versato: 10000, rendimento: 1000 }) === 10);
+verifica('meno di un anno → null', P.rendimentoStorico({ iscrizione: '2026-01-01', dataFotografia: '2026-06-01', versato: 1000, rendimento: 10 }) === null);
+verifica('valori assurdi limitati', P.rendimentoStorico({ iscrizione: '2024-01-01', dataFotografia: '2026-01-01', versato: 100, rendimento: 5000 }) === 15);
+verifica('euro di oggi: 2% per 10 anni', vicino(P.inEuroDiOggi(12190, 10), 10000, 1));
+const rm = P.renditaMensile(24000, 9, 0.5);
+verifica('rendita: 24.000 in 20 anni → 100 €/mese, tasse 9% su metà', rm.lorda === 100 && rm.netta === 95.5);
+const pl = P.proiezioneLeggibile({ montante: 10000, imponibile: 9000 }, { nascita: '1990-06-01', iscrizione: '2020-01-01', oggi: '2026-06-01', rendimento: 0, versamentoAnnuo: 1000 });
+verifica('righe a 5, 10, 20 anni', pl.righe.map(r => r.anni).join() === '5,10,20' && pl.righe[0].data === '2031-06-01');
+verifica('a 10 anni senza rendimento: 20.000, versato 19.000', pl.righe[1].valore === 20000 && pl.righe[1].versato === 19000 && pl.righe[1].rendimento === 1000);
+verifica('netto riscatto al 23% sulla parte tassabile', pl.righe[1].nettoRiscatto === 20000 - 19000 * 0.23);
+verifica('pensione 2057: capitale 50% al 9%, rendita sul resto', pl.pensione.data === '2057-06-01' && pl.pensione.aliquota === 9 && vicino(pl.pensione.capitaleLordo, pl.pensione.valore / 2) && pl.pensione.renditaMensileNetta > 0);
+verifica('rendita tutta > rendita sulla metà', vicino(pl.pensione.renditaSoloMensileNetta, pl.pensione.renditaMensileNetta * 2, 0.02));
+verifica('euro di oggi più bassi', pl.pensione.valoreOggi < pl.pensione.valore);
+const vicinaPensione = P.proiezioneLeggibile({ montante: 10000, imponibile: 9000 }, { nascita: '1960-06-01', iscrizione: '2010-01-01', oggi: '2026-06-01', rendimento: 0, versamentoAnnuo: 0 });
+verifica('orizzonti oltre la pensione esclusi', vicinaPensione.righe.length === 0);
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

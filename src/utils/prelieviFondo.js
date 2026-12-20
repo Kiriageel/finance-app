@@ -181,3 +181,82 @@ export function versamentoAnnuoDaCedolini(versamenti = []) {
   const somma = ultimi.reduce((t, v) => t + (Number(v.tfr) || 0) + (Number(v.contributi) || 0), 0);
   return arrot(somma * 12 / ultimi.length);
 }
+
+// ---------------------------------------------------------------------------
+// Proiezione leggibile: "finora", "se continui così", "alla pensione"
+// ---------------------------------------------------------------------------
+export const INFLAZIONE_IPOTIZZATA = 2; // % annua, solo per mostrare gli importi futuri "in euro di oggi"
+export const DURATA_RENDITA_ANNI = 20; // rendita stimata: capitale diviso in 20 anni, senza rivalutazione
+
+/**
+ * Rendimento medio annuo realizzato finora (stima semplice): rendimento / capitale medio investito / anni.
+ * Il capitale medio è metà del versato (versamenti distribuiti nel periodo). null se meno di un anno.
+ */
+export function rendimentoStorico({ iscrizione, dataFotografia, versato, rendimento }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iscrizione || '') || !/^\d{4}-\d{2}-\d{2}$/.test(dataFotografia || '')) return null;
+  const anni = frazioneAnni(iscrizione, dataFotografia);
+  if (anni < 1 || !(versato > 0)) return null;
+  const r = Number(rendimento) / (Number(versato) / 2) / anni * 100;
+  return Math.round(Math.max(-10, Math.min(15, r)) * 10) / 10;
+}
+
+/** Importo futuro in euro di oggi. */
+export function inEuroDiOggi(importo, anni, inflazione = INFLAZIONE_IPOTIZZATA) {
+  return arrot(Number(importo) / Math.pow(1 + inflazione / 100, Math.max(0, anni)));
+}
+
+/** Rendita mensile da un capitale: durata fissa, senza rivalutazione, tassata con l'aliquota data. */
+export function renditaMensile(capitale, aliquota, quotaTassabile = 1, durataAnni = DURATA_RENDITA_ANNI) {
+  const lorda = Number(capitale) / durataAnni / 12;
+  const netta = lorda - lorda * Math.min(1, Math.max(0, quotaTassabile)) * aliquota / 100;
+  return { lorda: arrot(lorda), netta: arrot(netta), durataAnni };
+}
+
+/**
+ * Tabella "se continui così": a 5, 10, 20 anni da oggi (se prima della pensione) e alla pensione.
+ * Per gli anni intermedi il netto è quello di un riscatto totale (23%); alla pensione: capitale e rendita.
+ */
+export function proiezioneLeggibile(posizione, dati, orizzonti = [5, 10, 20]) {
+  const tappe = tappeFondo(dati);
+  if (!tappe || !/^\d{4}-\d{2}-\d{2}$/.test(dati.oggi || '') || !(posizione?.montante > 0)) return null;
+  const anniPensione = frazioneAnni(dati.oggi, tappe.pensione);
+  const calcola = (anni) => proiezione({ ...posizione, versamentoAnnuo: dati.versamentoAnnuo, rendimento: dati.rendimento, anni });
+  const righe = orizzonti.filter(a => a < anniPensione - 0.5).map(anni => {
+    const p = calcola(anni);
+    const netto = prelievo(p, 100, REGOLE.aliquotaOrdinaria).netto;
+    return {
+      anni,
+      data: aggiungiAnni(dati.oggi, anni),
+      versato: p.imponibile,
+      valore: p.montante,
+      rendimento: arrot(p.montante - p.imponibile),
+      nettoRiscatto: netto,
+      valoreOggi: inEuroDiOggi(p.montante, anni)
+    };
+  });
+  const p = calcola(anniPensione);
+  const aliquota = tappe.aliquotaAllaPensione;
+  const quotaTassabile = p.montante > 0 ? Math.min(1, p.imponibile / p.montante) : 0;
+  const capitale = prelievo(p, REGOLE.percCapitalePensione, aliquota);
+  const rendita = renditaMensile(p.montante * (100 - REGOLE.percCapitalePensione) / 100, aliquota, quotaTassabile);
+  const renditaTutto = renditaMensile(p.montante, aliquota, quotaTassabile);
+  return {
+    righe,
+    pensione: {
+      data: tappe.pensione,
+      anni: arrot(anniPensione),
+      versato: p.imponibile,
+      valore: p.montante,
+      rendimento: arrot(p.montante - p.imponibile),
+      aliquota,
+      capitaleNetto: capitale.netto,
+      capitaleLordo: capitale.lordo,
+      renditaMensileNetta: rendita.netta,
+      renditaSoloMensileNetta: renditaTutto.netta,
+      durataRendita: rendita.durataAnni,
+      valoreOggi: inEuroDiOggi(p.montante, anniPensione),
+      capitaleNettoOggi: inEuroDiOggi(capitale.netto, anniPensione),
+      renditaMensileOggi: inEuroDiOggi(rendita.netta, anniPensione)
+    }
+  };
+}
