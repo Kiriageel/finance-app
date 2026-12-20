@@ -191,6 +191,107 @@ svg.ico { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-wi
 .tabella .elemento { display: grid; grid-template-columns: 1fr 140px 120px 110px; align-items: center; gap: 12px; }
 .tabella .cella { font-size: 13px; color: var(--txt2); }
 .tag { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 99px; display: inline-block; }
+
+/* ---------- Altre schermate ---------- */
+.coppia { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; margin-top: 16px; }
+.coppia > .scala { margin-top: 0; }
+.coppia > .scala[data-w="390"] { flex: 0 0 min(390px, 100%); }
+.coppia > .scala:not([data-w="390"]) { flex: 1 1 560px; min-width: 0; }
+.titolo-mobile { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 14px; }
+.titolo-mobile h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.pillole { display: flex; gap: 6px; overflow: hidden; margin-bottom: 14px; }
+.pillole span { flex-shrink: 0; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--txt2); }
+.pillole span.on { background: var(--lav); color: #17153D; border-color: transparent; }
+.segmentato { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 4px; margin-bottom: 14px; }
+.segmentato span { text-align: center; font-size: 13px; font-weight: 700; padding: 8px 0; border-radius: 99px; color: var(--txt2); }
+.segmentato span.on { background: var(--card2); color: var(--txt); }
+.mese-sel { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; margin-bottom: 12px; color: var(--txt); }
+.mese-sel i { font-style: normal; width: 32px; height: 32px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--txt2); }
+
+/* Conti come carte */
+.carte { display: flex; gap: 12px; overflow: hidden; margin-bottom: 14px; }
+.carta { flex: 0 0 250px; height: 150px; border-radius: 24px; padding: 16px; position: relative; overflow: hidden; color: #14122E; display: flex; flex-direction: column; justify-content: space-between; }
+.carta .cerchi { position: absolute; right: -30px; bottom: -40px; width: 140px; height: 140px; border-radius: 50%; border: 22px solid rgba(255,255,255,.25); }
+.carta .cerchi::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; border: 12px solid rgba(255,255,255,.18); }
+.carta small { font-size: 12px; font-weight: 700; opacity: .75; }
+.carta b { font-size: 16px; font-weight: 800; display: block; }
+.carta .saldo { font-size: 24px; font-weight: 800; }
+.carta .saldo .dec { color: rgba(20,18,46,.55); }
+.carta .badge { position: absolute; top: 14px; right: 14px; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 99px; background: rgba(20,18,46,.16); }
+.calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.calendario .gs { font-size: 11px; color: var(--txt2); font-weight: 700; padding-bottom: 4px; }
+.calendario .g { font-size: 13px; font-weight: 600; height: 34px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; }
+.calendario .g.vuoto { visibility: hidden; }
+.calendario .g.oggi { background: var(--card2); }
+.calendario .g.sel { background: var(--lav); color: #17153D; }
+.calendario .g .punti { display: flex; gap: 2px; height: 4px; }
+.calendario .g .punti i { width: 4px; height: 4px; border-radius: 50%; }
+.mutuo { display: flex; gap: 16px; align-items: center; }
+.anello { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+.anello b { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; }
+.anello b small { font-size: 10px; color: var(--txt2); font-weight: 600; }
+.dati-mutuo { flex: 1; display: grid; gap: 8px; }
+.dati-mutuo div { display: flex; justify-content: space-between; font-size: 13px; }
+.dati-mutuo span { color: var(--txt2); }
+.dati-mutuo em { font-style: normal; font-weight: 700; }
+
+/* Analisi */
+.ciambella { position: relative; width: 210px; height: 210px; margin: 0 auto 8px; }
+.ciambella .centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ciambella .centro small { font-size: 12px; color: var(--txt2); font-weight: 600; }
+.ciambella .centro b { font-size: 26px; font-weight: 800; }
+.cashflow { display: flex; align-items: flex-end; gap: 14px; height: 170px; }
+.cashflow .m { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.cashflow .coppia-barre { display: flex; gap: 4px; align-items: flex-end; flex: 1; width: 100%; justify-content: center; }
+.cashflow .coppia-barre i { width: 14px; border-radius: 6px 6px 3px 3px; display: block; }
+.cashflow small { font-size: 11px; color: var(--txt2); font-weight: 600; }
+.regola { display: flex; height: 14px; border-radius: 99px; overflow: hidden; gap: 3px; margin: 10px 0 14px; }
+.regola i { display: block; height: 100%; }
+.voci-regola { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.voci-regola div { background: var(--card2); border-radius: 16px; padding: 10px 12px; }
+.voci-regola small { font-size: 11px; color: var(--txt2); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.voci-regola small i { width: 8px; height: 8px; border-radius: 50%; }
+.voci-regola b { display: block; font-size: 18px; font-weight: 800; margin-top: 2px; }
+.voci-regola em { font-style: normal; font-size: 11px; color: var(--txt2); }
+.banner-report { display: flex; align-items: center; gap: 12px; background: linear-gradient(120deg, #2A2860, #1D1D3B); border: 1px solid rgba(171,169,255,.25); border-radius: 22px; padding: 14px; }
+.banner-report .icona-cat { background: var(--lav); color: #17153D; }
+.banner-report b { font-size: 14px; display: block; }
+.banner-report small { font-size: 12px; color: var(--txt2); }
+.btn-piccolo { margin-left: auto; font-size: 12px; font-weight: 800; padding: 8px 12px; border-radius: 99px; background: var(--lav); color: #17153D; white-space: nowrap; }
+
+/* Portafoglio */
+.valore-etf .totale { font-size: 32px; font-weight: 800; margin-top: 4px; }
+.periodi { display: flex; gap: 6px; margin-top: 10px; }
+.periodi span { font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 99px; color: var(--txt2); }
+.periodi span.on { background: var(--card2); color: var(--txt); }
+.ticker { width: 44px; height: 34px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: .02em; color: #14122E; flex-shrink: 0; }
+.rebal .riga { display: grid; grid-template-columns: 54px 1fr 44px; align-items: center; gap: 10px; font-size: 12px; padding: 7px 0; }
+.rebal .riga b { font-weight: 800; }
+.rebal .doppia { position: relative; height: 10px; border-radius: 99px; background: var(--card2); }
+.rebal .doppia i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+.rebal .doppia em { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--txt); }
+.rebal .riga span:last-child { text-align: right; font-weight: 700; }
+.tessere { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tessera { background: var(--card2); border-radius: 18px; padding: 12px; }
+.tessera .img { height: 64px; border-radius: 12px; margin-bottom: 8px; position: relative; overflow: hidden; }
+.tessera b { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tessera small { font-size: 12px; color: var(--txt2); }
+
+/* Altro: gruppi in stile Impostazioni */
+.gruppo-titolo { font-size: 12px; font-weight: 700; color: var(--txt2); text-transform: uppercase; letter-spacing: .06em; margin: 16px 6px 6px; }
+.gruppo { background: var(--card); border-radius: 20px; border: 1px solid var(--line); overflow: hidden; }
+.gruppo .r { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 15px; font-weight: 600; border-top: 1px solid var(--line); }
+.gruppo .r:first-child { border-top: 0; }
+.gruppo .r.sel { background: rgba(171,169,255,.12); }
+.gruppo .q { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+.gruppo .q svg { width: 17px; height: 17px; stroke-width: 2.2; }
+.gruppo .v { margin-left: auto; font-size: 14px; color: var(--txt2); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.interr { width: 51px; height: 31px; border-radius: 99px; background: var(--green); position: relative; margin-left: auto; flex-shrink: 0; }
+.interr::after { content: ''; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.interr.off { background: var(--card2); }
+.interr.off::after { right: auto; left: 2px; }
+.profilo { display: flex; align-items: center; gap: 14px; padding: 14px; }
+.profilo .avatar { width: 54px; height: 54px; font-size: 20px; }
 </style>
 </head>
 <body>
@@ -216,25 +317,61 @@ svg.ico { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-wi
   </div>
 
   <nav class="selettore">
-    <a href="#iphone">iPhone</a><a href="#ipad">iPad</a><a href="#pc">PC</a>
+    <a href="#iphone">Dashboard</a><a href="#conti">Conti</a><a href="#analisi">Analisi</a><a href="#portafoglio">Portafoglio</a><a href="#altro">Altro</a>
   </nav>
 
   <section class="sezione" id="iphone">
-    <h2>iPhone</h2>
-    <p>Dashboard: patrimonio, azioni rapide, mese, spendibile, budget, scadenze, obiettivi.</p>
+    <h2>Dashboard · iPhone</h2>
+    <p>Patrimonio, azioni rapide, mese, spendibile, budget, scadenze, obiettivi.</p>
     <div class="scala" data-w="390" data-h="844"><div class="dispositivo iphone" id="dev-iphone"></div></div>
   </section>
 
   <section class="sezione" id="ipad">
-    <h2>iPad (orizzontale)</h2>
+    <h2>Dashboard · iPad (orizzontale)</h2>
     <p>Barra laterale compatta, due colonne.</p>
     <div class="scala" data-w="1180" data-h="820"><div class="dispositivo ipad" id="dev-ipad"></div></div>
   </section>
 
   <section class="sezione" id="pc">
-    <h2>PC</h2>
+    <h2>Dashboard · PC</h2>
     <p>Barra laterale con etichette, tre colonne: patrimonio e obiettivi, salute e budget, settimana e scadenze.</p>
     <div class="scala" data-w="1440" data-h="900"><div class="dispositivo pc" id="dev-pc"></div></div>
+  </section>
+
+  <section class="sezione" id="conti">
+    <h2>Conti</h2>
+    <p>I conti diventano "carte" colorate (dal file Balance, schermata Cards), con il cointestato riconoscibile; sotto lo scadenzario a calendario e il mutuo con l'anello di avanzamento.</p>
+    <div class="coppia">
+      <div class="scala" data-w="390" data-h="844"><div class="dispositivo iphone" id="dev-conti-iphone"></div></div>
+      <div class="scala" data-w="1180" data-h="820"><div class="dispositivo ipad" id="dev-conti-ipad"></div></div>
+    </div>
+  </section>
+
+  <section class="sezione" id="analisi">
+    <h2>Analisi</h2>
+    <p>Selettore a pillole per le viste, ciambella con il totale al centro (dal file Balance, schermata Analytics), flusso di cassa a barre doppie, patrimonio nel tempo e regola 50/30/20.</p>
+    <div class="coppia">
+      <div class="scala" data-w="390" data-h="844"><div class="dispositivo iphone" id="dev-analisi-iphone"></div></div>
+      <div class="scala" data-w="1440" data-h="900"><div class="dispositivo pc" id="dev-analisi-pc"></div></div>
+    </div>
+  </section>
+
+  <section class="sezione" id="portafoglio">
+    <h2>Portafoglio</h2>
+    <p>ETF con grafico del valore e periodi (dal file Balance, schermata Markets), righe con ticker colorato e guadagno; ribilanciamento PAC come barre "reale contro obiettivo"; collezioni a tessere.</p>
+    <div class="coppia">
+      <div class="scala" data-w="390" data-h="844"><div class="dispositivo iphone" id="dev-portafoglio-iphone"></div></div>
+      <div class="scala" data-w="1440" data-h="900"><div class="dispositivo pc" id="dev-portafoglio-pc"></div></div>
+    </div>
+  </section>
+
+  <section class="sezione" id="altro">
+    <h2>Altro (impostazioni)</h2>
+    <p>Elenco a gruppi come le Impostazioni di iPhone, con icone a riquadro colorato; su iPad diventa elenco + dettaglio affiancati.</p>
+    <div class="coppia">
+      <div class="scala" data-w="390" data-h="844"><div class="dispositivo iphone" id="dev-altro-iphone"></div></div>
+      <div class="scala" data-w="1180" data-h="820"><div class="dispositivo ipad" id="dev-altro-ipad"></div></div>
+    </div>
   </section>
 </div>
 
@@ -261,6 +398,20 @@ const P = {
   lampo: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   tv: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m8 2 4 4 4-4"/>',
   scudo: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  freccia: '<path d="m9 6 6 6-6 6"/>',
+  indietro: '<path d="m15 6-6 6 6 6"/>',
+  lucchetto: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  nuvola: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8z"/>',
+  carica: '<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  scarica: '<path d="M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  scintilla: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+  volto: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c1.7 1 4.3 1 6 0"/>',
+  etichetta: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
+  ripeti: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  posta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  attivita: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  calendario: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  orologio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 const ico = (n, extra = '') => `<svg class="ico" viewBox="0 0 24 24" ${extra}>${P[n]}</svg>`;
 
@@ -440,10 +591,10 @@ const settimanaCard = () => {
   </div>`;
 };
 const TABS = [['home', 'Home'], ['banca', 'Conti'], ['torta', 'Analisi'], ['valigia', 'Portafoglio'], ['ingranaggio', 'Altro']];
-const sidebar = (compatta) => `
+const sidebar = (compatta, attiva = 0) => `
   <aside class="sidebar ${compatta ? 'compatta' : ''}" style="${compatta ? '' : 'width:240px'}">
     <div class="logo"><i></i>${compatta ? '' : 'FinanceApp'}</div>
-    ${TABS.map(([i, l], k) => `<div class="voce ${k === 0 ? 'attiva' : ''}">${ico(i)}${compatta ? '' : (k === 0 ? 'Dashboard' : l)}</div>`).join('')}
+    ${TABS.map(([i, l], k) => `<div class="voce ${k === attiva ? 'attiva' : ''}">${ico(i)}${compatta ? '' : (k === 0 ? 'Dashboard' : l)}</div>`).join('')}
     <div class="nuova">${ico('piu')}${compatta ? '' : 'Nuova operazione'}</div>
   </aside>`;
 const intestazioneMobile = () => `
@@ -499,6 +650,274 @@ document.getElementById('dev-pc').innerHTML = `
       ${movimentiCard(3, true)}
     </div>
   </div>`;
+
+// ================= ALTRE SCHERMATE =================
+const telefono = (contenuto, attiva) => `
+  <div class="schermo">
+    <div class="isola"></div>
+    <div class="statusbar"><span>9:41</span><span style="font-size:13px">●●● 100%</span></div>
+    <div class="contenuto">${contenuto}</div>
+    <div class="fab">${ico('piu')}</div>
+    <div class="tabbar">${TABS.map(([i, l], k) => `<div class="${k === attiva ? 'attiva' : ''}">${ico(i, k === attiva ? 'style="stroke-width:2.4"' : '')}${l === 'Portafoglio' ? 'Portaf.' : l}</div>`).join('')}</div>
+    <div class="home-ind"></div>
+  </div>`;
+const finestraPC = (contenuto, attiva) => `
+  <div class="barra-browser"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><div class="url">financeapp.vercel.app</div></div>
+  <div class="schermo">${sidebar(false, attiva)}<div class="area">${contenuto}</div></div>`;
+const tablet = (contenuto, attiva) => `<div class="schermo">${sidebar(true, attiva)}<div class="area">${contenuto}</div></div>`;
+const titoloGrande = (t, sotto, destra = '') => `<div class="titolo-pagina"><div><h1>${t}</h1>${sotto ? `<p>${sotto}</p>` : ''}</div>${destra}</div>`;
+const titoloMobile = (t, destra = `<span class="tondo">${ico('piu')}</span>`) => `<div class="titolo-mobile"><h1>${t}</h1>${destra}</div>`;
+const card = (titolo, link, corpo, stile = '') => `<div class="card" style="${stile}"><div class="titolo-card"><h3>${titolo}</h3>${link ? `<a>${link}</a>` : ''}</div>${corpo}</div>`;
+
+// Linea con area sfumata da una serie di valori
+function grafico(valori, w, h, colore, id) {
+  const min = Math.min(...valori), max = Math.max(...valori);
+  const pt = valori.map((v, i) => [i / (valori.length - 1) * w, h - 6 - (v - min) / (max - min || 1) * (h - 16)]);
+  const d = pt.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const [ux, uy] = pt[pt.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colore}" stop-opacity=".35"/><stop offset="1" stop-color="${colore}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${d} L${w},${h} L0,${h} Z" fill="url(#${id})"/>
+    <path d="${d}" fill="none" stroke="${colore}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${ux}" cy="${uy}" r="4.5" fill="${colore}" stroke="#14142C" stroke-width="2"/>
+  </svg>`;
+}
+
+// ---------- CONTI ----------
+const conti = [
+  { nome: 'Conto BPER', tipo: 'Principale', saldo: 14820.55, col: '#6AA2FF' },
+  { nome: 'Conto cointestato', tipo: 'Spese di casa', saldo: 3180.4, col: '#F59BB1', badge: 'Cointestato · 50%' },
+  { nome: 'Conto deposito', tipo: 'Risparmi', saldo: 5600, col: '#4FC7AC' },
+  { nome: 'Carta prepagata', tipo: 'Spese online', saldo: 749.05, col: '#F5D565' },
+];
+const carta = c => `
+  <div class="carta" style="background:${c.col}">
+    <span class="cerchi"></span>
+    ${c.badge ? `<span class="badge">${c.badge}</span>` : ''}
+    <div><small>${c.tipo}</small><b>${c.nome}</b></div>
+    <div class="saldo">${euro(c.saldo)}</div>
+  </div>`;
+function calendario() {
+  const nomi = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+  const eventi = { 1: ['#4FC7AC'], 5: ['#F59BB1'], 10: ['#6AA2FF', '#FF7A6B'], 15: ['#4FC7AC'], 23: ['#FF7A6B'], 26: ['#F5D565'], 31: ['#F59BB1', '#BF5AF2'] };
+  let celle = nomi.map(n => `<div class="gs">${n}</div>`).join('');
+  celle += '<div class="g vuoto"></div>'; // dicembre 2026 inizia di martedì
+  for (let g = 1; g <= 31; g++) {
+    const cls = g === 20 ? 'oggi' : g === 23 ? 'sel' : '';
+    celle += `<div class="g ${cls}">${g}<span class="punti">${(eventi[g] || []).map(c => `<i style="background:${g === 23 ? '#17153D' : c}"></i>`).join('')}</span></div>`;
+  }
+  return `<div class="calendario">${celle}</div>`;
+}
+const anello = (pct, colore, testo, sotto) => {
+  const c = 2 * Math.PI * 40;
+  return `<div class="anello"><svg viewBox="0 0 96 96" width="96" height="96"><circle cx="48" cy="48" r="40" stroke="#1D1D3B" stroke-width="10" fill="none"/><circle cx="48" cy="48" r="40" stroke="${colore}" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 48 48)"/></svg><b>${testo}<small>${sotto}</small></b></div>`;
+};
+const mutuoCard = () => card('Mutuo casa', 'Simula', `
+  <div class="mutuo">
+    ${anello(0.38, '#ABA9FF', '38%', 'rimborsato')}
+    <div class="dati-mutuo">
+      <div><span>Debito residuo</span><em>${euroTondo(118400)}</em></div>
+      <div><span>Rata mensile</span><em>${euroTondo(612)}</em></div>
+      <div><span>Fine</span><em>mar 2047</em></div>
+      <div><span>Rimborso 730</span><em style="color:var(--green)">${euroTondo(760)}</em></div>
+    </div>
+  </div>`);
+const giornoSel = () => `
+  <div class="lista" style="margin-top:12px">
+    <div class="elemento"><span class="icona-cat" style="background:#FF7A6B22;color:#FF7A6B">${ico('casa')}</span><div class="testo"><b>Rata mutuo</b><small>Mercoledì 23 · Conto BPER</small></div><div class="importo neg">${euro(-612.4)}</div></div>
+  </div>`;
+const proiezioneCard = () => card('Saldo tra 30 giorni', '30 · 60 gg', `
+  <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="num" style="font-size:24px;font-weight:800">${euroTondo(23180)}</div><small style="color:var(--txt2);font-size:12px">dopo 7 addebiti previsti</small></div><span class="delta" style="background:rgba(255,122,107,.14);color:var(--coral)">−€ 1.170</span></div>
+  <div style="margin-top:10px">${grafico([24350, 24300, 23720, 23690, 23650, 23040, 25190, 25100, 24480, 23950, 23180], 500, 90, '#6AA2FF', 'gp1')}</div>`);
+
+document.getElementById('dev-conti-iphone').innerHTML = telefono(`
+  ${titoloMobile('Conti')}
+  <div style="margin:-6px 0 12px"><small style="color:var(--txt2);font-size:13px;font-weight:600">Liquidità totale</small><div class="num" style="font-size:30px;font-weight:800">${euro(24350)}</div></div>
+  <div class="carte">${conti.slice(0, 2).map(carta).join('')}</div>
+  <div class="segmentato"><span>Elenco</span><span class="on">Calendario</span><span>Mutuo</span></div>
+  ${card('Dicembre 2026', '', calendario() + giornoSel())}
+`, 1);
+
+document.getElementById('dev-conti-ipad').innerHTML = tablet(`
+  ${titoloGrande('Conti', `Liquidità totale ${euroTondo(24350)} · 4 conti`, `<span class="nuova" style="background:var(--lav);color:#17153D;border-radius:99px;padding:11px 18px;font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center">${ico('piu', 'style="width:16px;height:16px"')}Nuovo conto</span>`)}
+  <div class="griglia" style="grid-template-columns:1.15fr 1fr;align-items:start">
+    <div class="griglia">
+      <div class="griglia" style="grid-template-columns:1fr 1fr">${conti.map(carta).join('')}</div>
+      ${proiezioneCard()}
+    </div>
+    <div class="griglia">
+      ${card('Scadenzario · dicembre', 'Elenco', calendario() + giornoSel())}
+      ${mutuoCard()}
+    </div>
+  </div>`, 1);
+
+// ---------- ANALISI ----------
+const categorieMese = [
+  { nome: 'Casa', col: '#FF7A6B', v: 610 }, { nome: 'Spesa', col: '#45DE9C', v: 312 }, { nome: 'Ristoranti', col: '#F59BB1', v: 168 },
+  { nome: 'Bollette', col: '#F5D565', v: 142 }, { nome: 'Trasporti', col: '#6AA2FF', v: 74 }, { nome: 'Svago', col: '#BF5AF2', v: 306 },
+];
+const totCat = categorieMese.reduce((s, c) => s + c.v, 0);
+function ciambella(dim = 210) {
+  const r = 80, c = 2 * Math.PI * r, gap = 6;
+  let acc = 0;
+  const archi = categorieMese.map(x => {
+    const l = x.v / totCat * c;
+    const a = `<circle cx="105" cy="105" r="${r}" fill="none" stroke="${x.col}" stroke-width="26" stroke-dasharray="${Math.max(0, l - gap)} ${c}" stroke-dashoffset="${-acc}" transform="rotate(-90 105 105)" stroke-linecap="butt"/>`;
+    acc += l; return a;
+  }).join('');
+  return `<div class="ciambella" style="width:${dim}px;height:${dim}px"><svg viewBox="0 0 210 210" width="${dim}" height="${dim}">${archi}</svg><div class="centro"><small>Uscite dicembre</small><b class="num">€ ${migliaia(totCat)}</b><small style="color:var(--green)">−8% su novembre</small></div></div>`;
+}
+const listaCategorie = (n = 6) => `<div class="lista">${categorieMese.slice(0, n).map(x => `
+  <div class="elemento" style="flex-wrap:wrap">
+    <span style="width:10px;height:10px;border-radius:50%;background:${x.col}"></span>
+    <div class="testo"><b>${x.nome}</b></div>
+    <div class="importo">${euroTondo(-x.v)}<small>${Math.round(x.v / totCat * 100)}%</small></div>
+    <div class="barra" style="flex-basis:100%;margin-top:2px"><i style="width:${x.v / categorieMese[0].v * 100}%;background:${x.col}"></i></div>
+  </div>`).join('')}</div>`;
+const cashflowCard = () => {
+  const mesi = [['Lug', 2350, 1980], ['Ago', 2350, 2410], ['Set', 2480, 1760], ['Ott', 2350, 1690], ['Nov', 2900, 1840], ['Dic', 2480, 1612]];
+  return card('Flusso di cassa', '6 mesi', `
+    <div class="cashflow">${mesi.map(([m, e, u], i) => `<div class="m"><div class="coppia-barre"><i style="height:${e / 3000 * 100}%;background:${i === 5 ? '#45DE9C' : '#45DE9C88'}"></i><i style="height:${u / 3000 * 100}%;background:${i === 5 ? '#FF7A6B' : '#FF7A6B88'}"></i></div><small>${m}</small></div>`).join('')}</div>
+    <div style="display:flex;gap:14px;margin-top:10px;font-size:12px;color:var(--txt2)"><span style="color:var(--green)">● Entrate</span><span style="color:var(--coral)">● Uscite</span><span style="margin-left:auto">Risparmio medio <b style="color:var(--txt)">€ 552/mese</b></span></div>`);
+};
+const patrimonioCard = () => card('Patrimonio nel tempo', '1 anno', `
+  <div style="display:flex;justify-content:space-between;align-items:flex-end"><div class="num" style="font-size:24px;font-weight:800">${euroTondo(totale)}</div><span class="delta">+€ 9.840 in un anno</span></div>
+  <div style="margin-top:10px">${grafico([52500, 53200, 53900, 53100, 54800, 56200, 55900, 57600, 58800, 59400, 61066, 62350], 500, 150, '#ABA9FF', 'gp2')}</div>
+  <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--txt2);margin-top:4px"><span>gen</span><span>apr</span><span>lug</span><span>ott</span><span>dic</span></div>`);
+const regolaCard = () => card('Regola 50 / 30 / 20', 'Dicembre', `
+  <div class="regola"><i style="width:46%;background:#6AA2FF"></i><i style="width:19%;background:#F59BB1"></i><i style="width:35%;background:#45DE9C"></i></div>
+  <div class="voci-regola">
+    <div><small><i style="background:#6AA2FF"></i>Bisogni</small><b>46%</b><em>obiettivo 50%</em></div>
+    <div><small><i style="background:#F59BB1"></i>Desideri</small><b>19%</b><em>obiettivo 30%</em></div>
+    <div><small><i style="background:#45DE9C"></i>Risparmio</small><b>35%</b><em>obiettivo 20%</em></div>
+  </div>`);
+const bannerReport = () => `<div class="banner-report"><span class="icona-cat">${ico('report')}</span><div><b>Report di novembre</b><small>Pronto, con il commento dell'AI</small></div><span class="btn-piccolo">Apri</span></div>`;
+
+document.getElementById('dev-analisi-iphone').innerHTML = telefono(`
+  ${titoloMobile('Analisi', `<span class="tondo">${ico('calendario')}</span>`)}
+  <div class="pillole"><span class="on">Categorie</span><span>Flusso</span><span>Patrimonio</span><span>Budget</span><span>50/30/20</span></div>
+  <div class="mese-sel"><i>${ico('indietro', 'style="width:16px;height:16px"')}</i>Dicembre 2026<i>${ico('freccia', 'style="width:16px;height:16px"')}</i></div>
+  ${ciambella(200)}
+  <div class="card" style="padding:6px 16px">${listaCategorie(3)}</div>
+  <div style="height:12px"></div>
+  ${bannerReport()}
+`, 2);
+
+document.getElementById('dev-analisi-pc').innerHTML = finestraPC(`
+  ${titoloGrande('Analisi', 'Dicembre 2026', `<div class="pillole" style="margin:0"><span class="on">Panoramica</span><span>Categorie</span><span>Flusso</span><span>Patrimonio</span><span>Budget</span><span>50/30/20</span></div>`)}
+  <div class="griglia" style="grid-template-columns:1fr 1.25fr 1fr;align-items:start">
+    <div class="griglia">${card('Dove vanno i soldi', 'Dettagli', ciambella(190) + listaCategorie(4))}</div>
+    <div class="griglia">${cashflowCard()}${patrimonioCard()}</div>
+    <div class="griglia">${saluteCard()}${regolaCard()}${bannerReport()}</div>
+  </div>`, 2);
+
+// ---------- PORTAFOGLIO ----------
+const etf = [
+  { t: 'VWCE', nome: 'Vanguard FTSE All-World', q: 152.4, pmc: 104.2, prezzo: 121.6, col: '#4FC7AC' },
+  { t: 'SWDA', nome: 'iShares Core MSCI World', q: 88, pmc: 82.1, prezzo: 95.3, col: '#6AA2FF' },
+  { t: 'EIMI', nome: 'iShares Core MSCI EM IMI', q: 120, pmc: 30.4, prezzo: 33.9, col: '#F5D565' },
+  { t: 'AGGH', nome: 'iShares Core Global Aggregate Bond', q: 60, pmc: 5.2, prezzo: 5.05, col: '#F59BB1' },
+];
+const rigaETF = (e, tabella = false) => {
+  const val = e.q * e.prezzo, g = (e.prezzo - e.pmc) / e.pmc * 100;
+  return `<div class="elemento">
+    <span class="ticker" style="background:${e.col}">${e.t}</span>
+    <div class="testo"><b>${e.nome}</b><small>${String(e.q).replace('.', ',')} quote · PMC € ${e.pmc.toFixed(2).replace('.', ',')}</small></div>
+    ${tabella ? `<div class="cella" style="width:110px;text-align:right;font-size:13px;color:var(--txt2)">€ ${e.prezzo.toFixed(2).replace('.', ',')}</div>` : ''}
+    <div class="importo">${euroTondo(val)}<small style="color:${g >= 0 ? 'var(--green)' : 'var(--coral)'};font-weight:700">${g >= 0 ? '+' : ''}${g.toFixed(1).replace('.', ',')}%</small></div>
+  </div>`;
+};
+const valoreETFCard = (h = 120) => `<div class="card valore-etf">
+  <small style="color:var(--txt2);font-size:13px;font-weight:600">Valore ETF</small>
+  <div class="totale">${euro(31800)}</div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:var(--txt2)"><span class="delta">+€ 4.120 · +14,9%</span>dal primo acquisto</div>
+  <div style="margin-top:12px">${grafico([24100, 24600, 24300, 25500, 26800, 26200, 27900, 28600, 28100, 29700, 30900, 31800], 500, h, '#4FC7AC', 'gp' + h)}</div>
+  <div class="periodi"><span>1M</span><span>6M</span><span class="on">1A</span><span>Tutto</span></div>
+</div>`;
+const rebalCard = () => card('Ribilanciamento PAC', 'Con AI', `<div class="rebal">
+  ${[['VWCE', 58, 60, '#4FC7AC', '€ 180'], ['SWDA', 26, 20, '#6AA2FF', '€ 60'], ['EIMI', 13, 15, '#F5D565', '€ 45'], ['AGGH', 3, 5, '#F59BB1', '€ 15']].map(([t, r, o, c, pac]) => `
+    <div class="riga"><b>${t}</b><div class="doppia"><i style="width:${r}%;background:${c}"></i><em style="left:${o}%"></em></div><span>${pac}</span></div>`).join('')}
+  <div style="font-size:12px;color:var(--txt2);margin-top:6px">Barra = peso reale · tacca bianca = obiettivo · a destra il PAC mensile proposto</div>
+</div>`);
+const collezione = [
+  { nome: 'Charizard Base Set', sotto: 'Pokémon · +62%', val: 1450, a: '#F5D565', b: '#FF7A6B' },
+  { nome: 'Booster box Neo Genesis', sotto: 'Magic · +8%', val: 320, a: '#BF5AF2', b: '#6AA2FF' },
+  { nome: 'Lego 10179 Falcon', sotto: 'Lego · +140%', val: 2100, a: '#6AA2FF', b: '#4FC7AC' },
+  { nome: 'Rolex Datejust', sotto: 'Orologi · +21%', val: 2330, a: '#45DE9C', b: '#F5D565' },
+];
+const tessere = (n = 4) => `<div class="tessere">${collezione.slice(0, n).map(c => `<div class="tessera"><div class="img" style="background:linear-gradient(135deg, ${c.a}, ${c.b})"></div><b>${c.nome}</b><small>${c.sotto}</small><div class="num" style="font-weight:800;font-size:14px;margin-top:4px">${euroTondo(c.val)}</div></div>`).join('')}</div>`;
+
+document.getElementById('dev-portafoglio-iphone').innerHTML = telefono(`
+  ${titoloMobile('Portafoglio')}
+  <div class="segmentato"><span class="on">ETF</span><span>Collezioni</span><span>Obiettivi</span></div>
+  ${valoreETFCard(100)}
+  <div style="height:12px"></div>
+  <div class="card" style="padding:8px 16px"><div class="lista">${etf.slice(0, 3).map(e => rigaETF(e)).join('')}</div></div>
+`, 3);
+
+document.getElementById('dev-portafoglio-pc').innerHTML = finestraPC(`
+  ${titoloGrande('Portafoglio', `ETF ${euroTondo(31800)} · Collezioni ${euroTondo(6200)} · 4 obiettivi`, `<div class="segmentato" style="margin:0;width:340px"><span class="on">ETF</span><span>Collezioni</span><span>Obiettivi</span></div>`)}
+  <div class="griglia" style="grid-template-columns:1.3fr 1fr;align-items:start">
+    <div class="griglia">${valoreETFCard(170)}${card('I tuoi ETF', 'Nuovo ETF', `<div class="lista">${etf.map(e => rigaETF(e, true)).join('')}</div>`)}</div>
+    <div class="griglia">${rebalCard()}${card('Collezioni', 'Rivaluta in serie', tessere(4))}</div>
+  </div>`, 3);
+
+// ---------- ALTRO ----------
+const riga = (q, col, testo, destra = `<span class="v">${ico('freccia', 'style="width:16px;height:16px;opacity:.5"')}</span>`, sel = '') => `<div class="r ${sel}"><span class="q" style="background:${col}">${ico(q)}</span>${testo}${destra}</div>`;
+const val = (t) => `<span class="v">${t}${ico('freccia', 'style="width:16px;height:16px;opacity:.5"')}</span>`;
+const gruppiAltro = (selAutomazioni = false) => `
+  <div class="gruppo"><div class="profilo"><span class="avatar">F</span><div><b style="font-size:17px">Il tuo account</b><div style="font-size:13px;color:var(--txt2)">Sincronizzato su iPhone, iPad e PC</div></div></div></div>
+  <div class="gruppo-titolo">Gestione</div>
+  <div class="gruppo">
+    ${riga('etichetta', '#FF7A6B', 'Categorie', val('14'))}
+    ${riga('ripeti', '#6E6BF5', 'Automazioni', val('8 attive'), selAutomazioni ? 'sel' : '')}
+    ${riga('calendario', '#BF5AF2', 'Scadenze irregolari', val('3'))}
+    ${riga('posta', '#E0A100', 'Bollette dalle email', val('Attivo'))}
+  </div>
+  <div class="gruppo-titolo">Dati</div>
+  <div class="gruppo">
+    ${riga('nuvola', '#3D8BFF', 'Backup', val('3 dic'))}
+    ${riga('carica', '#2EAE7A', 'Importa estratto conto')}
+    ${riga('scarica', '#2EAE7A', 'Esporta per Excel')}
+  </div>
+  <div class="gruppo-titolo">Sicurezza</div>
+  <div class="gruppo">
+    ${riga('lucchetto', '#8E8E93', 'Blocco con PIN', '<span class="interr"></span>')}
+    ${riga('volto', '#2EAE7A', 'Face ID', '<span class="interr"></span>')}
+    ${riga('orologio', '#8E8E93', 'Blocco automatico', val('1 min'))}
+  </div>`;
+const gruppiAltro2 = () => `
+  <div class="gruppo-titolo">Assistente e avvisi</div>
+  <div class="gruppo">
+    ${riga('scintilla', '#6E6BF5', 'Gemini (AI)', val('Collegato'))}
+    ${riga('campana', '#FF5A4F', 'Notifiche', '<span class="interr"></span>')}
+    ${riga('attivita', '#8E8E93', 'Diagnostica', val('0 errori'))}
+  </div>`;
+const automazioni = [
+  { nome: 'Stipendio', sotto: 'Mensile · il 27 · Conto BPER', imp: 2150, ico: 'giu', col: '#45DE9C', on: true },
+  { nome: 'Rata mutuo', sotto: 'Mensile · il 23 · Conto BPER', imp: -612.4, ico: 'casa', col: '#FF7A6B', on: true },
+  { nome: 'PAC VWCE', sotto: 'Mensile · il 15 · collegato all\'ETF', imp: -180, ico: 'valigia', col: '#4FC7AC', on: true },
+  { nome: 'Netflix', sotto: 'Mensile · il 31 · Carta', imp: -13.99, ico: 'tv', col: '#F59BB1', on: true },
+  { nome: 'Assicurazione auto', sotto: 'Annuale · 10 mar · Conto BPER', imp: -480, ico: 'auto', col: '#6AA2FF', on: false },
+];
+
+document.getElementById('dev-altro-iphone').innerHTML = telefono(`
+  ${titoloMobile('Altro', '')}
+  ${gruppiAltro()}
+`, 4);
+
+document.getElementById('dev-altro-ipad').innerHTML = tablet(`
+  <div class="griglia" style="grid-template-columns:360px 1fr;align-items:start;gap:24px">
+    <div><h1 style="font-size:30px;font-weight:800;margin-bottom:14px">Altro</h1>${gruppiAltro(true)}${gruppiAltro2()}</div>
+    <div>
+      ${titoloGrande('Automazioni', '8 attive · il prossimo addebito è la rata del mutuo, mercoledì', `<span style="background:var(--lav);color:#17153D;border-radius:99px;padding:11px 18px;font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center">${ico('piu', 'style="width:16px;height:16px"')}Nuova</span>`)}
+      <div class="card" style="padding:6px 18px"><div class="lista">${automazioni.map(a => `
+        <div class="elemento"><span class="icona-cat" style="background:${a.col}22;color:${a.col}">${ico(a.ico)}</span><div class="testo"><b>${a.nome}</b><small>${a.sotto}</small></div><div class="importo ${a.imp > 0 ? 'pos' : 'neg'}" style="margin-right:12px">${euro(a.imp, true)}</div><span class="interr ${a.on ? '' : 'off'}" style="margin-left:0"></span></div>`).join('')}
+      </div></div>
+      <div style="height:16px"></div>
+      ${card('Spese fisse al mese', '', `<div style="display:flex;justify-content:space-between;align-items:flex-end"><div class="num" style="font-size:24px;font-weight:800">${euroTondo(-846)}</div><small style="color:var(--txt2);font-size:12px">34% delle entrate</small></div><div class="segmenti" style="margin-top:12px"><i style="width:72%;background:#FF7A6B"></i><i style="width:21%;background:#4FC7AC"></i><i style="width:2%;background:#F59BB1"></i><i style="width:5%;background:#6AA2FF"></i></div>`)}
+    </div>
+  </div>`, 4);
 
 // ---------- Ridimensiona le cornici per stare nella pagina (anche da iPhone) ----------
 function adatta() {
