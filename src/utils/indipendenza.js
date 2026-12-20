@@ -25,10 +25,14 @@ const RE_MUTUO = /mutuo/i;
  *   di spese (mediana, minimo 1.000 €) è una tantum, tranne nelle categorie con un'automazione (`categorieFisse`): non dice quanto spendi di solito, quindi resta fuori
  *   da spese e risparmio (il suo effetto è già nel patrimonio di oggi). Lo stesso per le entrate oltre la
  *   soglia da categorie occasionali o anomale rispetto al loro importo tipico (vedi `entrataStraordinaria`). Con `includiStraordinarie` si conta.
+ * - Scelte dell'utente (preferenza sincronizzata `_straordinari`, per id del movimento): `esclusi` restano
+ *   sempre fuori, `inclusi` contano sempre come normali.
  * @returns {{ entrate, spese, mutuo, risparmio, mesi, perCategoria: [{ nome, totale, tipo }],
- *   straordinarie: [{ data, nome, importo, nota }], totaleStraordinarie, soglia }}
+ *   straordinarie: [{ id, data, nome, importo, nota, stato: 'da-decidere'|'esclusa'|'inclusa' }], totaleStraordinarie, soglia }}
  */
-export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(), categorieRisparmio = new Set(), { includiStraordinarie = false, categorieFisse = new Set() } = {}) {
+export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(), categorieRisparmio = new Set(), { includiStraordinarie = false, categorieFisse = new Set(), scelte = { esclusi: [], inclusi: [] } } = {}) {
+  const esclusi = new Set(scelte?.esclusi || []);
+  const inclusi = new Set(scelte?.inclusi || []);
   const fine = new Date(oggi.getFullYear(), oggi.getMonth(), 1); // inizio del mese corrente (escluso)
   const inizio = new Date(fine.getFullYear() - 1, fine.getMonth(), 1);
   const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -94,12 +98,15 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(),
     mesi.add(tx.data.slice(0, 7));
     const spesa = diSpesa(tx.categoria_id);
     // Le spese con un'automazione (assicurazioni, bollo, mutuo…) sono ricorrenti anche se grandi
-    const straordinaria = spesa
+    const rilevata = spesa
       ? Math.abs(imp) >= soglia && !categorieFisse.has(tx.categoria_id) && !RE_MUTUO.test(n)
       : imp > 0 && entrataStraordinaria(tx, imp);
-    if (straordinaria) {
-      straordinarie.push({ data: tx.data, nome: n, importo: imp, nota: String(tx.nota || '').slice(0, 80) });
-      if (!includiStraordinarie) continue;
+    // La scelta dell'utente vince sul rilevamento: "Escludi" (sempre fuori) o "È normale" (sempre dentro)
+    const sceltaEsclusa = tx.id != null && esclusi.has(tx.id);
+    const sceltaInclusa = tx.id != null && inclusi.has(tx.id);
+    if (rilevata || sceltaEsclusa) {
+      straordinarie.push({ id: tx.id ?? null, data: tx.data, nome: n, importo: imp, nota: String(tx.nota || '').slice(0, 80), stato: sceltaEsclusa ? 'esclusa' : sceltaInclusa ? 'inclusa' : 'da-decidere' });
+      if (!includiStraordinarie && !sceltaInclusa) continue;
     }
     if (spesa) {
       spese -= imp; // le entrate della categoria (rimborsi, vendite) riducono la spesa
@@ -114,7 +121,7 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(),
   straordinarie.sort((x, y) => Math.abs(y.importo) - Math.abs(x.importo));
   return {
     entrate: arrot(entrate), spese: arrot(Math.max(0, spese)), mutuo: arrot(Math.max(0, mutuo)), risparmio: arrot(entrate - Math.max(0, spese)), mesi: mesi.size,
-    perCategoria, straordinarie, totaleStraordinarie: arrot(straordinarie.reduce((t, x) => t - x.importo, 0)), soglia: arrot(soglia)
+    perCategoria, straordinarie, totaleStraordinarie: arrot(straordinarie.filter(x => x.stato !== 'inclusa').reduce((t, x) => t - x.importo, 0)), soglia: arrot(soglia)
   };
 }
 
@@ -293,4 +300,20 @@ export function validaValutazioneIndipendenza(risposta) {
   const dubbi = (Array.isArray(dubbiGrezzi) ? dubbiGrezzi : typeof dubbiGrezzi === 'string' ? [dubbiGrezzi] : [])
     .map(x => testo(x, 300)).filter(Boolean).slice(0, 3);
   return { giudizio, traguardo, leve, dubbi };
+}
+
+// Scelte sui movimenti straordinari (preferenza sincronizzata): { esclusi: [id], inclusi: [id] }
+export const CHIAVE_STRAORDINARI = 'finance_app_straordinari';
+export function normalizzaScelte(v) {
+  const lista = (x) => (Array.isArray(x) ? [...new Set(x.filter(i => typeof i === 'string' || typeof i === 'number'))] : []);
+  return { esclusi: lista(v?.esclusi), inclusi: lista(v?.inclusi) };
+}
+/** Nuova scelta per un movimento: 'esclusa' | 'inclusa' | null (torna automatico). */
+export function cambiaScelta(scelte, id, stato) {
+  const s = normalizzaScelte(scelte);
+  const esclusi = s.esclusi.filter(x => x !== id);
+  const inclusi = s.inclusi.filter(x => x !== id);
+  if (stato === 'esclusa') esclusi.push(id);
+  if (stato === 'inclusa') inclusi.push(id);
+  return { esclusi, inclusi };
 }

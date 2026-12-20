@@ -61,6 +61,22 @@ verifica('piccola entrata occasionale sotto soglia: ordinaria', !f4.straordinari
 const f5 = I.flussoAnnuo([...tx4, { data: '2026-09-05', importo: 9000, categoria_id: 1, nota: 'Premio' }], cat4, new Date(2027, 0, 15));
 verifica('entrata più del doppio del tipico nella categoria: straordinaria', f5.straordinarie.some(s => s.importo === 9000));
 
+console.log('Scelte ricordate');
+const tx6 = tx4.map((t, i) => ({ ...t, id: `t${i}` }));
+const auto = tx6.find(t => t.importo === -22000).id;
+const vendita = tx6.find(t => t.importo === 15000).id;
+const benzina = tx6.find(t => t.importo === -100).id;
+const g0 = I.flussoAnnuo(tx6, cat4, new Date(2027, 0, 15));
+verifica('senza scelte: da decidere', g0.straordinarie.every(s => s.stato === 'da-decidere'));
+let sc6 = I.cambiaScelta(null, auto, 'esclusa');
+sc6 = I.cambiaScelta(sc6, vendita, 'inclusa');
+const g1 = I.flussoAnnuo(tx6, cat4, new Date(2027, 0, 15), new Set(), { scelte: sc6 });
+verifica('esclusa resta fuori, inclusa conta', g1.straordinarie.find(s => s.id === auto).stato === 'esclusa' && g1.straordinarie.find(s => s.id === vendita).stato === 'inclusa' && g1.entrate === g0.entrate + 15000);
+const g2 = I.flussoAnnuo(tx6, cat4, new Date(2027, 0, 15), new Set(), { scelte: I.cambiaScelta(sc6, benzina, 'esclusa') });
+verifica('si può escludere anche un movimento non rilevato', g2.spese === g1.spese - 100 && g2.straordinarie.some(s => s.id === benzina));
+verifica('tornare automatico toglie la scelta', JSON.stringify(I.cambiaScelta(sc6, auto, null)) === JSON.stringify({ esclusi: [], inclusi: [vendita] }));
+verifica('scelte rovinate → vuote', JSON.stringify(I.normalizzaScelte('x')) === '{"esclusi":[],"inclusi":[]}');
+
 console.log('Fine del mutuo');
 verifica('stipula 2024 + 30 anni = 2054', I.annoFineMutuo({ dataStipula: '2024-06-01', durataAnni: '30' }) === 2054);
 verifica('dati mancanti → null', I.annoFineMutuo({}) === null);

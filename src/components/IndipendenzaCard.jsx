@@ -11,6 +11,8 @@ import { leggiConfigFondo, ultimaFotografia } from '../utils/fondoPensione';
 import { ultimoEstratto } from '../utils/estrattoFondo';
 import { rataMutuoPersonale } from '../utils/cointestato';
 import { chiamaGeminiJSON } from '../utils/aiAdvisor';
+import { salvaImpostazione } from '../utils/impostazioni';
+import { CHIAVE_STRAORDINARI, normalizzaScelte, cambiaScelta } from '../utils/indipendenza';
 
 const CHIAVE_AI = 'finance_app_ai_indipendenza';
 const RENDIMENTI = [
@@ -31,7 +33,13 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
   const [taglio, setTaglio] = useState(0);
   const [info, setInfo] = useState(false);
   const [mostraCategorie, setMostraCategorie] = useState(false);
-  const [includiStraordinarie, setIncludiStraordinarie] = useState(false);
+  const [scelte, setScelte] = useState(() => normalizzaScelte(leggiJSON(CHIAVE_STRAORDINARI, null)));
+  const [gestisci, setGestisci] = useState(false);
+  const scegli = (id, stato) => {
+    const nuove = cambiaScelta(scelte, id, stato);
+    setScelte(nuove);
+    salvaImpostazione(CHIAVE_STRAORDINARI, JSON.stringify(nuove));
+  };
   const [ai, setAi] = useState(() => leggiJSON(CHIAVE_AI, null));
   const [aiStato, setAiStato] = useState({ caricamento: false, errore: '' });
 
@@ -45,8 +53,8 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
   );
   const categorieFisse = useMemo(() => new Set(speseRicorrenti.filter(s => s.categoria_id).map(s => s.categoria_id)), [speseRicorrenti]);
   const flusso = useMemo(
-    () => flussoAnnuo(transazioni, categorie, new Date(), categorieRisparmio, { includiStraordinarie, categorieFisse }),
-    [transazioni, categorie, categorieRisparmio, includiStraordinarie, categorieFisse]
+    () => flussoAnnuo(transazioni, categorie, new Date(), categorieRisparmio, { categorieFisse, scelte }),
+    [transazioni, categorie, categorieRisparmio, categorieFisse, scelte]
   );
   const configMutuo = useMemo(() => leggiJSON('finance_app_mutuo_config', {}), []);
   const fineMutuo = useMemo(() => annoFineMutuo(configMutuo), [configMutuo]);
@@ -93,7 +101,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
     try {
       const prompt = costruisciPromptIndipendenza({
         eta: eta(annoOggi), patrimonio: base.patrimonio, entrate: flusso.entrate, spese: flusso.spese, risparmio: flusso.risparmio,
-        mutuo, fineMutuo, perCategoria: flusso.perCategoria, straordinarie: includiStraordinarie ? [] : flusso.straordinarie, annoBase: simBase.anno, rendimento, prelievo,
+        mutuo, fineMutuo, perCategoria: flusso.perCategoria, straordinarie: flusso.straordinarie.filter(x => x.stato !== 'inclusa'), annoBase: simBase.anno, rendimento, prelievo,
         obiettivo: simBase.obiettivoOggi, fondo: fondo.dati, scenari: ipotesi
       });
       const grezza = await chiamaGeminiJSON(prompt, undefined, { temperature: 0.3 });
@@ -196,25 +204,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
             <p className={`cifra text-sm font-bold ${flusso.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{euro(Math.round(flusso.risparmio / 12))}</p>
           </div>
         </div>
-        {flusso.straordinarie.length > 0 && (
-          <div className="mt-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-1.5">
-            <p className="text-amber-200">
-              {includiStraordinarie ? 'Conto anche' : 'Non conto'} {flusso.straordinarie.length === 1 ? 'un movimento straordinario' : `${flusso.straordinarie.length} movimenti straordinari`} (spese oltre {euro(flusso.soglia)}, cioè più di un mese tipico, ed entrate occasionali o fuori dal normale): non dicono quanto spendi di solito e sono già nel patrimonio di oggi.
-            </p>
-            <div className="divide-y divide-white/5">
-              {flusso.straordinarie.map((x, i) => (
-                <div key={i} className="py-1 flex justify-between gap-3">
-                  <span className="text-zinc-300 truncate">{x.nome}{x.nota ? ` · ${x.nota}` : ''} <span className="text-zinc-500">{x.data.split('-').reverse().join('/')}</span></span>
-                  <span className={`cifra shrink-0 ${x.importo < 0 ? 'text-white' : 'text-emerald-400'}`}>{x.importo > 0 ? '+' : ''}{euro(x.importo)}</span>
-                </div>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-zinc-300 pt-1">
-              <input type="checkbox" checked={includiStraordinarie} onChange={e => setIncludiStraordinarie(e.target.checked)} className="accent-[#ABA9FF]" />
-              Contali come spese normali
-            </label>
-          </div>
-        )}
+        <Straordinarie elenco={flusso.straordinarie} soglia={flusso.soglia} euro={euro} onScegli={scegli} gestisci={gestisci} setGestisci={setGestisci} />
         <button type="button" onClick={() => setMostraCategorie(v => !v)} aria-expanded={mostraCategorie}
           className="mt-2 text-xs text-lavanda font-semibold flex items-center gap-1">
           Cosa conto come spesa e come risparmio <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mostraCategorie ? 'rotate-180' : ''}`} />
@@ -378,5 +368,53 @@ function GraficoIndipendenza({ serie, anno }) {
         <span>{ultimo}</span>
       </div>
     </div>
+  );
+}
+
+// Movimenti straordinari: quelli da decidere in evidenza; quelli già decisi in una riga discreta
+function Straordinarie({ elenco, soglia, euro, onScegli, gestisci, setGestisci }) {
+  const daDecidere = elenco.filter(x => x.stato === 'da-decidere');
+  const decisi = elenco.filter(x => x.stato !== 'da-decidere');
+  const riga = (x, azioni) => (
+    <div key={`${x.id}-${x.data}-${x.importo}`} className="py-1.5 flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-zinc-300 truncate">{x.nome}{x.nota ? ` · ${x.nota}` : ''}</p>
+        <p className="text-[10px] text-zinc-500">{x.data.split('-').reverse().join('/')} · <span className={x.importo < 0 ? 'text-zinc-300' : 'text-emerald-400'}>{x.importo > 0 ? '+' : ''}{euro(x.importo)}</span></p>
+      </div>
+      <div className="flex gap-1.5 shrink-0">{azioni}</div>
+    </div>
+  );
+  const btn = (testo, onClick, primario) => (
+    <button type="button" onClick={onClick} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${primario ? 'bg-lavanda text-inchiostro' : 'bg-zinc-800 text-zinc-300'}`}>{testo}</button>
+  );
+  return (
+    <>
+      {daDecidere.length > 0 && (
+        <div className="mt-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-1.5">
+          <p className="text-amber-200">
+            {daDecidere.length === 1 ? 'Questo movimento sembra straordinario' : `Questi ${daDecidere.length} movimenti sembrano straordinari`} (spese oltre {euro(soglia)} o entrate fuori dal normale): per ora non li conto. Decidi tu e non te lo chiedo più.
+          </p>
+          <div className="divide-y divide-white/5">
+            {daDecidere.map(x => riga(x, x.id != null ? <>{btn('Escludi', () => onScegli(x.id, 'esclusa'), true)}{btn('È normale', () => onScegli(x.id, 'inclusa'))}</> : null))}
+          </div>
+        </div>
+      )}
+      {decisi.length > 0 && (
+        <div className="mt-2 text-xs">
+          <button type="button" onClick={() => setGestisci(v => !v)} aria-expanded={gestisci} className="text-zinc-400 flex items-center gap-1">
+            {decisi.filter(x => x.stato === 'esclusa').length} esclusi come straordinari{decisi.some(x => x.stato === 'inclusa') ? `, ${decisi.filter(x => x.stato === 'inclusa').length} contati come normali` : ''} · <span className="text-lavanda font-semibold">Gestisci</span>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${gestisci ? 'rotate-180' : ''}`} />
+          </button>
+          {gestisci && (
+            <div className="mt-2 rounded-2xl bg-zinc-950/60 px-3 py-1 divide-y divide-white/5">
+              {decisi.map(x => riga(x, <>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full self-center ${x.stato === 'esclusa' ? 'bg-amber-500/15 text-amber-200' : 'bg-zinc-800 text-zinc-400'}`}>{x.stato === 'esclusa' ? 'escluso' : 'normale'}</span>
+                {btn(x.stato === 'esclusa' ? 'Conta' : 'Escludi', () => onScegli(x.id, x.stato === 'esclusa' ? 'inclusa' : 'esclusa'))}
+              </>))}
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }

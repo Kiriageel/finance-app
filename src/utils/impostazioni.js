@@ -24,7 +24,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_divisione_mutuo',
   'finance_app_scadenze_irregolari',
   'finance_app_bollette',
-  'finance_app_fondo_pensione'
+  'finance_app_fondo_pensione',
+  'finance_app_straordinari'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }
