@@ -49,6 +49,18 @@ verifica('stipendio grande non è "straordinario" (categoria di entrata)', !f3.s
 const f3c = I.flussoAnnuo([...tx3, { data: '2026-03-01', importo: -1500, categoria_id: 7 }], [...cat3, { id: 7, nome: 'Assicurazione' }], new Date(2027, 0, 15), new Set(), { categorieFisse: new Set([7]) });
 verifica('spesa annuale con automazione: non straordinaria', !f3c.straordinarie.some(s => s.nome === 'Assicurazione') && f3c.spese === 15520 + 1500);
 
+const cat4 = [...cat3, { id: 8, nome: 'Altre entrate' }];
+const tx4 = [...tx3.filter(t => t.nota !== 'Vendita auto vecchia'),
+  { data: '2026-06-02', importo: 15000, categoria_id: 8, nota: 'Vendita auto vecchia' },
+  { data: '2026-04-02', importo: 300, categoria_id: 8, nota: 'Rimborso spese' },
+  { data: '2026-12-15', importo: 2500, categoria_id: 1, nota: 'Tredicesima' }];
+const f4 = I.flussoAnnuo(tx4, cat4, new Date(2027, 0, 15));
+verifica('vendita in una categoria di entrata: straordinaria', f4.straordinarie.some(s => s.importo === 15000) && f4.entrate === 30000 + 2500 + 300, JSON.stringify({ e: f4.entrate, s: f4.straordinarie }));
+verifica('stipendio e tredicesima restano ordinari', !f4.straordinarie.some(s => s.nome === 'Stipendio'));
+verifica('piccola entrata occasionale sotto soglia: ordinaria', !f4.straordinarie.some(s => s.importo === 300));
+const f5 = I.flussoAnnuo([...tx4, { data: '2026-09-05', importo: 9000, categoria_id: 1, nota: 'Premio' }], cat4, new Date(2027, 0, 15));
+verifica('entrata più del doppio del tipico nella categoria: straordinaria', f5.straordinarie.some(s => s.importo === 9000));
+
 console.log('Fine del mutuo');
 verifica('stipula 2024 + 30 anni = 2054', I.annoFineMutuo({ dataStipula: '2024-06-01', durataAnni: '30' }) === 2054);
 verifica('dati mancanti → null', I.annoFineMutuo({}) === null);

@@ -23,7 +23,8 @@ const RE_MUTUO = /mutuo/i;
  *   (compro un'auto e vendo la vecchia: conta la differenza).
  * - Straordinarie: un singolo movimento di una categoria di spesa grande almeno quanto un mese tipico
  *   di spese (mediana, minimo 1.000 €) è una tantum, tranne nelle categorie con un'automazione (`categorieFisse`): non dice quanto spendi di solito, quindi resta fuori
- *   da spese e risparmio (il suo effetto è già nel patrimonio di oggi). Con `includiStraordinarie` si conta.
+ *   da spese e risparmio (il suo effetto è già nel patrimonio di oggi). Lo stesso per le entrate oltre la
+ *   soglia da categorie occasionali o anomale rispetto al loro importo tipico (vedi `entrataStraordinaria`). Con `includiStraordinarie` si conta.
  * @returns {{ entrate, spese, mutuo, risparmio, mesi, perCategoria: [{ nome, totale, tipo }],
  *   straordinarie: [{ data, nome, importo, nota }], totaleStraordinarie, soglia }}
  */
@@ -60,6 +61,22 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(),
   const mediana = mensili.length ? (mensili.length % 2 ? mensili[(mensili.length - 1) / 2] : (mensili[mensili.length / 2 - 1] + mensili[mensili.length / 2]) / 2) : 0;
   const soglia = Math.max(1000, mediana);
 
+  // Entrate: per ogni categoria di entrata, numero di movimenti e importo tipico (mediana).
+  // Un'entrata è straordinaria se supera la soglia E viene da una categoria occasionale (meno di 6
+  // movimenti in 12 mesi, es. "vendita auto") o è più del doppio del suo importo tipico: stipendio e
+  // tredicesima restano ordinari.
+  const importiEntrata = new Map();
+  for (const tx of nellaFinestra) {
+    const imp = Number(tx.importo) || 0;
+    if (imp > 0 && !isRisparmio(tx) && !diSpesa(tx.categoria_id)) importiEntrata.set(tx.categoria_id, [...(importiEntrata.get(tx.categoria_id) || []), imp]);
+  }
+  const medianaDi = (v) => { const o = [...v].sort((x, y) => x - y); return o.length % 2 ? o[(o.length - 1) / 2] : (o[o.length / 2 - 1] + o[o.length / 2]) / 2; };
+  const entrataStraordinaria = (tx, imp) => {
+    if (imp < soglia) return false;
+    const v = importiEntrata.get(tx.categoria_id) || [];
+    return v.length < 6 || imp > 2 * medianaDi(v);
+  };
+
   let entrate = 0;
   let spese = 0;
   let mutuo = 0;
@@ -77,7 +94,10 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(),
     mesi.add(tx.data.slice(0, 7));
     const spesa = diSpesa(tx.categoria_id);
     // Le spese con un'automazione (assicurazioni, bollo, mutuo…) sono ricorrenti anche se grandi
-    if (spesa && Math.abs(imp) >= soglia && !categorieFisse.has(tx.categoria_id) && !RE_MUTUO.test(n)) {
+    const straordinaria = spesa
+      ? Math.abs(imp) >= soglia && !categorieFisse.has(tx.categoria_id) && !RE_MUTUO.test(n)
+      : imp > 0 && entrataStraordinaria(tx, imp);
+    if (straordinaria) {
       straordinarie.push({ data: tx.data, nome: n, importo: imp, nota: String(tx.nota || '').slice(0, 80) });
       if (!includiStraordinarie) continue;
     }

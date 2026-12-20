@@ -199,7 +199,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
         {flusso.straordinarie.length > 0 && (
           <div className="mt-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-1.5">
             <p className="text-amber-200">
-              {includiStraordinarie ? 'Conto anche' : 'Non conto'} {flusso.straordinarie.length === 1 ? 'un movimento straordinario' : `${flusso.straordinarie.length} movimenti straordinari`} (oltre {euro(flusso.soglia)}, cioè più di un mese tipico di spese): non dicono quanto spendi di solito e sono già nel patrimonio di oggi.
+              {includiStraordinarie ? 'Conto anche' : 'Non conto'} {flusso.straordinarie.length === 1 ? 'un movimento straordinario' : `${flusso.straordinarie.length} movimenti straordinari`} (spese oltre {euro(flusso.soglia)}, cioè più di un mese tipico, ed entrate occasionali o fuori dal normale): non dicono quanto spendi di solito e sono già nel patrimonio di oggi.
             </p>
             <div className="divide-y divide-white/5">
               {flusso.straordinarie.map((x, i) => (
