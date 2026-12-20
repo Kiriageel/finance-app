@@ -1,5 +1,5 @@
 // Controllo lato server delle buste paga inviate dallo script Google (la lettura del PDF avviene nello script:
-// qui arrivano solo mese, netto, data valuta e tredicesima). Puro, testato in test-busta-paga.mjs.
+// qui arrivano solo mese, netto, data valuta, tredicesima e, se c'è, il versamento al fondo pensione). Puro, testato in test-busta-paga.mjs.
 
 /**
  * @param {object} b  { mese: 'YYYY-MM', netto: number, data_valuta: 'YYYY-MM-DD', tredicesima: boolean }
@@ -20,5 +20,22 @@ export function validaBusta(b) {
   if (ms < Date.UTC(a, m - 1, 1) - 10 * 86400000 || ms > Date.UTC(a, m, 0) + 31 * 86400000) {
     return { ok: false, motivo: 'data valuta lontana dal mese di paga' };
   }
-  return { ok: true, busta: { mese, netto: Math.round(netto * 100) / 100, data_valuta: dv, tredicesima: b?.tredicesima === true } };
+  const busta = { mese, netto: Math.round(netto * 100) / 100, data_valuta: dv, tredicesima: b?.tredicesima === true };
+  return { ok: true, busta, fondo: validaFondo(b?.fondo, busta.netto) };
+}
+
+/**
+ * Versamento al fondo pensione del cedolino (facoltativo): null se assente o non plausibile.
+ * Non fa mai scartare la busta.
+ */
+export function validaFondo(f, netto) {
+  if (!f || typeof f !== 'object') return null;
+  const tfr = Number(f.tfr);
+  const contributi = Number(f.contributi);
+  const ded = f.deducibile === null || f.deducibile === undefined ? null : Number(f.deducibile);
+  if (!Number.isFinite(tfr) || !Number.isFinite(contributi) || tfr < 0 || contributi < 0) return null;
+  if (tfr > 10000 || contributi > 10000 || (Number(netto) > 0 && (tfr >= netto || contributi >= netto))) return null;
+  if (ded !== null && (!Number.isFinite(ded) || ded < 0 || ded > contributi + 0.01)) return null;
+  const r = (n) => Math.round(n * 100) / 100;
+  return { tfr: r(tfr), contributi: r(contributi), deducibile: ded === null ? null : r(ded) };
 }

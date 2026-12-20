@@ -183,21 +183,25 @@ function leggiCedolini(thread) {
   return out;
 }
 
+// Il server ignora le buste (e i versamenti al fondo) già ricevuti: reinviare non crea doppioni
+function inviaBuste(buste) {
+  for (let i = 0; i < buste.length; i += 12) {
+    const r = UrlFetchApp.fetch(URL_APP + '/api/stipendi', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + CODICE },
+      payload: JSON.stringify({ buste: buste.slice(i, i + 12) })
+    });
+    console.log('Risposta app: ' + r.getResponseCode() + ' ' + r.getContentText());
+    if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
+  }
+}
+
 function controllaBustePaga() {
   const cedolini = leggiCedolini(GmailApp.search(RICERCA_BUSTE, 0, 100));
   console.log('Cedolini trovati: ' + cedolini.length);
   if (!cedolini.length) return;
   const buste = cedolini.filter(c => c.esito.ok).map(c => c.esito.busta);
-  if (buste.length) {
-    // Il server ignora le buste già ricevute: reinviare non crea doppioni
-    const r = UrlFetchApp.fetch(URL_APP + '/api/stipendi', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { Authorization: 'Bearer ' + CODICE },
-      payload: JSON.stringify({ buste: buste })
-    });
-    console.log('Risposta app: ' + r.getResponseCode() + ' ' + r.getContentText());
-    if (r.getResponseCode() !== 200) throw new Error('FinanceApp: ' + r.getContentText());
-  }
+  if (buste.length) inviaBuste(buste);
   const inviata = etichettaGmail('FinanceApp-busta');
   const scartata = etichettaGmail('FinanceApp-busta-scartata');
   const scartate = [];
@@ -207,6 +211,15 @@ function controllaBustePaga() {
   });
   // Un cedolino non riconosciuto fa fallire l'esecuzione (una volta sola): Google te lo segnala per email.
   if (scartate.length) throw new Error('FinanceApp: buste paga da controllare a mano → ' + scartate.join('; '));
+}
+
+// Rilegge i cedolini degli ultimi 13 mesi (anche quelli già inviati) e li reinvia: serve a recuperare i
+// versamenti al fondo pensione dei mesi passati. Non crea doppioni e non propone stipendi già registrati.
+function recuperaStoricoBuste() {
+  const cedolini = leggiCedolini(GmailApp.search('has:attachment filename:pdf newer_than:400d', 0, 300));
+  const buste = cedolini.filter(c => c.esito.ok).map(c => c.esito.busta);
+  console.log('Cedolini letti: ' + buste.length + ' su ' + cedolini.length + ', con fondo pensione: ' + buste.filter(b => b.fondo).length);
+  if (buste.length) inviaBuste(buste);
 }
 
 // Diagnosi: scegli "diagnosiBustaPaga" e premi Esegui. Non invia nulla e non tocca le etichette:
@@ -225,7 +238,9 @@ function diagnosiBustaPaga() {
       .map(e => e + ': ' + (testo.toLowerCase().indexOf(e.toLowerCase()) >= 0 ? 'sì' : 'NO')).join(', ');
     console.log(nome + ' | etichette Gmail: ' + (t.getLabels().map(l => l.getName()).join(', ') || 'nessuna') +
       ' | testo ' + testo.length + ' caratteri (' + etichette + ') | ' +
-      (esito.ok ? 'LETTO: ' + esito.busta.mese + ', netto ' + esito.busta.netto + ', valuta ' + esito.busta.data_valuta : 'SCARTATO: ' + esito.motivo));
+      (esito.ok ? 'LETTO: ' + esito.busta.mese + ', netto ' + esito.busta.netto + ', valuta ' + esito.busta.data_valuta +
+        (esito.busta.fondo ? ', fondo: TFR ' + esito.busta.fondo.tfr + ', contributi ' + esito.busta.fondo.contributi + ', deducibile ' + esito.busta.fondo.deducibile : ', fondo: non trovato')
+        : 'SCARTATO: ' + esito.motivo));
   })));
   console.log('Cedolini CED_ORD trovati: ' + trovati + (trovati ? '' : ' (controlla che il PDF sia allegato e il nome contenga CED_ORD)'));
 }
@@ -236,6 +251,7 @@ function installa() {
   ScriptApp.newTrigger('controllaBustePaga').timeBased().everyHours(6).create();
   controllaBollette();
   controllaBustePaga();
+  recuperaStoricoBuste();
 }
 `;
 }

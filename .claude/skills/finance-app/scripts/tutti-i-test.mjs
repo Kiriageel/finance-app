@@ -23,7 +23,8 @@ const TEST = [
   ['test-scadenze-irregolari.mjs', url('src/utils')],
   ['test-bollette.mjs', url('.')],
   ['test-proposta-budget.mjs', url('src/utils')],
-  ['test-busta-paga.mjs', url('.')]
+  ['test-busta-paga.mjs', url('.')],
+  ['test-fondo-pensione.mjs', url('.')]
 ];
 
 let falliti = 0;

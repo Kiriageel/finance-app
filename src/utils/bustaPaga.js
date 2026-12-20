@@ -1,7 +1,8 @@
 // Busta paga dalle email: lettura del cedolino (testo del PDF) e movimento dello stipendio.
 // leggiBustaPaga gira DENTRO lo script Google Apps Script dell'utente (copiata con toString() in scriptApps):
 // deve restare autosufficiente (niente import, niente costanti esterne). All'app arrivano solo
-// mese, netto, data valuta e tredicesima: codice fiscale, IBAN e il resto del cedolino restano in Gmail.
+// mese, netto, data valuta, tredicesima e i tre importi del fondo pensione (TFR destinato, contributi,
+// quota deducibile): codice fiscale, IBAN e il resto del cedolino restano in Gmail.
 
 /**
  * Legge un cedolino (testo estratto dal PDF). Scarta invece di indovinare:
@@ -76,10 +77,25 @@ export function leggiBustaPaga(testo, nomeFile) {
   }
   const dataValuta = dv[3] + '-' + dv[2] + '-' + dv[1];
 
-  return {
-    ok: true,
-    busta: { mese, netto: Math.round(scelta.netto * 100) / 100, data_valuta: dataValuta, tredicesima: /tredicesima/i.test(t) }
+  const busta = { mese, netto: Math.round(scelta.netto * 100) / 100, data_valuta: dataValuta, tredicesima: /tredicesima/i.test(t) };
+
+  // Fondo pensione (facoltativo: se le righe mancano o non tornano la busta resta valida, senza "fondo").
+  // Primo importo entro 120 caratteri dall'etichetta.
+  const primo = (etichetta) => {
+    const m = new RegExp(etichetta, 'i').exec(t);
+    if (!m) return null;
+    const x = /(\d{1,3}(?:\.\d{3})*,\d{2})(?![\d,])/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 120));
+    return x ? numero(x[1]) : null;
   };
+  const tfr = primo('TFR dest\\.?\\s*F\\.?P\\.?C\\.?');
+  const contributi = primo('Totale ctr\\.?\\s*F\\.?P\\.?C\\.?');
+  const deducibile = primo('Tot\\.?\\s*ded\\.?\\s*mese\\s*F\\.?P\\.?C\\.?');
+  if (tfr !== null && contributi !== null && tfr < busta.netto && contributi < busta.netto &&
+      (deducibile === null || deducibile <= contributi + 0.01)) {
+    busta.fondo = { tfr, contributi, deducibile };
+  }
+
+  return { ok: true, busta };
 }
 
 // ---------------------------------------------------------------------------

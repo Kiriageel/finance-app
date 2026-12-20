@@ -1,9 +1,11 @@
 // Busta paga dalle email: riceve dallo script Google Apps Script dell'utente i dati già letti dal cedolino.
 //   POST /api/stipendi   Authorization: Bearer <codice dello script> (lo stesso delle bollette)
-//   body: { buste: [{ mese: 'YYYY-MM', netto, data_valuta: 'YYYY-MM-DD', tredicesima }] }   (al massimo 12)
-//   → { ok: true, registrate: n, gia_presenti: n, scartate: [{ mese, motivo }] }
+//   body: { buste: [{ mese: 'YYYY-MM', netto, data_valuta: 'YYYY-MM-DD', tredicesima, fondo?: { tfr, contributi, deducibile } }] }   (al massimo 12)
+//   → { ok: true, registrate: n, gia_presenti: n, fondo: n, scartate: [{ mese, motivo }] }
+// "fondo" (versamento al fondo pensione del mese) va nella tabella fondo_versamenti: facoltativo, e se la
+// migrazione del fondo non è ancora stata eseguita viene ignorato senza far fallire le buste.
 //
-// Il PDF non arriva mai qui: lo script lo legge nell'account Google e manda solo questi quattro dati.
+// Il PDF non arriva mai qui: lo script lo legge nell'account Google e manda solo questi dati.
 // L'entrata NON viene scritta qui: l'app la propone e l'utente la conferma (registra_busta_paga).
 
 import { createHash } from 'node:crypto';
@@ -37,6 +39,7 @@ export default async function handler(req, res) {
     const attivazione = String(tok.created_at).slice(0, 10);
     const scartate = [];
     const righe = new Map();
+    const fondo = new Map();
     for (const b of buste) {
       const esito = validaBusta(b);
       if (!esito.ok) {
@@ -46,6 +49,7 @@ export default async function handler(req, res) {
       const v = esito.busta;
       const storica = v.data_valuta < attivazione;
       righe.set(v.mese, { ...v, user_id: tok.user_id, storica, registrata_il: storica ? tok.created_at : null });
+      if (esito.fondo) fondo.set(v.mese, { ...esito.fondo, mese: v.mese, user_id: tok.user_id });
     }
 
     let registrate = 0;
@@ -58,7 +62,16 @@ export default async function handler(req, res) {
       registrate = data?.length || 0;
     }
 
-    return res.status(200).json({ ok: true, registrate, gia_presenti: righe.size - registrate, scartate });
+    let versamentiFondo = 0;
+    if (fondo.size) {
+      const { data, error } = await db.from('fondo_versamenti')
+        .upsert([...fondo.values()], { onConflict: 'user_id,mese', ignoreDuplicates: true })
+        .select('mese');
+      if (error) console.warn('[stipendi] fondo pensione non salvato:', error.message);
+      else versamentiFondo = data?.length || 0;
+    }
+
+    return res.status(200).json({ ok: true, registrate, gia_presenti: righe.size - registrate, fondo: versamentiFondo, scartate });
   } catch (err) {
     console.error('[stipendi]', err);
     const msg = err?.message || 'Errore del server';
