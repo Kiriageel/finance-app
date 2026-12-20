@@ -766,7 +766,7 @@ export default function App() {
         <PullToRefreshIndicator onRefresh={pullRefresh} isRefreshing={loadingData} />
 
         {/* SIDEBAR DESKTOP */}
-        <aside className="hidden md:flex md:w-20 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-zinc-900/80 border-r border-zinc-800 p-3 lg:p-4">
+        <aside className="hidden md:flex md:w-20 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-zinc-900 border-r border-white/5 p-3 lg:p-4">
           <div className="flex items-center justify-center lg:justify-start gap-3 lg:px-2 py-3 mb-6">
             <img src="/icon-192.png" alt="Logo" className="w-10 h-10 rounded-xl shadow shrink-0" />
             <div className="min-w-0 hidden lg:block">
@@ -786,7 +786,7 @@ export default function App() {
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
                   className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition ${
-                    active ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
+                    active ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:bg-white/5 hover:text-zinc-100'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -800,7 +800,7 @@ export default function App() {
             onClick={() => setShowAddTx(true)}
             title="Nuova operazione"
             aria-label="Nuova operazione"
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition mb-3 active:scale-[0.98]"
+            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-semibold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
           >
             <Plus className="w-5 h-5 shrink-0" /> <span className="hidden lg:inline">Nuova operazione</span>
           </button>
@@ -816,7 +816,7 @@ export default function App() {
         </aside>
 
         {/* CONTENUTO PRINCIPALE */}
-        <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)] md:pb-10">
+        <main className="flex-1 md:pl-20 lg:pl-64 pb-[calc(env(safe-area-inset-bottom,0px)+6.5rem)] md:pb-10">
           <div className="max-w-4xl mx-auto p-4 md:p-8">
             <ErrorBoundary onReset={refresh}>
               <Suspense fallback={<TabFallback />}>
@@ -916,36 +916,36 @@ export default function App() {
           </div>
         </main>
 
-        {/* FLOATING ACTION BUTTON MOBILE */}
-        <button
-          onClick={() => setShowAddTx(true)}
-          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-blue-600 hover:bg-blue-500 text-white rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 active:scale-95 transition"
-          aria-label="Nuova transazione"
-        >
-          <Plus className="w-7 h-7" />
-        </button>
-
-        {/* BOTTOM TAB BAR MOBILE */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 grid grid-cols-5 items-center py-2 px-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
-          {TABS.map(item => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[11px] font-medium transition active:scale-95 ${
-                  active ? 'text-blue-500' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <span className={`absolute -top-2 h-0.5 w-6 rounded-full bg-blue-500 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} />
-                <Icon className="w-5 h-5" />
-                <span className="truncate max-w-full px-0.5">{item.short}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* BARRA INFERIORE MOBILE (stile iOS 26): tab bar flottante in vetro a capsula per navigare
+            e, separato, un cerchio con il "+" per agire (le tab navigano, non eseguono azioni). */}
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-30 flex items-end gap-2 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] pointer-events-none">
+          <nav aria-label="Sezioni" className="vetro pointer-events-auto flex-1 min-w-0 rounded-full p-1 grid grid-cols-5">
+            {TABS.map(item => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-full text-[11px] font-semibold transition-colors ${
+                    active ? 'bg-white/10 text-blue-400' : 'text-zinc-300 active:bg-white/5'
+                  }`}
+                >
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.4 : 2} />
+                  <span className="truncate max-w-full px-0.5 leading-tight">{item.short}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <button
+            onClick={() => setShowAddTx(true)}
+            className="pointer-events-auto shrink-0 w-[60px] h-[60px] rounded-full bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-black/50 border border-white/15 active:scale-95 transition-transform"
+            aria-label="Nuova operazione"
+          >
+            <Plus className="w-7 h-7" strokeWidth={2.4} />
+          </button>
+        </div>
 
         {reportAperto && (
           <Suspense fallback={null}>
@@ -991,11 +991,13 @@ export default function App() {
         <div
           key={toast.id}
           role="status"
-          className={`fixed top-[calc(env(safe-area-inset-top,0px)+1rem)] left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-[70] px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm font-medium animate-in slide-in-from-top ${
-            toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+          className={`vetro fixed top-[calc(env(safe-area-inset-top,0px)+0.75rem)] inset-x-0 mx-auto w-fit max-w-[calc(100vw-2rem)] md:left-auto md:right-4 md:mx-0 md:max-w-sm z-[70] pl-3 pr-4 py-2.5 rounded-[22px] flex items-center gap-2.5 text-[15px] font-semibold text-white animate-in slide-in-from-top ${
+            toast.type === 'error' ? '!border-red-500/40' : ''
           }`}
         >
-          {toast.type === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <Check className="w-4 h-4 shrink-0" />}
+          {toast.type === 'error'
+            ? <span className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shrink-0"><AlertCircle className="w-4 h-4" /></span>
+            : <span className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shrink-0"><Check className="w-4 h-4" strokeWidth={3} /></span>}
           <span className="min-w-0">{toast.msg}</span>
         </div>
       )}

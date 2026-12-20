@@ -396,7 +396,7 @@ export default function ContiTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">I miei conti</h2>
+        <h2 className="titolo-grande">I miei conti</h2>
         <div className="flex bg-zinc-900 border border-zinc-800 p-1 rounded-xl text-xs font-semibold">
           <button
             type="button"

@@ -681,7 +681,7 @@ export default function DashboardTab({
       {/* HEADER DASHBOARD */}
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <h2 className="text-2xl font-bold">Dashboard</h2>
+          <h2 className="titolo-grande">Dashboard</h2>
           {datiDaCache && (
             <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
               <Clock className="w-3 h-3" />
@@ -708,7 +708,7 @@ export default function DashboardTab({
       </div>
 
       {/* CARD PATRIMONIO NETTO */}
-      <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/60 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+      <div className="bg-zinc-900 rounded-3xl p-6">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-zinc-400">Patrimonio netto</span>
           <button
@@ -733,7 +733,7 @@ export default function DashboardTab({
               <span className="text-zinc-500">da inizio mese</span>
             </div>
             <div className="mt-3 -mx-1" title={nascondiDati ? undefined : andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
-              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#34d399' : '#f87171'} />
+              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#30D158' : '#FF453A'} />
               <div className="flex justify-between text-[10px] text-zinc-500 px-1 mt-0.5">
                 <span>{andamento.etichette[0]}</span>
                 <span>oggi</span>

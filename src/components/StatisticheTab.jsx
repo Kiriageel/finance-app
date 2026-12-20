@@ -485,7 +485,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Statistiche & report</h2>
+        <h2 className="titolo-grande">Statistiche & report</h2>
         <button
           type="button"
           onClick={() => window.print()}
@@ -741,7 +741,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                         innerRadius="62%"
                         outerRadius="88%"
                         paddingAngle={0}
-                        stroke="#18181b"
+                        stroke="#1C1C1E"
                         strokeWidth={2}
                         isAnimationActive={false}
                       >
@@ -751,7 +751,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       </Pie>
                       <RechartsTooltip
                         formatter={(v) => formatCurrency(v, nascondiDati)}
-                        contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '12px' }}
+                        contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '12px' }}
                         itemStyle={{ color: '#f4f4f5' }}
                         labelStyle={{ color: '#a1a1aa' }}
                       />
@@ -830,7 +830,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -12, bottom: 0 }} barGap={2} barCategoryGap="22%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2C2C2E" vertical={false} />
                   <XAxis dataKey="label" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
                   <RechartsTooltip
@@ -839,7 +839,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       const ymObj = datiCashFlow.find(d => d.label === lbl);
                       return ymObj?.labelCompleta || lbl;
                     }}
-                    contentStyle={{ backgroundColor: '#09090b', borderColor: '#27272a', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '12px', fontSize: '12px' }}
                     itemStyle={{ color: '#f4f4f5' }}
                     labelStyle={{ color: '#a1a1aa' }}
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
@@ -929,7 +929,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2C2C2E" vertical={false} />
                   <XAxis dataKey="mese" stroke="#71717a" fontSize={12} tickLine={false} />
                   <YAxis
                     stroke="#71717a"
@@ -965,7 +965,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#colorPatrimonio)"
-                    activeDot={{ r: 5, fill: '#3B82F6', stroke: '#18181b', strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#3B82F6', stroke: '#1C1C1E', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>

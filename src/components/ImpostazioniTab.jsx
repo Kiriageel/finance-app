@@ -407,7 +407,7 @@ export default function ImpostazioniTab({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Impostazioni & backup</h2>
+      <h2 className="titolo-grande">Impostazioni & backup</h2>
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
         <button onClick={() => setSezione('categorie')} className="w-full p-4 flex items-center justify-between hover:bg-zinc-800/50 transition">
@@ -1307,7 +1307,7 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="conto" width={100} stroke="#a1a1aa" fontSize={12} />
-                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#1C1C1E', borderColor: '#2C2C2E', borderRadius: '10px' }} itemStyle={{ color: '#f4f4f5' }} labelStyle={{ color: '#a1a1aa' }} />
                 <Bar dataKey="totale" fill="#3B82F6" radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
