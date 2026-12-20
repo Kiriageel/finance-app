@@ -16,10 +16,12 @@ const RE_MUTUO = /mutuo/i;
 
 /**
  * Entrate e spese degli ultimi 12 mesi completi (dalle transazioni "solo la tua quota").
- * Escluse: giroconti e versamenti senza categoria, le categorie di investimento (sono risparmio, non spese).
- * @returns {{ entrate, spese, mutuo, risparmio, mesi }} importi annui; mesi = mesi con movimenti
+ * Escluse: giroconti e versamenti senza categoria. Le categorie di investimento (nome, oppure usate da
+ * un'automazione collegata a un ETF: `categorieRisparmio`) sono risparmio, non spese.
+ * @returns {{ entrate, spese, mutuo, risparmio, mesi, perCategoria: [{ nome, totale, tipo }] }}
+ *   importi annui; tipo = 'entrata' | 'spesa' | 'risparmio'
  */
-export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date()) {
+export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date(), categorieRisparmio = new Set()) {
   const fine = new Date(oggi.getFullYear(), oggi.getMonth(), 1); // inizio del mese corrente (escluso)
   const inizio = new Date(fine.getFullYear() - 1, fine.getMonth(), 1);
   const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -30,13 +32,18 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date())
   let spese = 0;
   let mutuo = 0;
   const mesi = new Set();
+  const perCat = new Map();
   for (const tx of transazioni) {
     if (!tx.categoria_id || !tx.data) continue;
     const m = tx.data.slice(0, 7);
     if (m < da || m >= a) continue;
     const imp = Number(tx.importo) || 0;
-    const nome = nomeCat.get(tx.categoria_id) || '';
-    if (RE_INVESTIMENTO.test(nome)) continue;
+    const nome = nomeCat.get(tx.categoria_id) || 'Senza nome';
+    const risparmio = categorieRisparmio.has(tx.categoria_id) || RE_INVESTIMENTO.test(nome);
+    const tipo = risparmio ? 'risparmio' : imp > 0 ? 'entrata' : 'spesa';
+    const chiave = `${tipo}|${nome}`;
+    perCat.set(chiave, { nome, tipo, totale: (perCat.get(chiave)?.totale || 0) + Math.abs(imp) * (risparmio && imp > 0 ? -1 : 1) });
+    if (risparmio) continue;
     mesi.add(m);
     if (imp > 0) entrate += imp;
     else {
@@ -44,7 +51,18 @@ export function flussoAnnuo(transazioni = [], categorie = [], oggi = new Date())
       if (RE_MUTUO.test(nome)) mutuo += -imp;
     }
   }
-  return { entrate: arrot(entrate), spese: arrot(spese), mutuo: arrot(mutuo), risparmio: arrot(entrate - spese), mesi: mesi.size };
+  const perCategoria = [...perCat.values()].map(c => ({ ...c, totale: arrot(c.totale) })).filter(c => c.totale > 0).sort((x, y) => y.totale - x.totale);
+  return { entrate: arrot(entrate), spese: arrot(spese), mutuo: arrot(mutuo), risparmio: arrot(entrate - spese), mesi: mesi.size, perCategoria };
+}
+
+/**
+ * Parte annua delle spese dovuta al mutuo: dalle categorie col nome "mutuo" se ci sono, altrimenti dalla
+ * rata della configurazione (la tua parte se c'è la divisione), mai oltre le spese.
+ */
+export function mutuoAnnuo(flusso, config = {}, rataPersonale = null) {
+  if (flusso.mutuo > 0) return flusso.mutuo;
+  const rata = rataPersonale || parseFloat(String(config.rataAttuale ?? '').replace(',', '.'));
+  return rata > 0 ? Math.min(flusso.spese, arrot(rata * 12)) : 0;
 }
 
 /** Anno in cui finisce il mutuo (stipula + durata), o null. */
@@ -112,4 +130,69 @@ export function scenari(base, ipotesi) {
     const anniGuadagnati = b.anno !== null && s.anno !== null ? b.anno - s.anno : null;
     return { ...h, anno: s.anno, anniGuadagnati };
   });
+}
+
+// ============================================================
+// Valutazione con Gemini (prompt e controllo della risposta: puri)
+// ============================================================
+
+/** Impronta dei dati: se cambia, la valutazione salvata è da aggiornare. */
+export function improntaIndipendenza(d) {
+  return JSON.stringify([Math.round(d.patrimonio / 500), Math.round(d.spese / 500), Math.round(d.risparmio / 500), d.annoBase, d.rendimento, d.prelievo]);
+}
+
+/**
+ * @param {object} d { eta, patrimonio, entrate, spese, risparmio, mutuo, fineMutuo, perCategoria, annoBase,
+ *   rendimento, prelievo, obiettivo, fondo: { valore, renditaMensileLorda } | null, scenari: [{testo, anno}] }
+ */
+export function costruisciPromptIndipendenza(d) {
+  const e = (v) => `${Math.round(Number(v) || 0).toLocaleString('it-IT')} €`;
+  const cat = (d.perCategoria || []).filter(c => c.tipo === 'spesa').slice(0, 12).map(c => `- ${c.nome}: ${e(c.totale)} l'anno`).join('\n');
+  const risp = (d.perCategoria || []).filter(c => c.tipo === 'risparmio').map(c => `- ${c.nome}: ${e(c.totale)} l'anno`).join('\n') || '- nessuna';
+  const scen = (d.scenari || []).map(s => `- ${s.testo}: ${s.anno ? 'nel ' + s.anno : 'oltre 60 anni'}`).join('\n');
+  return `Sei un pianificatore finanziario italiano, concreto e onesto. Valuta il percorso verso l'indipendenza finanziaria di una persona.
+Rispondi in italiano, con frasi brevi e semplici, senza gergo (se usi un termine tecnico spiegalo in 5 parole). Non è consulenza: niente prodotti o titoli specifici.
+
+DATI (ultimi 12 mesi completi, importi in euro di oggi)
+- Età: ${d.eta ?? 'non nota'}
+- Patrimonio utilizzabile (liquidità + ETF): ${e(d.patrimonio)}
+- Entrate: ${e(d.entrate)} l'anno; spese: ${e(d.spese)} l'anno; risparmio: ${e(d.risparmio)} l'anno (${e(d.risparmio / 12)} al mese)
+- Mutuo: ${d.mutuo > 0 ? `${e(d.mutuo)} l'anno, finisce nel ${d.fineMutuo ?? 'anno non noto'}` : 'nessuno o non rilevato'}
+- Fondo pensione (non prelevabile fino alla pensione, escluso dal patrimonio): ${d.fondo ? `${e(d.fondo.valore)} oggi${d.fondo.renditaMensileLorda ? `, proiezione ufficiale del fondo ${e(d.fondo.renditaMensileLorda)} lordi al mese di rendita` : ''}` : 'non noto'}
+Spese principali:
+${cat || '- non disponibili'}
+Contati come risparmio (investimenti):
+${risp}
+
+PROIEZIONE DELL'APP (rendimento ${d.rendimento}% oltre l'inflazione, prelievo ${d.prelievo}% l'anno, obiettivo = spese / prelievo = ${e(d.obiettivo)})
+- Al ritmo attuale: ${d.annoBase ? 'nel ' + d.annoBase : 'oltre 60 anni'}
+${scen}
+
+COSA VOGLIO
+1. Un giudizio realistico: la data ha senso? Considera che la pensione pubblica e il fondo pensione dopo i 67 anni riducono molto il capitale necessario, quindi l'obiettivo vero è spesso "arrivare alla pensione" o "lavorare meno prima", non smettere del tutto.
+2. Un traguardo intermedio più utile e vicino (es. fondo di emergenza di N mesi, "indipendenza parziale" che copre le spese fisse, lavorare part-time da una certa età, capitale oltre il quale si potrebbe smettere di aggiungere e lasciarlo crescere fino alla pensione), con cifra e anno stimati.
+3. Le leve concrete, in ordine di efficacia, guardando le spese principali: massimo 4, ciascuna con l'effetto stimato in euro al mese (numero o null).
+4. Eventuali dati che sembrano strani (es. una categoria di risparmio contata come spesa, spese una tantum che gonfiano il totale).
+
+Rispondi SOLO con questo JSON:
+{"giudizio": "2-3 frasi", "traguardo": {"titolo": "breve", "descrizione": "1-2 frasi con cifra e anno"}, "leve": [{"titolo": "breve", "dettaglio": "1 frase", "euroMese": numero o null}], "dubbi": ["frase"]}`;
+}
+
+/** Controlla e ripulisce la risposta di Gemini: null se non è utilizzabile. */
+export function validaValutazioneIndipendenza(r) {
+  const testo = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  if (!r || typeof r !== 'object') return null;
+  const giudizio = testo(r.giudizio, 600);
+  if (!giudizio) return null;
+  const traguardo = r.traguardo && testo(r.traguardo.titolo, 80) && testo(r.traguardo.descrizione, 400)
+    ? { titolo: testo(r.traguardo.titolo, 80), descrizione: testo(r.traguardo.descrizione, 400) } : null;
+  const leve = (Array.isArray(r.leve) ? r.leve : [])
+    .filter(l => l && testo(l.titolo, 80))
+    .slice(0, 4)
+    .map(l => {
+      const n = Number(l.euroMese);
+      return { titolo: testo(l.titolo, 80), dettaglio: testo(l.dettaglio, 300) || '', euroMese: Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n) : null };
+    });
+  const dubbi = (Array.isArray(r.dubbi) ? r.dubbi : []).map(x => testo(x, 300)).filter(Boolean).slice(0, 3);
+  return { giudizio, traguardo, leve, dubbi };
 }

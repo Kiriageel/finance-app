@@ -53,5 +53,33 @@ const sc = I.scenari(base, [{ id: 'extra', modifica: { extraMensile: 100 } }, { 
 verifica('+100 €/mese: prima', sc[0].anniGuadagnati > 0);
 verifica('spese −10%: prima (obiettivo più basso e più risparmio)', sc[1].anniGuadagnati > sc[0].anniGuadagnati, JSON.stringify(sc));
 
+console.log('Categorie del PAC e mutuo dalla configurazione');
+const categorie2 = [{ id: 1, nome: 'Stipendio' }, { id: 2, nome: 'Spesa' }, { id: 5, nome: 'Accantonamento' }];
+const tx2 = [];
+for (let m = 1; m <= 12; m++) {
+  const mm = String(m).padStart(2, '0');
+  tx2.push({ data: `2026-${mm}-05`, importo: 2000, categoria_id: 1 });
+  tx2.push({ data: `2026-${mm}-10`, importo: -800, categoria_id: 2 });
+  tx2.push({ data: `2026-${mm}-20`, importo: -400, categoria_id: 5 });
+}
+const senza = I.flussoAnnuo(tx2, categorie2, new Date(2027, 0, 15));
+const conPac = I.flussoAnnuo(tx2, categorie2, new Date(2027, 0, 15), new Set([5]));
+verifica('categoria del PAC senza nome riconoscibile: spesa se non collegata', senza.spese === 14400);
+verifica('collegata a un\'automazione ETF: risparmio', conPac.spese === 9600 && conPac.risparmio === 14400);
+verifica('elenco per categoria', conPac.perCategoria.find(c => c.nome === 'Accantonamento')?.tipo === 'risparmio' && conPac.perCategoria[0].tipo === 'entrata');
+verifica('mutuo dalla categoria se c\'è', I.mutuoAnnuo({ mutuo: 6000, spese: 20000 }, { rataAttuale: '500' }) === 6000);
+verifica('mutuo dalla rata della configurazione', I.mutuoAnnuo({ mutuo: 0, spese: 20000 }, { rataAttuale: '567,50' }) === 6810);
+verifica('rata personale (divisione) prima della rata intera', I.mutuoAnnuo({ mutuo: 0, spese: 20000 }, { rataAttuale: '600' }, 300) === 3600);
+verifica('mai oltre le spese', I.mutuoAnnuo({ mutuo: 0, spese: 1000 }, { rataAttuale: '600' }) === 1000);
+
+console.log('Gemini: prompt e risposta');
+const prompt = I.costruisciPromptIndipendenza({ eta: 30, patrimonio: 20000, entrate: 30000, spese: 25000, risparmio: 5000, mutuo: 6000, fineMutuo: 2050, perCategoria: conPac.perCategoria, annoBase: 2070, rendimento: 3, prelievo: 4, obiettivo: 625000, fondo: { valore: 10000, renditaMensileLorda: 1000 }, scenari: [{ testo: 'Risparmi 100 € in più al mese', anno: 2066 }] });
+verifica('prompt con i dati e le spese per categoria', prompt.includes('Età: 30') && prompt.includes('Spesa:') && prompt.includes('Accantonamento') && prompt.includes('finisce nel 2050') && prompt.includes('nel 2066'));
+verifica('risposta valida', I.validaValutazioneIndipendenza({ giudizio: ' Ok ', traguardo: { titolo: 'T', descrizione: 'D' }, leve: [{ titolo: 'A', dettaglio: 'x', euroMese: '120.4' }, { titolo: 'B', euroMese: -5 }], dubbi: ['d', ''] })?.leve[0].euroMese === 120);
+const v = I.validaValutazioneIndipendenza({ giudizio: 'g', leve: [{ titolo: 'B', euroMese: -5 }, {}, { titolo: 'C' }, { titolo: 'D' }, { titolo: 'E' }, { titolo: 'F' }], dubbi: ['d', '', 3] });
+verifica('leve ripulite (max 4, importi negativi → null), dubbi vuoti tolti', v.leve.length === 4 && v.leve[0].euroMese === null && v.dubbi.length === 1 && v.traguardo === null);
+verifica('senza giudizio → scartata', I.validaValutazioneIndipendenza({ leve: [] }) === null && I.validaValutazioneIndipendenza(null) === null);
+verifica('impronta stabile sui piccoli cambi', I.improntaIndipendenza({ patrimonio: 20010, spese: 25000, risparmio: 5000, annoBase: 2070, rendimento: 3, prelievo: 4 }) === I.improntaIndipendenza({ patrimonio: 20100, spese: 25000, risparmio: 5000, annoBase: 2070, rendimento: 3, prelievo: 4 }));
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);
