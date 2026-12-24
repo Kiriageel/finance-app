@@ -29,7 +29,8 @@ const TEST = [
   ['test-estratto-fondo.mjs', url('.')],
   ['test-indipendenza.mjs', url('.')],
   ['test-aspetto.mjs', url('src/utils')],
-  ['test-cruscotto.mjs', url('src/utils')]
+  ['test-cruscotto.mjs', url('src/utils')],
+  ['test-quote.mjs', url('.')]
 ];
 
 let falliti = 0;
