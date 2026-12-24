@@ -25,7 +25,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_scadenze_irregolari',
   'finance_app_bollette',
   'finance_app_fondo_pensione',
-  'finance_app_straordinari'
+  'finance_app_straordinari',
+  'finance_app_storico_patrimonio'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }

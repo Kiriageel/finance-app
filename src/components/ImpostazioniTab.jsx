@@ -15,7 +15,7 @@ import { salvaImpostazione, riprovaSincronizzazione, getStatoSincronizzazione } 
 import { leggiStatoNotifiche, attivaNotifiche, disattivaNotifiche, aggiornaPreferenzeNotifiche, inviaNotificaProva } from '../utils/notifiche';
 import ManigliaFoglio from './ManigliaFoglio';
 import {
-  salvaBackup, scaricaBackup, ultimoBackup, costruisciBackup, preparaRipristino, ripristinaBackup, rimappaBudget,
+  salvaBackup, scaricaBackup, ultimoBackup, costruisciBackup, preparaRipristino, ripristinaBackup, rimappaBudget, preferenzeDaRipristinare,
   riepilogoRighe, riepilogoBackup, testoRiepilogo, idNuovi, scaricaFileJSON
 } from '../utils/backup';
 import { leggiBudget } from '../utils/budget';
@@ -344,11 +344,29 @@ export default function ImpostazioniTab({
       }
       const budgetPrima = leggiBudget();
       const esito = await ripristinaBackup(backup);
-      // Il budget è legato agli id delle categorie: se sono cambiati, lo si ricollega per nome
-      const budgetDopo = rimappaBudget(budgetPrima, categorie, esito.categorie);
-      if (JSON.stringify(budgetDopo) !== JSON.stringify(budgetPrima)) {
-        salvaImpostazione('finance_app_budget_categorie', JSON.stringify(budgetDopo));
+      // Preferenze del backup (budget, mutuo, cointestati, scadenze irregolari…): solo dopo che i dati
+      // sono stati ripristinati. I backup vecchi non le hanno: restano quelle attuali.
+      const preferenze = preferenzeDaRipristinare(backup?.impostazioni);
+      const CHIAVE_BUDGET = 'finance_app_budget_categorie';
+      for (const [chiave, valore] of Object.entries(preferenze)) {
+        if (chiave !== CHIAVE_BUDGET) salvaImpostazione(chiave, valore);
       }
+      // Il budget è legato agli id delle categorie: se sono cambiati, lo si ricollega per nome
+      // (partendo da quello del backup, se c'è, con le categorie del backup)
+      let budgetBase = budgetPrima;
+      let categorieBase = categorie;
+      if (preferenze[CHIAVE_BUDGET]) {
+        try {
+          budgetBase = JSON.parse(preferenze[CHIAVE_BUDGET]) || {};
+          categorieBase = (backup.categorie || []).map(c => ({ id: c.id, nome: c.nome, is_entrata: !!c.isEntrata }));
+        } catch { /* budget del backup illeggibile: si tiene quello attuale */ }
+      }
+      const budgetDopo = rimappaBudget(budgetBase, categorieBase, esito.categorie);
+      if (JSON.stringify(budgetDopo) !== JSON.stringify(budgetPrima)) {
+        salvaImpostazione(CHIAVE_BUDGET, JSON.stringify(budgetDopo));
+      }
+      // Le schede che leggono le preferenze al montaggio si riallineano
+      window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
       return esito;
     } finally {
       setImporting(false);

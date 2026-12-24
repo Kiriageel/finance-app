@@ -14,7 +14,8 @@ import { leggiConfigBollette, bolletteDaAddebitare, movimentoBolletta } from './
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
 import { assegnaColoriCategorie } from './utils/aspetto';
-import { sincronizzaImpostazioni } from './utils/impostazioni';
+import { sincronizzaImpostazioni, salvaImpostazione, getStatoSincronizzazione } from './utils/impostazioni';
+import { aggiornaFotografie, leggiFotografie, CHIAVE_FOTOGRAFIE } from './utils/cruscotto';
 import { aggiornaTassi, convertiInEUR } from './utils/valute';
 import AuthScreen from './components/AuthScreen';
 import PinLockScreen from './components/PinLockScreen';
@@ -751,6 +752,30 @@ export default function App() {
   );
 
   const patrimonioNetto = saldoConti + valoreFisici + valoreETF;
+
+  // Fotografia del patrimonio a fine mese (grafico della Home con dati reali invece che ricostruiti).
+  // Solo con dati freschi dal server, impostazioni già allineate col cloud (per non sovrascrivere le
+  // fotografie scattate da un altro dispositivo) e il prezzo aggiornato di ogni ETF.
+  const [syncImpostazioniOk, setSyncImpostazioniOk] = useState(() => getStatoSincronizzazione().stato === 'attiva');
+  useEffect(() => {
+    const aggiorna = e => setSyncImpostazioniOk(e.detail?.stato === 'attiva');
+    window.addEventListener('finance-sync-stato', aggiorna);
+    return () => window.removeEventListener('finance-sync-stato', aggiorna);
+  }, []);
+  useEffect(() => {
+    if (!syncImpostazioniOk || datiDaCache || primoCaricamento || loadingData) return;
+    const prezziCompleti = invFinanziari.every(e => !e.simbolo || prezziLive[e.simbolo] > 0);
+    if (!prezziCompleti) return;
+    const nuove = aggiornaFotografie({
+      fotografie: leggiFotografie(localStorage.getItem(CHIAVE_FOTOGRAFIE)),
+      valoreAttuale: patrimonioNetto,
+      transazioni: transazioniAnalisi,
+      oggi: new Date()
+    });
+    if (!nuove) return;
+    salvaImpostazione(CHIAVE_FOTOGRAFIE, JSON.stringify(nuove));
+    window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
+  }, [syncImpostazioniOk, datiDaCache, primoCaricamento, loadingData, invFinanziari, prezziLive, patrimonioNetto, transazioniAnalisi]);
 
   if (authLoading) {
     return (

@@ -5,7 +5,11 @@ import {
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
-import { importoMensile, meseCorrenteYM } from '../utils/date';
+import { meseCorrenteYM } from '../utils/date';
+import {
+  speseFisseRimanenti, stimaSpendibile, spesaSettimanale, mesiCuscinetto, riepilogoMese as calcolaRiepilogoMese,
+  spesaPerGiorno, andamentoPatrimonio, CHIAVE_FOTOGRAFIE, leggiFotografie
+} from '../utils/cruscotto';
 import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
 import { mappaColoriConti, iconaCategoria, coloreCategoria, COLORI_OBIETTIVI } from '../utils/aspetto';
 import { isVersamentoPartner } from '../utils/cointestato';
@@ -83,7 +87,6 @@ function RighelloMese({ spesaGiorni, oggi, giorniMese, scadenze, nascosto }) {
   );
 }
 
-const MESI_BREVI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
 // Mese precedente "AAAA-MM" (report aperto dalle azioni rapide quando non ce n'è uno nuovo da vedere)
 function meseScorsoYM() {
@@ -147,8 +150,13 @@ export default function DashboardTab({
   // Promemoria backup mensile (si aggiorna anche se il backup arriva da un altro dispositivo)
   const [backupDaFare, setBackupDaFare] = useState(() => backupDelMeseDaFare());
   const [backupInCorso, setBackupInCorso] = useState(false);
+  // Fotografie del patrimonio a fine mese (scattate da App, sincronizzate tra dispositivi)
+  const [fotografie, setFotografie] = useState(() => leggiFotografie(localStorage.getItem(CHIAVE_FOTOGRAFIE)));
   useEffect(() => {
-    const aggiorna = () => setBackupDaFare(backupDelMeseDaFare());
+    const aggiorna = () => {
+      setBackupDaFare(backupDelMeseDaFare());
+      setFotografie(leggiFotografie(localStorage.getItem(CHIAVE_FOTOGRAFIE)));
+    };
     window.addEventListener('finance-impostazioni-aggiornate', aggiorna);
     return () => window.removeEventListener('finance-impostazioni-aggiornate', aggiorna);
   }, []);
@@ -205,144 +213,27 @@ export default function DashboardTab({
   const txAnalisi = transazioniAnalisi || transazioni;
   const ricAnalisi = ricorrentiAnalisi || speseRicorrenti;
 
-  // Calcolo Liquidità Libera (Safe to Spend): esclude le spese ricorrenti rimanenti nel mese corrente
-  const speseRimanentiMese = useMemo(() => {
-    const oggi = new Date();
-    const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0, 23, 59, 59);
-
-    return (ricAnalisi || [])
-      .filter(s => {
-        const imp = Number(s.importo || 0);
-        if (imp <= 0) return false;
-        if (!s.data_prossima_scadenza) return false;
-        const dt = new Date(s.data_prossima_scadenza);
-        return dt >= oggi && dt <= fineMese;
-      })
-      .reduce((tot, s) => tot + Number(s.importo || 0), 0);
-  }, [ricAnalisi]);
+  // Spese fisse ancora da pagare entro fine mese (escluse dalla liquidità libera): utils/cruscotto.js
+  const speseRimanentiMese = useMemo(() => speseFisseRimanenti(ricAnalisi || [], new Date()), [ricAnalisi]);
 
   // Scadenze irregolari (condominio, bollette): lette al montaggio del tab, già aggiornate dalla sincronizzazione
   const pianiIrregolari = useMemo(() => leggiPiani(), []);
   const liquiditaLibera = saldoConti - speseRimanentiMese - totaleDaPagareNelMese(pianiIrregolari) - totaleBolletteNelMese(bollette);
 
-  // Modello di Cash Flow Operativo e Budget Giornaliero Sostenibile (esclude outlier come auto da 22.000€)
-  const stimaBudgetOperativo = useMemo(() => {
-    const oggi = new Date();
-    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
-    const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
-    const giorniRimanenti = Math.max(1, fineMese - oggi.getDate() + 1);
+  // "Ancora spendibile" e quota giornaliera (modello e soglie in utils/cruscotto.js, testati)
+  const stimaBudgetOperativo = useMemo(() => stimaSpendibile({
+    transazioni: txAnalisi,
+    ricorrenti: ricAnalisi || [],
+    liquiditaLibera,
+    stipendioBase: parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 0,
+    oggi: new Date()
+  }), [txAnalisi, ricAnalisi, liquiditaLibera]);
 
-    // 1. Costi fissi totali (mutuo, bollette, fibra, pac ETF) escludendo giroconti tra propri conti
-    const impegniFissi = (ricAnalisi || []).filter(s => !s.conto_destinazione_id);
-    // Normalizzati al mese: una spesa annuale da 600€ pesa 50€/mese, non 600€
-    const costiFissiMese = impegniFissi.reduce((tot, s) => tot + importoMensile(s), 0);
+  // Spesa degli ultimi 7 giorni contro i 7 precedenti
+  const digestSettimanale = useMemo(() => spesaSettimanale(txAnalisi, new Date()), [txAnalisi]);
 
-    // 2. Entrate ordinarie correnti e media storica knowledge base (escludendo entrate straordinarie)
-    const stipendioBase = parseFloat(localStorage.getItem('finance_app_monthly_salary')) || 2180;
-    const SOGLIA_ENTRATA_EXTRA = Math.max(3500, stipendioBase * 1.6);
-    const PAROLE_EXTRA = ['vendita auto', 'eredit', 'tfr', 'liquidazione', 'rimborso 730'];
-
-    let entrateOrdinarieCorrenti = 0;
-    const entrateOrdinariePassate = {};
-
-    txAnalisi.forEach(t => {
-      if (!t.data || !t.categoria_id) return;
-      const imp = Number(t.importo || 0);
-      if (imp <= 0) return;
-
-      const notaLower = (t.nota || '').toLowerCase();
-      const isExtra = imp >= SOGLIA_ENTRATA_EXTRA || PAROLE_EXTRA.some(p => notaLower.includes(p));
-      if (isExtra) return; // Esclude entrate straordinarie dal budget operativo quotidiano!
-
-      const ym = t.data.substring(0, 7);
-      if (t.data.startsWith(meseCorrenteYM)) {
-        entrateOrdinarieCorrenti += imp;
-      } else {
-        entrateOrdinariePassate[ym] = (entrateOrdinariePassate[ym] || 0) + imp;
-      }
-    });
-
-    const listaPassata = Object.values(entrateOrdinariePassate);
-    const mediaPassata = listaPassata.length > 0
-      ? listaPassata.reduce((a, b) => a + b, 0) / listaPassata.length
-      : 0;
-
-    const stipendioGiaArrivato = entrateOrdinarieCorrenti >= (stipendioBase * 0.75);
-    const entrateMesePreviste = stipendioGiaArrivato
-      ? entrateOrdinarieCorrenti
-      : (mediaPassata >= 1000 ? mediaPassata : stipendioBase);
-
-    // 3. Spese ordinarie correnti del mese ESCLUDENDO outlier eccezionali (es. acquisto auto da 22.000€)
-    const SOGLIA_OUTLIER_EXTRA = 1500;
-    let speseOrdinarieCorrenti = 0;
-    let speseExtraUnaTantum = 0;
-
-    txAnalisi.forEach(t => {
-      if (!t.data || !t.data.startsWith(meseCorrenteYM) || !t.categoria_id) return;
-      const imp = Number(t.importo || 0);
-      if (imp < 0) {
-        const absVal = Math.abs(imp);
-        if (absVal >= SOGLIA_OUTLIER_EXTRA) {
-          speseExtraUnaTantum += absVal;
-        } else {
-          speseOrdinarieCorrenti += absVal;
-        }
-      }
-    });
-
-    // 4. Budget operativo residuo e quota giornaliera sostenibile
-    const budgetResiduoMese = entrateMesePreviste > 0
-      ? (entrateMesePreviste - costiFissiMese - speseOrdinarieCorrenti)
-      : Math.max(0, liquiditaLibera - speseOrdinarieCorrenti);
-
-    const budgetGiornaliero = budgetResiduoMese > 0
-      ? budgetResiduoMese / giorniRimanenti
-      : 0;
-
-    return {
-      entrateMesePreviste,
-      costiFissiMese,
-      speseOrdinarieCorrenti,
-      speseExtraUnaTantum,
-      budgetResiduoMese,
-      budgetGiornaliero,
-      giorniRimanenti,
-      isSurplus: budgetResiduoMese >= 0
-    };
-  }, [txAnalisi, ricAnalisi, liquiditaLibera]);
-
-  // Riepilogo settimanale rapido (ultimi 7 giorni vs 7 giorni precedenti)
-  const digestSettimanale = useMemo(() => {
-    const oggi = new Date();
-    const setteGiorniFa = new Date(oggi);
-    setteGiorniFa.setDate(oggi.getDate() - 7);
-    const quattordiciGiorniFa = new Date(oggi);
-    quattordiciGiorniFa.setDate(oggi.getDate() - 14);
-
-    let spesa7gg = 0;
-    let spesa14gg = 0;
-
-    txAnalisi.forEach(t => {
-      if (!t.data || !t.categoria_id) return;
-      const imp = Number(t.importo || 0);
-      if (imp >= 0) return;
-      const dt = new Date(t.data);
-      if (dt >= setteGiorniFa && dt <= oggi) {
-        spesa7gg += Math.abs(imp);
-      } else if (dt >= quattordiciGiorniFa && dt < setteGiorniFa) {
-        spesa14gg += Math.abs(imp);
-      }
-    });
-
-    const deltaPerc = spesa14gg > 0 ? ((spesa7gg - spesa14gg) / spesa14gg) * 100 : null;
-    return { spesa7gg, spesa14gg, deltaPerc };
-  }, [txAnalisi]);
-
-  // Calcolo mesi autonomia Fondo di Emergenza
-  const mesiFondoEmergenza = useMemo(() => {
-    const costoMensileStimato = Math.max(500, stimaBudgetOperativo.costiFissiMese + stimaBudgetOperativo.speseOrdinarieCorrenti);
-    return (saldoConti / costoMensileStimato).toFixed(1);
-  }, [saldoConti, stimaBudgetOperativo]);
+  // Mesi coperti dalla liquidità (cuscinetto)
+  const mesiFondoEmergenza = useMemo(() => mesiCuscinetto(saldoConti, stimaBudgetOperativo), [saldoConti, stimaBudgetOperativo]);
 
   // Barra di composizione del patrimonio: solo le parti positive (un saldo negativo non ha "spazio" in una barra)
   const composizione = useMemo(() => {
@@ -438,48 +329,8 @@ export default function DashboardTab({
     return Array.from(setMesi).sort().reverse();
   }, [transazioni]);
 
-  // Calcolo Riepilogo Mensile (Mese Corrente)
-  const riepilogoMese = useMemo(() => {
-    const oggi = new Date();
-    const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
-    
-    // Confronto onesto: il mese scorso fino allo stesso giorno (non il mese intero contro un mese a metà)
-    const prec = new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1);
-    const mesePrecYM = `${prec.getFullYear()}-${String(prec.getMonth() + 1).padStart(2, '0')}`;
-    const giornoLimite = String(Math.min(oggi.getDate(), new Date(prec.getFullYear(), prec.getMonth() + 1, 0).getDate())).padStart(2, '0');
-
-    let entrate = 0;
-    let uscite = 0;
-    let entratePrec = 0;
-    let uscitePrec = 0;
-
-    transazioni.forEach(t => {
-      if (!t.data || !t.categoria_id) return; // Esclude giroconti e versamenti obiettivi dal cashflow puro
-      const corrente = t.data.startsWith(meseCorrenteYM);
-      const precedente = !corrente && t.data.startsWith(mesePrecYM) && t.data.substring(8, 10) <= giornoLimite;
-      if (!corrente && !precedente) return;
-      const imp = Number(t.importo) || 0;
-      if (imp > 0) {
-        if (corrente) entrate += imp; else entratePrec += imp;
-      } else if (imp < 0) {
-        if (corrente) uscite += Math.abs(imp); else uscitePrec += Math.abs(imp);
-      }
-    });
-
-    const risparmio = entrate - uscite;
-    const savingRate = entrate > 0 ? (risparmio / entrate) * 100 : null;
-
-    return {
-      entrate,
-      uscite,
-      risparmio,
-      savingRate,
-      entratePrec,
-      uscitePrec,
-      etichettaConfronto: `${Number(giornoLimite)} ${MESI_BREVI[prec.getMonth()].toLowerCase()}`,
-      nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
-    };
-  }, [transazioni]);
+  // Entrate e uscite del mese alla tua quota, confrontate con lo stesso periodo del mese scorso
+  const riepilogoMese = useMemo(() => calcolaRiepilogoMese(txAnalisi, new Date()), [txAnalisi]);
 
   // La lista si aggiorna con priorità bassa: la digitazione nella ricerca resta fluida anche con migliaia di movimenti
   const ricercaDeferred = useDeferredValue(ricerca);
@@ -604,41 +455,19 @@ export default function DashboardTab({
     return gruppi;
   }, [txVisibili]);
 
-  // Andamento ultimi 6 mesi (stesso metodo di Statistiche: flussi categorizzati, asset al valore attuale)
-  const andamento = useMemo(() => {
-    const oggi = new Date();
-    const flussi = {};
-    for (const t of txAnalisi) {
-      if (!t.data || !t.categoria_id) continue;
-      const ym = t.data.substring(0, 7);
-      flussi[ym] = (flussi[ym] || 0) + (Number(t.importo) || 0);
-    }
-    let valore = Number(saldoConti || 0) + Number(valoreFisici || 0) + Number(valoreETF || 0);
-    const valori = [valore];
-    const etichette = ['Oggi'];
-    for (let i = 0; i < 11; i++) {
-      const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
-      valore -= flussi[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`] || 0;
-      const fineMesePrec = new Date(d.getFullYear(), d.getMonth(), 0);
-      valori.unshift(valore);
-      etichette.unshift(`fine ${MESI_BREVI[fineMesePrec.getMonth()]}`);
-    }
-    return { valori, etichette, deltaMese: valori[valori.length - 1] - valori[valori.length - 2] };
-  }, [txAnalisi, saldoConti, valoreFisici, valoreETF]);
+  // Andamento del patrimonio: fotografie di fine mese salvate (dati reali) o ricostruzione a ritroso
+  const andamento = useMemo(() => andamentoPatrimonio({
+    transazioni: txAnalisi,
+    valoreAttuale: Number(saldoConti || 0) + Number(valoreFisici || 0) + Number(valoreETF || 0),
+    fotografie,
+    oggi: new Date()
+  }), [txAnalisi, saldoConti, valoreFisici, valoreETF, fotografie]);
 
-  // Righello del mese: spesa di ogni giorno del mese corrente (alla tua quota) e scadenze dei prossimi giorni
+  // Righello del mese: spesa di ogni giorno (alla tua quota) e scadenze dei prossimi giorni
   const righello = useMemo(() => {
     const oggi = new Date();
-    const giorniMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
-    const ym = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
-    const spesaGiorni = Array(giorniMese).fill(0);
-    for (const t of txAnalisi) {
-      if (!t.data || !t.categoria_id || !t.data.startsWith(ym)) continue;
-      const imp = Number(t.importo) || 0;
-      if (imp >= 0) continue;
-      const g = Number(t.data.substring(8, 10));
-      if (g >= 1 && g <= giorniMese) spesaGiorni[g - 1] += -imp;
-    }
+    const spesaGiorni = spesaPerGiorno(txAnalisi, oggi);
+    const giorniMese = spesaGiorni.length;
     const scadenze = {};
     for (const s of speseInScadenza) {
       const g = oggi.getDate() + s.diffDays;
@@ -1009,7 +838,7 @@ export default function DashboardTab({
               <span className="w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 bg-emerald-400/15 text-emerald-400"><Shield className="w-3.5 h-3.5" /></span>
               Cuscinetto
             </span>
-            <strong className="font-medium text-zinc-100 whitespace-nowrap">{String(mesiFondoEmergenza).replace('.', ',')} mesi</strong>
+            <strong className="font-medium text-zinc-100 whitespace-nowrap">{mesiFondoEmergenza.toFixed(1).replace('.', ',')} mesi</strong>
           </div>
           <div className="flex items-center justify-between gap-2 min-h-9">
             <span className="flex items-center gap-2.5 min-w-0">
