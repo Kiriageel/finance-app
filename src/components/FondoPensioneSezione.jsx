@@ -83,7 +83,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
   return (
     <div className="space-y-4">
       {/* POSIZIONE STIMATA */}
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-zinc-400 font-semibold flex items-center gap-1.5">
@@ -98,7 +98,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
           <button
             type="button"
             onClick={() => setModifica(true)}
-            className="px-3 py-2 rounded-full bg-zinc-800 border border-white/5 text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-700 transition whitespace-nowrap"
+            className="px-3 py-2 rounded-full bg-zinc-800 border border-white/[0.08] text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-700 transition whitespace-nowrap"
           >
             <Pencil className="w-3.5 h-3.5" /> Aggiorna
           </button>
@@ -145,7 +145,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* DEDUCIBILITÀ */}
-        <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+        <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
           <p className="text-sm font-bold">Deducibilità {deduc.anno}</p>
           <div className="flex items-baseline justify-between mt-2">
             <span className="cifra text-xl font-extrabold">{euro(deduc.dedotti)}</span>
@@ -177,7 +177,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
         </div>
 
         {/* EFFETTO DEL CONTRIBUTO */}
-        <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+        <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
           <p className="text-sm font-bold">Contribuzione</p>
           <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
             <div className="p-2.5 rounded-2xl bg-zinc-950/60">
@@ -204,7 +204,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
       <StoricoFondo config={config} euro={euro} onImporta={() => setModifica(true)} />
 
       {/* VERSAMENTI DAI CEDOLINI */}
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold">Versamenti dai cedolini</p>
           {statoTabella !== 'mancante' && (
@@ -380,7 +380,7 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
       <form
         onSubmit={conferma}
         onClick={e => e.stopPropagation()}
-        className="w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain bg-zinc-900 border border-white/5 rounded-t-3xl md:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom md:zoom-in-95"
+        className="w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain bg-zinc-900 border border-white/[0.08] rounded-t-3xl md:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom md:zoom-in-95"
       >
         <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between">
@@ -490,7 +490,7 @@ function ImportaEstratto({ config, onApplica }) {
   }
 
   return (
-    <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/5 space-y-3">
+    <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/[0.08] space-y-3">
       {risultati.map((r, i) => (
         <div key={i} className="text-xs">
           {r.ok ? (
@@ -529,7 +529,7 @@ function StoricoFondo({ config, euro, onImporta }) {
   const serie = useMemo(() => serieValoreQuota(config), [config]);
   if (!righe.length) {
     return (
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
         <p className="text-sm font-bold">Anno per anno</p>
         <p className="text-xs text-zinc-400 mt-2">Importa gli estratti conto annuali (area riservata → Documentazione) per vedere com'è andato ogni anno, il valore della quota e la proiezione ufficiale del fondo.</p>
         <button type="button" onClick={onImporta} className="mt-3 px-4 py-2 rounded-full bg-lavanda text-inchiostro text-xs font-bold">Importa estratto conto</button>
@@ -537,7 +537,7 @@ function StoricoFondo({ config, euro, onImporta }) {
     );
   }
   return (
-    <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5 space-y-3">
+    <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08] space-y-3">
       <p className="text-sm font-bold">Anno per anno</p>
       <div className="divide-y divide-white/5">
         {righe.map(r => (

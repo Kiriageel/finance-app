@@ -11,13 +11,14 @@ export default {
         sans: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '-apple-system', 'system-ui', '"Segoe UI"', 'sans-serif'],
       },
       colors: {
-        // Palette "blu notte + lavanda" (redesign dai mockup Figma). Le classi restano le stesse (zinc, blue, …):
+        // Palette "notte + lavanda" (redesign 2026-12). Le classi restano le stesse (zinc, blue, …):
         // cambiano solo i valori, così tutta l'app cambia aspetto senza toccare la logica dei componenti.
-        //   zinc-950 = fondo, zinc-900 = card, zinc-800 = superfici secondarie / campi / bordi,
-        //   zinc-500 = testo secondario (6,6:1 su card, 6:1 su zinc-800).
+        // Neutri quasi grigi, appena freddi: il colore lo portano categorie, conti, grafici e la lavanda.
+        //   zinc-950 = fondo, zinc-900 = card, zinc-800 = superfici rialzate / campi,
+        //   zinc-400 = testo secondario, zinc-500 = testo attenuato (5,6:1 su card, 5,1:1 su zinc-800).
         zinc: {
-          100: '#F4F4FF', 200: '#E2E2F0', 300: '#C9C9E0', 400: '#A6A6C8', 500: '#9A9ABD',
-          600: '#4A4A70', 700: '#2E2E54', 800: '#1D1D3B', 900: '#14142C', 950: '#0A0A1F'
+          100: '#EEF0F5', 200: '#E1E4EC', 300: '#C8CCD8', 400: '#A3A9B8', 500: '#8A91A5',
+          600: '#4A4F6A', 700: '#2C2F42', 800: '#1C1E2C', 900: '#13141F', 950: '#0B0C14'
         },
         // Accento: il 600 è il riempimento dei pulsanti (indaco, testo bianco 5,4:1),
         // il 400 è la lavanda per testi e icone (8,5:1 su card).
@@ -36,7 +37,15 @@ export default {
         // Colori nominati del redesign, per gli elementi nuovi
         lavanda: '#ABA9FF',
         inchiostro: '#17153D',
-      }
+      },
+      // Pesi più leggeri: la gerarchia viene da dimensione e colore, non dal grassetto.
+      // Le classi esistenti (font-bold, font-extrabold…) restano e cambiano valore ovunque.
+      fontWeight: {
+        semibold: '500',
+        bold: '600',
+        extrabold: '600',
+        black: '600',
+      },
     },
   },
   plugins: [],

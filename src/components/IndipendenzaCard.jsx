@@ -121,7 +121,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
 
   if (flusso.mesi < 6 || flusso.entrate <= 0) {
     return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
         <h3 className="text-lg font-bold text-white flex items-center gap-2"><Flag className="w-5 h-5 text-lavanda" /> Indipendenza finanziaria</h3>
         <p className="text-sm text-zinc-400 mt-2">Servono almeno 6 mesi di entrate e spese registrate per fare una stima.</p>
       </div>
@@ -134,7 +134,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
   const aiSuperata = ai && ai.impronta !== impronta;
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-white flex items-center gap-2"><Flag className="w-5 h-5 text-lavanda" /> Indipendenza finanziaria</h3>
@@ -235,7 +235,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
           <div className="flex flex-wrap gap-2">
             {RENDIMENTI.map(r => (
               <button key={r.valore} type="button" onClick={() => setRendimento(r.valore)} aria-pressed={rendimento === r.valore}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${rendimento === r.valore ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-950 border-white/10 text-zinc-300'}`}>
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${rendimento === r.valore ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-950 border-white/10 text-zinc-300'}`}>
                 {r.etichetta}
               </button>
             ))}
@@ -246,7 +246,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
           <div className="flex flex-wrap gap-2">
             {[{ v: 4, t: '4% (classico)' }, { v: 3.5, t: '3,5% (più prudente)' }].map(o => (
               <button key={o.v} type="button" onClick={() => setPrelievo(o.v)} aria-pressed={prelievo === o.v}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${prelievo === o.v ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-950 border-white/10 text-zinc-300'}`}>
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${prelievo === o.v ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-950 border-white/10 text-zinc-300'}`}>
                 {o.t}
               </button>
             ))}

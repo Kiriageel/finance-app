@@ -110,7 +110,7 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
       </div>
 
       <div className="flex flex-col items-center space-y-6 max-w-xs text-center my-auto">
-        <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
+        <div className={`w-16 h-16 rounded-full flex items-center justify-center transition ${
           error ? 'bg-red-500/20 border border-red-500/40 text-red-400 animate-bounce' : 'bg-zinc-900 border border-zinc-800 text-blue-400'
         }`}>
           {hasBiometrics ? <ScanFace className="w-8 h-8 text-blue-400" /> : <ShieldCheck className="w-8 h-8 text-blue-400" />}
@@ -134,11 +134,11 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
             return (
               <div
                 key={idx}
-                className={`w-4 h-4 rounded-full transition-all duration-200 ${
+                className={`w-4 h-4 rounded-full transition duration-200 ${
                   error
                     ? 'bg-red-500 scale-110'
                     : isFilled
-                    ? 'bg-blue-500 scale-110 shadow-lg shadow-blue-500/50'
+                    ? 'bg-blue-500 scale-110'
                     : 'bg-zinc-800 border border-zinc-700'
                 }`}
               />

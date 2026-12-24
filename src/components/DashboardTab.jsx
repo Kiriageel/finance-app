@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
 import {
-  RefreshCw, Settings, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, Users, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud, Check
+  RefreshCw, Settings, Plus, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud, Check
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -22,7 +22,7 @@ import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-r
 
 // Scelte speciali del filtro per categoria
 const FILTRI_CATEGORIA = [
-  { id: 'tutti', nome: 'Tutte le categorie', icona: IconaTutte, colore: '#A6A6C8' },
+  { id: 'tutti', nome: 'Tutte le categorie', icona: IconaTutte, colore: '#A3A9B8' },
   { id: 'giroconto', nome: 'Solo giroconti', icona: IconaGiroconto, colore: '#6AA2FF' }
 ];
 
@@ -35,21 +35,51 @@ function formatEuroIntero(val, hidden = false) {
   return Math.round(Number(val) || 0).toLocaleString('it-IT') + ' €';
 }
 
-// Forme della card del patrimonio (cerchio = liquidità, quarto di cerchio = collezioni, mezzaluna = ETF):
-// la dimensione di ognuna segue il peso della voce nel patrimonio. Solo decorative (la composizione esatta
-// è nelle tessere e nella barra sotto), SVG puro: nessun costo di avvio.
-function FormePatrimonio({ liquidita, collezioni, etf }) {
-  const v = { l: Math.max(0, liquidita || 0), c: Math.max(0, collezioni || 0), e: Math.max(0, etf || 0) };
-  const tot = v.l + v.c + v.e;
-  if (tot <= 0) return null;
-  const lato = k => Math.round(28 + 70 * Math.sqrt(v[k] / tot));
-  const rl = lato('l'), rc = lato('c'), re = lato('e');
+// Anello di avanzamento (obiettivi): SVG puro, percentuale al centro
+function Anello({ perc, colore, size = 44, spessore = 5 }) {
+  const r = (size - spessore) / 2;
+  const c = 2 * Math.PI * r;
+  const m = size / 2;
+  const p = Math.max(0, Math.min(100, perc));
   return (
-    <svg className="forme-patrimonio" viewBox="0 0 150 130" aria-hidden="true">
-      {v.l > 0 && <circle cx={150 - rl * 0.45} cy={rl * 0.42} r={rl / 2} fill={COLORI_COMPOSIZIONE.liquidita} />}
-      {v.c > 0 && <path d={`M150 ${130 - rc} A ${rc} ${rc} 0 0 0 ${150 - rc} 130 L150 130 Z`} fill={COLORI_COMPOSIZIONE.collezioni} />}
-      {v.e > 0 && <path d={`M${150 - rl * 0.95 - re} 0 a ${re / 2} ${re / 2} 0 0 0 ${re} 0 Z`} fill={COLORI_COMPOSIZIONE.etf} />}
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="shrink-0" aria-hidden="true">
+      <circle cx={m} cy={m} r={r} fill="none" stroke="#1C1E2C" strokeWidth={spessore} />
+      <circle
+        cx={m} cy={m} r={r} fill="none" stroke={colore} strokeWidth={spessore} strokeLinecap="round"
+        strokeDasharray={`${(c * p) / 100} ${c}`} transform={`rotate(-90 ${m} ${m})`}
+      />
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="#EEF0F5" fontSize="11" fontWeight="500">
+        {Math.round(p)}%
+      </text>
     </svg>
+  );
+}
+
+// Righello del mese: una tacca per giorno, alta quanto la spesa di quel giorno (giorni pesanti in corallo),
+// oggi in lavanda, i giorni futuri bassi; sotto, un puntino colorato per ogni scadenza dei prossimi giorni.
+function RighelloMese({ spesaGiorni, oggi, giorniMese, scadenze, nascosto }) {
+  const passati = spesaGiorni.slice(0, oggi);
+  const max = Math.max(1, ...passati);
+  const media = passati.length ? passati.reduce((a, b) => a + b, 0) / passati.length : 0;
+  const colonne = { gridTemplateColumns: `repeat(${giorniMese}, minmax(0, 1fr))` };
+  return (
+    <div className="mt-5" aria-hidden="true">
+      <div className="grid gap-[3px] items-end h-10" style={colonne}>
+        {Array.from({ length: giorniMese }, (_, i) => {
+          const g = i + 1;
+          const v = spesaGiorni[i] || 0;
+          const futuro = g > oggi;
+          const altezza = futuro || nascosto ? 8 : 8 + (32 * v) / max;
+          const colore = futuro ? '#1C1E2C' : g === oggi ? '#ABA9FF' : v > media * 1.8 && v > 0 ? '#FF7A6B' : '#4A4F7A';
+          return <span key={g} className="rounded-[2px]" style={{ height: altezza, backgroundColor: colore }} />;
+        })}
+      </div>
+      <div className="grid gap-[3px] h-2 mt-1.5" style={colonne}>
+        {Array.from({ length: giorniMese }, (_, i) => (
+          <span key={i} className="w-[5px] h-[5px] rounded-full justify-self-center" style={{ backgroundColor: scadenze[i + 1] || 'transparent' }} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -67,33 +97,44 @@ function chiaveGiorno(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// Mini-grafico SVG (niente Recharts: resta nel bundle di avvio senza pesare)
-function Sparkline({ valori, colore = '#7B78FF' }) {
+// Curva del patrimonio (SVG puro, niente Recharts: resta nel bundle di avvio senza pesare).
+// Linea morbida Catmull-Rom → Bézier, griglia tenue, area sfumata dello stesso colore.
+function CurvaPatrimonio({ valori, colore = '#ABA9FF' }) {
   if (!valori || valori.length < 2) return null;
   const min = Math.min(...valori);
   const max = Math.max(...valori);
   const span = max - min || 1;
-  const punti = valori.map((v, i) => [(i / (valori.length - 1)) * 100, 30 - ((v - min) / span) * 26]);
-  const linea = punti.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+  const H = 40;
+  const punti = valori.map((v, i) => [(i / (valori.length - 1)) * 100, H - 3 - ((v - min) / span) * (H - 6)]);
+  let linea = `M${punti[0][0].toFixed(2)},${punti[0][1].toFixed(2)}`;
+  for (let i = 0; i < punti.length - 1; i++) {
+    const p0 = punti[i - 1] || punti[i], p1 = punti[i], p2 = punti[i + 1], p3 = punti[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    linea += ` C${c1[0].toFixed(2)},${c1[1].toFixed(2)} ${c2[0].toFixed(2)},${c2[1].toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
+  }
   const [ux, uy] = punti[punti.length - 1];
   return (
     <div className="relative">
-    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="w-full h-12 overflow-visible" aria-hidden="true">
-      <defs>
-        <linearGradient id="sparkPatrimonio" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={colore} stopOpacity="0.35" />
-          <stop offset="100%" stopColor={colore} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${linea} L100,32 L0,32 Z`} fill="url(#sparkPatrimonio)" />
-      <path d={linea} fill="none" stroke={colore} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-    {/* Punto finale in HTML: dentro l'SVG deformato (preserveAspectRatio="none") diventava un ovale */}
-    <span
-      className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full ring-2 ring-zinc-900"
-      style={{ left: `${ux}%`, top: `${(uy / 32) * 100}%`, backgroundColor: colore }}
-      aria-hidden="true"
-    />
+      <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="w-full h-24 md:h-28 overflow-visible" aria-hidden="true">
+        <defs>
+          <linearGradient id="areaPatrimonio" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={colore} stopOpacity="0.32" />
+            <stop offset="100%" stopColor={colore} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map(f => (
+          <line key={f} x1="0" x2="100" y1={H * f} y2={H * f} stroke="rgba(171,169,255,0.10)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        ))}
+        <path d={`${linea} L100,${H} L0,${H} Z`} fill="url(#areaPatrimonio)" />
+        <path d={linea} fill="none" stroke={colore} strokeWidth="2.25" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      {/* Punto finale in HTML: dentro l'SVG deformato (preserveAspectRatio="none") diventerebbe un ovale */}
+      <span
+        className="absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full"
+        style={{ left: `${ux}%`, top: `${(uy / H) * 100}%`, backgroundColor: colore, boxShadow: '0 0 0 3px #18173F' }}
+        aria-hidden="true"
+      />
     </div>
   );
 }
@@ -402,17 +443,26 @@ export default function DashboardTab({
     const oggi = new Date();
     const meseCorrenteYM = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
     
+    // Confronto onesto: il mese scorso fino allo stesso giorno (non il mese intero contro un mese a metà)
+    const prec = new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1);
+    const mesePrecYM = `${prec.getFullYear()}-${String(prec.getMonth() + 1).padStart(2, '0')}`;
+    const giornoLimite = String(Math.min(oggi.getDate(), new Date(prec.getFullYear(), prec.getMonth() + 1, 0).getDate())).padStart(2, '0');
+
     let entrate = 0;
     let uscite = 0;
+    let entratePrec = 0;
+    let uscitePrec = 0;
 
     transazioni.forEach(t => {
-      if (!t.data || !t.data.startsWith(meseCorrenteYM)) return;
-      if (!t.categoria_id) return; // Esclude giroconti e versamenti obiettivi dal cashflow puro
+      if (!t.data || !t.categoria_id) return; // Esclude giroconti e versamenti obiettivi dal cashflow puro
+      const corrente = t.data.startsWith(meseCorrenteYM);
+      const precedente = !corrente && t.data.startsWith(mesePrecYM) && t.data.substring(8, 10) <= giornoLimite;
+      if (!corrente && !precedente) return;
       const imp = Number(t.importo) || 0;
       if (imp > 0) {
-        entrate += imp;
+        if (corrente) entrate += imp; else entratePrec += imp;
       } else if (imp < 0) {
-        uscite += Math.abs(imp);
+        if (corrente) uscite += Math.abs(imp); else uscitePrec += Math.abs(imp);
       }
     });
 
@@ -424,6 +474,9 @@ export default function DashboardTab({
       uscite,
       risparmio,
       savingRate,
+      entratePrec,
+      uscitePrec,
+      etichettaConfronto: `${Number(giornoLimite)} ${MESI_BREVI[prec.getMonth()].toLowerCase()}`,
       nomeMese: oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     };
   }, [transazioni]);
@@ -563,7 +616,7 @@ export default function DashboardTab({
     let valore = Number(saldoConti || 0) + Number(valoreFisici || 0) + Number(valoreETF || 0);
     const valori = [valore];
     const etichette = ['Oggi'];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 11; i++) {
       const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
       valore -= flussi[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`] || 0;
       const fineMesePrec = new Date(d.getFullYear(), d.getMonth(), 0);
@@ -572,6 +625,29 @@ export default function DashboardTab({
     }
     return { valori, etichette, deltaMese: valori[valori.length - 1] - valori[valori.length - 2] };
   }, [txAnalisi, saldoConti, valoreFisici, valoreETF]);
+
+  // Righello del mese: spesa di ogni giorno del mese corrente (alla tua quota) e scadenze dei prossimi giorni
+  const righello = useMemo(() => {
+    const oggi = new Date();
+    const giorniMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0).getDate();
+    const ym = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+    const spesaGiorni = Array(giorniMese).fill(0);
+    for (const t of txAnalisi) {
+      if (!t.data || !t.categoria_id || !t.data.startsWith(ym)) continue;
+      const imp = Number(t.importo) || 0;
+      if (imp >= 0) continue;
+      const g = Number(t.data.substring(8, 10));
+      if (g >= 1 && g <= giorniMese) spesaGiorni[g - 1] += -imp;
+    }
+    const scadenze = {};
+    for (const s of speseInScadenza) {
+      const g = oggi.getDate() + s.diffDays;
+      if (s.diffDays < 0 || g > giorniMese || scadenze[g]) continue;
+      scadenze[g] = s.irregolare ? '#D08CF7' : String(s.id).startsWith('bolletta-') ? '#FFB06B'
+        : coloreCategoria(mappaCat[s.categoria_id]) || '#ABA9FF';
+    }
+    return { spesaGiorni, giorniMese, oggi: oggi.getDate(), scadenze };
+  }, [txAnalisi, speseInScadenza, mappaCat]);
 
   // Budget del mese (impostati in Statistiche): totale, proiezione a fine mese e categorie a rischio
   const budgetMese = useMemo(() => {
@@ -711,134 +787,144 @@ export default function DashboardTab({
     }
   }
 
-  const oraDelGiorno = new Date().getHours();
-  const saluto = oraDelGiorno < 13 ? 'Buongiorno' : oraDelGiorno < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  const nomeMeseTitolo = new Date().toLocaleDateString('it-IT', { month: 'long' });
+  const titoloMese = nomeMeseTitolo.charAt(0).toUpperCase() + nomeMeseTitolo.slice(1);
+  // Confronto con lo stesso periodo del mese scorso: per le uscite spendere meno è positivo
+  const deltaEntrate = riepilogoMese.entrate - riepilogoMese.entratePrec;
+  const deltaUscite = riepilogoMese.uscite - riepilogoMese.uscitePrec;
+  const segno = v => (v > 0 && !nascondiDati ? '+' : '');
+  const etichetteAndamento = [andamento.etichette[0], andamento.etichette[Math.floor(andamento.etichette.length / 2)], 'oggi'];
 
   return (
     <div className="space-y-6">
-      {/* HEADER DASHBOARD */}
+      {/* TESTATA: il titolo è il mese */}
       <div className="flex items-center justify-between">
-        <div className="min-w-0 flex items-center gap-3">
-          <img src="/icon-192.png" alt="" className="w-11 h-11 rounded-full shrink-0" />
-          <div className="min-w-0">
-          <p className="text-xs font-semibold text-zinc-400">{saluto}</p>
-          <h2 className="text-xl font-extrabold leading-tight">Dashboard</h2>
-          {datiDaCache && (
-            <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
-              <Clock className="w-3 h-3" />
-              {isOnline ? 'Dati salvati sul dispositivo, aggiornamento in corso…' : 'Offline: ultimi dati salvati sul dispositivo'}
-            </p>
-          )}
-          </div>
+        <div className="min-w-0">
+          <h2 className="titolo-grande">{titoloMese}</h2>
+          <p className="text-xs text-zinc-500 flex items-center gap-1.5 mt-1">
+            {datiDaCache ? (
+              <>
+                <Clock className="w-3 h-3" />
+                {isOnline ? 'Dati salvati sul dispositivo, aggiornamento in corso…' : 'Offline: ultimi dati salvati sul dispositivo'}
+              </>
+            ) : (
+              <>
+                <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} aria-hidden="true" />
+                {isOnline ? 'Dati aggiornati' : 'Offline'}
+              </>
+            )}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-white/5 hover:bg-zinc-800 transition"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-zinc-900 border border-white/[0.08] hover:bg-zinc-800 transition-colors"
             title="Aggiorna dati e prezzi"
+            aria-label="Aggiorna dati e prezzi"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : 'text-zinc-300'}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : 'text-zinc-400'}`} />
           </button>
           <button
             onClick={onOpenSettings}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-white/5 hover:bg-zinc-800 transition"
-            title="Backup & impostazioni"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-zinc-900 border border-white/[0.08] hover:bg-zinc-800 transition-colors"
+            title="Backup e impostazioni"
+            aria-label="Backup e impostazioni"
           >
-            <Settings className="w-4 h-4 text-zinc-300" />
+            <Settings className="w-4 h-4 text-zinc-400" />
           </button>
         </div>
       </div>
 
-      {/* Su iPad e PC le card in due colonne (mockup); su iPhone una sotto l'altra */}
+      {/* Su iPad orizzontale e PC le card in due colonne; su iPhone una sotto l'altra */}
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-      <div className="space-y-6 min-w-0">
-      {/* CARD PATRIMONIO NETTO: fondo nero con forme geometriche proporzionali alla composizione */}
-      <div className="relative overflow-hidden bg-black border border-white/10 rounded-[28px] p-6">
-        {!primoCaricamento && !nascondiDati && (
-          <FormePatrimonio liquidita={saldoConti} collezioni={valoreFisici} etf={valoreETF} />
-        )}
-        <div className="relative flex items-center gap-1 mb-2 -ml-0.5">
-          <span className="text-sm font-semibold text-zinc-400">Patrimonio netto</span>
+      <div className="space-y-3 min-w-0">
+      {/* CARD PATRIMONIO NETTO: carta indaco con la curva dell'anno e la composizione a colori */}
+      <div className="carta-patrimonio relative overflow-hidden rounded-[20px] p-5 md:p-6">
+        <div className="flex items-center justify-between -mr-2 -mt-1">
+          <span className="text-[13px] text-blue-300">Patrimonio netto</span>
           <button
             onClick={() => setNascondiDati(!nascondiDati)}
-            className="p-2 rounded-full hover:bg-zinc-800 text-blue-400 transition"
+            className="p-2 rounded-lg hover:bg-white/10 text-blue-300 transition-colors"
             title={nascondiDati ? 'Mostra importi' : 'Nascondi importi'}
+            aria-label={nascondiDati ? 'Mostra importi' : 'Nascondi importi'}
           >
-            {nascondiDati ? <EyeOff className="w-5 h-5 text-zinc-400" /> : <Eye className="w-5 h-5" />}
+            {nascondiDati ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
         {primoCaricamento ? (
-          <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-zinc-800/80 animate-pulse" aria-label="Caricamento" />
+          <div className="h-10 md:h-12 w-56 my-2 rounded-xl bg-white/10 animate-pulse" aria-label="Caricamento" />
         ) : (
-          <div className="relative">
+          <>
             <Importo
               valore={patrimonioNetto}
               nascosto={nascondiDati}
-              className={`cifra block text-[2.5rem] leading-none md:text-6xl font-extrabold mt-2 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}
+              className={`cifra block text-[2.5rem] leading-none md:text-5xl font-medium mt-1 ${patrimonioNetto < 0 ? 'text-red-400' : 'text-white'}`}
             />
-            <div className="flex items-center gap-2 mt-3 text-xs">
-              <span className={`px-2 py-0.5 rounded-full font-bold ${andamento.deltaMese >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
-                {andamento.deltaMese >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(andamento.deltaMese, nascondiDati)}
+            <div className="flex items-center gap-2 mt-3 text-[13px] text-blue-300">
+              <span className={`inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-xs font-medium ${andamento.deltaMese >= 0 ? 'bg-emerald-400/15 text-emerald-400' : 'bg-red-400/15 text-red-400'}`}>
+                {andamento.deltaMese >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                {segno(andamento.deltaMese)}{formatCurrency(andamento.deltaMese, nascondiDati)}
               </span>
-              <span className="text-zinc-500">da inizio mese</span>
+              da inizio mese
             </div>
-            <div className="mt-3 -mx-1" title={nascondiDati ? undefined : andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
-              <Sparkline valori={andamento.valori} colore={andamento.deltaMese >= 0 ? '#45DE9C' : '#FF7A6B'} />
-              <div className="flex justify-between text-[10px] text-zinc-500 px-1 mt-0.5">
-                <span>{andamento.etichette[0]}</span>
-                <span>oggi</span>
+            {!nascondiDati && (
+              <div className="mt-4" title={andamento.etichette.map((e, i) => `${e}: ${formatCurrency(andamento.valori[i])}`).join('\n')}>
+                <CurvaPatrimonio valori={andamento.valori} />
+                <div className="flex justify-between text-[11px] text-[#8E8CC8] mt-2">
+                  {etichetteAndamento.map(e => <span key={e}>{e}</span>)}
+                </div>
               </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
-        {/* Composizione: tre tessere etichettate + barra proporzionale (colori distinguibili anche con daltonismo) */}
-        <div className="relative grid grid-cols-3 gap-2 mt-4 text-xs md:text-sm" role="group" aria-label={composizione?.descrizione}>
-          {[
-            { nome: 'Liquidità', valore: saldoConti, colore: COLORI_COMPOSIZIONE.liquidita },
-            { nome: 'Collezioni', valore: valoreFisici, colore: COLORI_COMPOSIZIONE.collezioni },
-            { nome: 'ETF', valore: valoreETF, colore: COLORI_COMPOSIZIONE.etf }
-          ].map(voce => (
-            <div key={voce.nome} className="bg-zinc-900 rounded-2xl px-3 py-2.5 min-w-0">
-              <p className="text-zinc-400 font-semibold text-[11px] md:text-xs flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: voce.colore }} aria-hidden="true" />
-                {voce.nome}
-              </p>
-              <p className="cifra font-bold text-sm md:text-base mt-0.5 whitespace-nowrap truncate">{formatEuroIntero(voce.valore, nascondiDati)}</p>
+        {/* Composizione: una barra proporzionale + tre voci (colori distinguibili anche con daltonismo) */}
+        <div className="mt-4 pt-4 border-t border-blue-400/15" role="group" aria-label={composizione?.descrizione}>
+          {composizione && !nascondiDati && (
+            <div className="flex gap-[3px] h-2">
+              {composizione.parti.map(p => (
+                <span key={p.chiave} className="h-full rounded-[3px]" style={{ width: `${(p.valore / composizione.parti.reduce((s, x) => s + x.valore, 0)) * 100}%`, backgroundColor: p.colore }} title={p.titolo} />
+              ))}
             </div>
-          ))}
+          )}
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {[
+              { nome: 'Liquidità', valore: saldoConti, colore: COLORI_COMPOSIZIONE.liquidita },
+              { nome: 'ETF', valore: valoreETF, colore: COLORI_COMPOSIZIONE.etf },
+              { nome: 'Collezioni', valore: valoreFisici, colore: COLORI_COMPOSIZIONE.collezioni }
+            ].map(voce => (
+              <div key={voce.nome} className="min-w-0">
+                <p className="text-xs text-blue-300 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-[2px] shrink-0" style={{ backgroundColor: voce.colore }} aria-hidden="true" />
+                  {voce.nome}
+                </p>
+                <p className="cifra font-medium text-[15px] md:text-base mt-1 whitespace-nowrap truncate">{formatEuroIntero(voce.valore, nascondiDati)}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* AZIONI RAPIDE: aprono il pannello "+" già sul tipo giusto, o l'ultimo report */}
       {onNuovaOperazione && (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-2 pt-1">
           {[
-            { etichetta: 'Operazione', Icona: ArrowDownRight, tipo: 0, primaria: true },
-            { etichetta: 'Giroconto', Icona: ArrowLeftRight, tipo: 1 },
-            { etichetta: 'Obiettivo', Icona: Target, tipo: 2 },
-          ].map(({ etichetta, Icona, tipo, primaria }) => (
+            { etichetta: 'Operazione', Icona: Plus, azione: () => onNuovaOperazione(0), primaria: true },
+            { etichetta: 'Giroconto', Icona: ArrowLeftRight, azione: () => onNuovaOperazione(1) },
+            { etichetta: 'Obiettivo', Icona: Target, azione: () => onNuovaOperazione(2) },
+            { etichetta: 'Report', Icona: FileText, azione: () => (onApriReport ? onApriReport(reportNuovo || meseScorsoYM()) : onApriStatistiche?.()) },
+          ].map(({ etichetta, Icona, azione, primaria }) => (
             <button
               key={etichetta}
               type="button"
-              onClick={() => onNuovaOperazione(tipo)}
-              className="flex flex-col items-center gap-1.5 text-xs font-semibold text-zinc-400 active:scale-95 transition"
+              onClick={azione}
+              className="flex flex-col items-center gap-1.5 text-xs text-zinc-400 active:scale-[0.97] transition-transform"
             >
-              <span className={`w-14 h-14 rounded-[18px] flex items-center justify-center ${primaria ? 'bg-lavanda text-inchiostro' : 'bg-zinc-900 border border-white/5 text-zinc-100'}`}>
+              <span className={`w-full h-12 rounded-[14px] flex items-center justify-center transition-colors ${primaria ? 'bg-lavanda text-inchiostro shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] hover:bg-blue-300' : 'bg-zinc-900 border border-white/[0.08] text-zinc-100 hover:bg-zinc-800'}`}>
                 <Icona className="w-5 h-5" />
               </span>
               {etichetta}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => (onApriReport ? onApriReport(reportNuovo || meseScorsoYM()) : onApriStatistiche?.())}
-            className="flex flex-col items-center gap-1.5 text-xs font-semibold text-zinc-400 active:scale-95 transition"
-          >
-            <span className="w-14 h-14 rounded-[18px] flex items-center justify-center bg-zinc-900 border border-white/5 text-zinc-100">
-              <FileText className="w-5 h-5" />
-            </span>
-            Report
-          </button>
         </div>
       )}
 
@@ -855,132 +941,123 @@ export default function DashboardTab({
         notify={notify}
       />
 
-      {/* ENTRATE E USCITE DEL MESE: due riquadri colorati (mockup) */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-emerald-500/10 rounded-[20px] p-4 min-w-0">
-          <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-            <ArrowDownRight className="w-3.5 h-3.5 shrink-0" /> Entrate del mese
-          </p>
-          <Importo valore={riepilogoMese.entrate} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
-        </div>
-        <div className="bg-red-500/10 rounded-[20px] p-4 min-w-0">
-          <p className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" /> Uscite del mese
-          </p>
-          <Importo valore={-riepilogoMese.uscite} nascosto={nascondiDati} className="cifra block text-xl md:text-2xl font-extrabold mt-1.5 whitespace-nowrap truncate" />
-        </div>
+      {/* ENTRATE E USCITE DEL MESE, con il confronto allo stesso giorno del mese scorso */}
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          { nome: 'Entrate', valore: riepilogoMese.entrate, delta: deltaEntrate, buono: deltaEntrate >= 0, Icona: ArrowDownRight, colore: 'text-emerald-400 bg-emerald-400/15' },
+          { nome: 'Uscite', valore: riepilogoMese.uscite, delta: deltaUscite, buono: deltaUscite <= 0, Icona: ArrowUpRight, colore: 'text-red-400 bg-red-400/15' }
+        ].map(({ nome, valore, delta, buono, Icona, colore }) => (
+          <div key={nome} className="bg-zinc-900 border border-white/[0.08] rounded-2xl p-4 min-w-0">
+            <p className="text-[13px] text-zinc-400 flex items-center gap-2">
+              <span className={`w-6 h-6 rounded-[7px] flex items-center justify-center shrink-0 ${colore}`}><Icona className="w-3.5 h-3.5" /></span>
+              {nome}
+            </p>
+            <Importo valore={valore} nascosto={nascondiDati} className="cifra block text-[22px] md:text-2xl font-medium mt-3 whitespace-nowrap truncate" />
+            <p className="text-xs text-zinc-500 mt-1 truncate">
+              {Math.abs(delta) < 0.5
+                ? <>come al {riepilogoMese.etichettaConfronto}</>
+                : <><span className={buono ? 'text-emerald-400' : 'text-red-400'}>{segno(delta)}{formatEuroIntero(delta, nascondiDati)}</span> vs {riepilogoMese.etichettaConfronto}</>}
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* ANCORA SPENDIBILE: disponibilità del mese, ritmo giornaliero, cuscinetto, risparmio, ultimi 7 giorni */}
-      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4">
+      {/* ANCORA SPENDIBILE: disponibilità del mese, righello dei giorni, ritmo, cuscinetto, risparmio, ultimi 7 giorni */}
+      <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl p-5">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-zinc-400">Ancora spendibile</p>
-            <Importo valore={stimaBudgetOperativo.budgetResiduoMese} nascosto={nascondiDati} className="cifra block text-xl font-extrabold mt-0.5 whitespace-nowrap" />
+            <p className="text-[13px] text-zinc-400">Ancora spendibile</p>
+            <Importo valore={stimaBudgetOperativo.budgetResiduoMese} nascosto={nascondiDati} className={`cifra block text-[28px] leading-none font-medium mt-2 whitespace-nowrap ${stimaBudgetOperativo.isSurplus ? '' : 'text-red-400'}`} />
           </div>
           {speseRimanentiMese > 0 && (
             <div className="text-right min-w-0" title="Liquidità meno le spese fisse ancora da pagare questo mese">
-              <p className="text-xs font-semibold text-zinc-400">Liquidità libera</p>
-              <Importo valore={liquiditaLibera} nascosto={nascondiDati} className="cifra block text-base font-bold mt-0.5 whitespace-nowrap" />
+              <p className="text-[13px] text-zinc-400">Liquidità libera</p>
+              <Importo valore={liquiditaLibera} nascosto={nascondiDati} className="cifra block text-[15px] font-medium mt-1 whitespace-nowrap" />
             </div>
           )}
         </div>
 
-        {/* Barra speso / risparmiato sulle entrate del mese */}
-        {riepilogoMese.entrate > 0 && (
-          <div className="mt-3">
-            <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden flex gap-0.5">
-              <div
-                className="bg-red-400 h-full rounded-full transition-all"
-                style={{ width: `${Math.min(100, (riepilogoMese.uscite / riepilogoMese.entrate) * 100)}%` }}
-                title={`Speso: ${((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}%`}
-              />
-              <div
-                className="bg-emerald-400 h-full rounded-full transition-all"
-                style={{ width: `${Math.max(0, Math.min(100, (riepilogoMese.risparmio / riepilogoMese.entrate) * 100))}%` }}
-                title={`Risparmiato: ${Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%`}
-              />
-            </div>
-            <div className="flex justify-between items-center text-[11px] text-zinc-400 mt-1">
-              <span>Speso {((riepilogoMese.uscite / riepilogoMese.entrate) * 100).toFixed(0)}% delle entrate</span>
-              <span>Risparmiato {Math.max(0, riepilogoMese.savingRate || 0).toFixed(0)}%</span>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 mt-3 text-xs text-zinc-400">
-          <span className="flex items-center gap-1.5" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
-            <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-            {stimaBudgetOperativo.isSurplus ? (
-              <span><strong className="text-zinc-100 font-semibold">{formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}</strong> al giorno per {stimaBudgetOperativo.giorniRimanenti} gg</span>
-            ) : (
-              <span className="text-amber-400">Budget esaurito ({stimaBudgetOperativo.giorniRimanenti} gg)</span>
-            )}
+        <RighelloMese
+          spesaGiorni={righello.spesaGiorni}
+          oggi={righello.oggi}
+          giorniMese={righello.giorniMese}
+          scadenze={righello.scadenze}
+          nascosto={nascondiDati}
+        />
+        <div className="relative h-4 text-[11px] text-zinc-500 mt-1.5">
+          <span className="absolute left-0">1</span>
+          {/* "oggi" sotto la sua tacca, senza uscire dai bordi della card */}
+          <span
+            className="absolute text-blue-400 whitespace-nowrap -translate-x-1/2"
+            style={{ left: `clamp(2rem, ${((righello.oggi - 0.5) / righello.giorniMese) * 100}%, calc(100% - 2.5rem))` }}
+          >
+            oggi, {righello.oggi}
           </span>
-          <span className="flex items-center gap-1.5" title="Copertura spese impreviste in assenza di entrate">
-            <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span><strong className="text-zinc-100 font-semibold">{String(mesiFondoEmergenza).replace(".", ",")} mesi</strong> di cuscinetto</span>
-          </span>
+          <span className="absolute right-0">{righello.giorniMese}</span>
         </div>
 
-        <div className="border-t border-white/5 mt-3 pt-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-zinc-400 flex items-center gap-1.5">
-              <PiggyBank className="w-3.5 h-3.5 text-blue-400" />
-              Risparmio di {riepilogoMese.nomeMese}:
-              <strong className={riepilogoMese.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-                {riepilogoMese.risparmio >= 0 && !nascondiDati ? '+' : ''}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
-              </strong>
+        <div className="mt-4 pt-2 border-t border-white/[0.08] text-[13px] text-zinc-400">
+          <div className="flex items-center justify-between gap-2 min-h-9" title={`Disponibilità residua mese: ${formatCurrency(stimaBudgetOperativo.budgetResiduoMese, nascondiDati)}`}>
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className="w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 bg-blue-400/15 text-blue-400"><Calendar className="w-3.5 h-3.5" /></span>
+              <span className="truncate">{stimaBudgetOperativo.isSurplus ? `Al giorno, per ${stimaBudgetOperativo.giorniRimanenti} giorni` : `Budget esaurito, ${stimaBudgetOperativo.giorniRimanenti} giorni alla fine`}</span>
             </span>
-            {riepilogoMese.savingRate !== null && (
-              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                riepilogoMese.savingRate >= 20 ? 'bg-emerald-500/15 text-emerald-400'
-                  : riepilogoMese.savingRate >= 0 ? 'bg-blue-400/15 text-blue-400'
-                  : 'bg-red-500/15 text-red-400'
-              }`}>
-                {riepilogoMese.savingRate >= 0 ? '+' : ''}{riepilogoMese.savingRate.toFixed(1)}%
-              </span>
-            )}
+            {stimaBudgetOperativo.isSurplus && <strong className="font-medium text-zinc-100 whitespace-nowrap">{formatCurrency(stimaBudgetOperativo.budgetGiornaliero, nascondiDati)}</strong>}
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-zinc-400 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-blue-400" />
-              Ultimi 7 giorni: <strong className="text-white">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
+          <div className="flex items-center justify-between gap-2 min-h-9" title="Copertura spese impreviste in assenza di entrate">
+            <span className="flex items-center gap-2.5">
+              <span className="w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 bg-emerald-400/15 text-emerald-400"><Shield className="w-3.5 h-3.5" /></span>
+              Cuscinetto
             </span>
-            {digestSettimanale.deltaPerc !== null ? (
-              <span className={`text-[11px] font-bold ${digestSettimanale.deltaPerc <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {digestSettimanale.deltaPerc > 0 ? '+' : ''}{digestSettimanale.deltaPerc.toFixed(0)}% vs settimana prec.
-              </span>
-            ) : (
-              <span className="text-[11px] text-zinc-500">Prima settimana</span>
-            )}
+            <strong className="font-medium text-zinc-100 whitespace-nowrap">{String(mesiFondoEmergenza).replace('.', ',')} mesi</strong>
+          </div>
+          <div className="flex items-center justify-between gap-2 min-h-9">
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className="w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 bg-teal-400/15 text-teal-400"><PiggyBank className="w-3.5 h-3.5" /></span>
+              <span className="truncate">Risparmio del mese</span>
+            </span>
+            <span className="whitespace-nowrap">
+              <strong className={`font-medium ${riepilogoMese.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                {segno(riepilogoMese.risparmio)}{formatCurrency(riepilogoMese.risparmio, nascondiDati)}
+              </strong>
+              {riepilogoMese.savingRate !== null && <span className="text-xs text-zinc-500"> · {riepilogoMese.savingRate.toFixed(0)}%</span>}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 min-h-9">
+            <span className="flex items-center gap-2.5">
+              <span className="w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 bg-orange-400/15 text-orange-400"><Clock className="w-3.5 h-3.5" /></span>
+              Ultimi 7 giorni
+            </span>
+            <span className="whitespace-nowrap">
+              <strong className="font-medium text-zinc-100">{formatCurrency(digestSettimanale.spesa7gg, nascondiDati)}</strong>
+              {digestSettimanale.deltaPerc !== null && (
+                <span className={`text-xs ${digestSettimanale.deltaPerc <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}> {digestSettimanale.deltaPerc > 0 ? '+' : ''}{digestSettimanale.deltaPerc.toFixed(0)}% vs 7 gg prima</span>
+              )}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* OBIETTIVI: card piene a colori con l'avanzamento (mockup) */}
+      {/* OBIETTIVI: card scure con anello e striscia del loro colore (stessi colori del Portafoglio) */}
       {obiettivi?.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-2 px-0.5">
-            <span className="text-base font-bold">Obiettivi</span>
+        <div className="pt-3">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h3 className="text-[17px] font-medium">Obiettivi</h3>
           </div>
-          <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 lg:mx-0 lg:px-0 snap-x">
+          <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 lg:mx-0 lg:px-0 snap-x">
             {obiettivi.map((o, i) => {
               const target = Number(o.importo_target) || 0;
               const attuale = Number(o.importo_attuale) || 0;
               const perc = target > 0 ? Math.min(100, (attuale / target) * 100) : 0;
               const colore = COLORI_OBIETTIVI[i % COLORI_OBIETTIVI.length];
               return (
-                <div key={o.id} className="relative overflow-hidden shrink-0 w-40 rounded-[22px] p-3.5 text-inchiostro snap-start" style={{ backgroundColor: colore }}>
-                  <span className="pointer-events-none absolute -right-5 -top-5 w-16 h-16 rounded-full bg-white/30" aria-hidden="true" />
-                  <p className="relative text-[11px] font-bold opacity-75">{Math.round(perc)}% raggiunto</p>
-                  <p className="relative text-[15px] font-extrabold leading-tight mt-0.5 line-clamp-2">{o.nome}</p>
-                  <p className="relative text-xs font-bold mt-4 cifra whitespace-nowrap">
-                    {formatEuroIntero(attuale, nascondiDati)} / {formatEuroIntero(target, nascondiDati)}
+                <div key={o.id} className="relative overflow-hidden shrink-0 w-40 rounded-2xl p-4 bg-zinc-900 border border-white/[0.08] snap-start">
+                  <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: colore }} aria-hidden="true" />
+                  <Anello perc={perc} colore={colore} />
+                  <p className="text-sm font-medium leading-snug mt-3 line-clamp-2">{o.nome}</p>
+                  <p className="text-xs text-zinc-500 mt-1 cifra whitespace-nowrap">
+                    {formatEuroIntero(attuale, nascondiDati)} di {formatEuroIntero(target, nascondiDati)}
                   </p>
-                  <div className="relative h-1.5 rounded-full bg-inchiostro/20 mt-1.5 overflow-hidden">
-                    <div className="h-full rounded-full bg-inchiostro" style={{ width: `${perc}%` }} />
-                  </div>
                 </div>
               );
             })}
@@ -991,13 +1068,13 @@ export default function DashboardTab({
       <div className="space-y-6 min-w-0">
       {/* PROMEMORIA BACKUP MENSILE */}
       {backupDaFare && onBackup && !primoCaricamento && transazioni.length > 0 && (
-        <div className="w-full p-4 rounded-2xl border border-blue-500/25 bg-blue-600/10 flex items-center justify-between gap-3 animate-in fade-in">
+        <div className="w-full p-4 rounded-2xl border border-white/[0.08] bg-zinc-900 flex items-center justify-between gap-3 animate-in fade-in">
           <span className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-200 flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-blue-400/15 text-blue-400 flex items-center justify-center shrink-0">
               <Cloud className="w-5 h-5" />
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-white">Backup di {new Date().toLocaleDateString('it-IT', { month: 'long' })}</span>
+              <span className="block text-[15px] font-medium text-white">Backup di {new Date().toLocaleDateString('it-IT', { month: 'long' })}</span>
               <span className="block text-xs text-zinc-400">Un tocco per salvare una copia su Google Drive o file</span>
             </span>
           </span>
@@ -1005,7 +1082,7 @@ export default function DashboardTab({
             type="button"
             onClick={eseguiBackup}
             disabled={backupInCorso}
-            className="shrink-0 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition active:scale-95 disabled:opacity-50"
+            className="shrink-0 h-9 px-4 rounded-[10px] bg-lavanda hover:bg-blue-300 text-inchiostro text-[13px] font-medium transition-[background-color,transform] active:scale-[0.97] disabled:opacity-50"
           >
             Salva ora
           </button>
@@ -1017,18 +1094,18 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => onApriReport(reportNuovo)}
-          className="w-full p-4 rounded-2xl border border-violet-500/30 bg-gradient-to-r from-violet-600/15 to-blue-600/10 flex items-center justify-between gap-3 text-left animate-in fade-in"
+          className="w-full p-4 rounded-2xl border border-white/[0.08] bg-zinc-900 hover:bg-zinc-800 transition-colors flex items-center justify-between gap-3 text-left animate-in fade-in"
         >
           <span className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-200 flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-violet-400/15 text-violet-400 flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </span>
             <span>
-              <span className="block text-sm font-bold text-white">Il report di {nomeMese(reportNuovo).split(' ')[0]} è pronto</span>
+              <span className="block text-[15px] font-medium text-white">Il report di {nomeMese(reportNuovo).split(' ')[0]} è pronto</span>
               <span className="block text-xs text-zinc-400">Entrate, uscite e risparmio del mese, con il commento di Gemini</span>
             </span>
           </span>
-          <ChevronRight className="w-5 h-5 text-violet-300 shrink-0" />
+          <ChevronRight className="w-5 h-5 text-zinc-500 shrink-0" />
         </button>
       )}
 
@@ -1037,23 +1114,21 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={onApriStatistiche}
-          className="w-full text-left bg-zinc-900 border border-white/5 rounded-3xl p-4 hover:bg-zinc-900/80 transition"
+          className="w-full text-left bg-zinc-900 border border-white/[0.08] rounded-2xl p-4 md:p-5 hover:bg-zinc-800/60 transition-colors"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-base font-bold flex items-center gap-2">
-              <Target className="w-4 h-4 text-blue-400" /> Budget del mese
-            </span>
-            <span className="text-xs text-blue-400 font-semibold flex items-center gap-0.5">
-              {budgetMese.giorniRimasti} gg rimasti <ChevronRight className="w-3.5 h-3.5" />
+            <span className="text-[17px] font-medium">Budget del mese</span>
+            <span className="text-[13px] text-blue-400 flex items-center gap-0.5">
+              {budgetMese.giorniRimasti} giorni rimasti <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
-          <p className="text-sm">
-            <strong className="text-white">{formatCurrency(budgetMese.spesa, nascondiDati)}</strong>
+          <p className="text-sm mt-2">
+            <strong className="cifra text-xl font-medium text-white">{formatCurrency(budgetMese.spesa, nascondiDati)}</strong>
             <span className="text-zinc-400"> di {formatCurrency(budgetMese.budget, nascondiDati)}</span>
           </p>
-          <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden mt-2" role="progressbar" aria-valuenow={Math.round(budgetMese.perc)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden mt-3" role="progressbar" aria-valuenow={Math.round(budgetMese.perc)} aria-valuemin={0} aria-valuemax={100}>
             <div
-              className={`h-full rounded-full transition-all ${budgetMese.perc > 100 ? 'bg-red-500' : budgetMese.perc >= 80 ? 'bg-amber-400' : 'bg-emerald-500'}`}
+              className={`h-full rounded-full ${budgetMese.perc > 100 ? 'bg-red-500' : budgetMese.perc >= 80 ? 'bg-amber-400' : 'bg-emerald-500'}`}
               style={{ width: `${Math.min(100, budgetMese.perc)}%` }}
             />
           </div>
@@ -1067,9 +1142,9 @@ export default function DashboardTab({
               const oltre = spesa > budget;
               return (
                 <div key={cat.id} className="py-2.5">
-                  <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}22`, color: colore }}>
+                      <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}24`, color: colore }}>
                         <Icona className="w-4 h-4" />
                       </span>
                       <span className="truncate">{cat.nome}</span>
@@ -1093,7 +1168,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={onApriStatistiche}
-          className="w-full text-left px-4 py-3 rounded-3xl border border-dashed border-zinc-700 text-xs text-zinc-500 hover:text-zinc-300 transition flex items-center gap-2"
+          className="w-full text-left px-4 py-3 rounded-2xl border border-dashed border-zinc-700 text-xs text-zinc-500 hover:text-zinc-300 transition flex items-center gap-2"
         >
           <Target className="w-4 h-4" /> Imposta dei budget mensili per tenerli d'occhio qui
           <ChevronRight className="w-3.5 h-3.5 ml-auto" />
@@ -1102,13 +1177,10 @@ export default function DashboardTab({
 
       {/* CREDITI DA RISCUOTERE (SPESE ANTICIPATE) */}
       {totaleCrediti > 0 && (
-        <div className="p-4 rounded-3xl bg-zinc-900 border border-white/5 space-y-2.5 animate-in fade-in duration-200">
+        <div className="p-4 md:p-5 rounded-2xl bg-zinc-900 border border-white/[0.08] space-y-2.5 animate-in fade-in duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-base font-bold flex items-center gap-2">
-              <Users className="w-4 h-4 text-blue-400" />
-              Crediti da riscuotere
-            </span>
-            <span className="text-xs font-extrabold text-inchiostro bg-lavanda px-2.5 py-0.5 rounded-full">
+            <span className="text-[17px] font-medium">Crediti da riscuotere</span>
+            <span className="cifra text-[15px] font-medium text-blue-400">
               {formatCurrency(totaleCrediti, nascondiDati)}
             </span>
           </div>
@@ -1116,18 +1188,18 @@ export default function DashboardTab({
             {creditiDaRiscuotere.map(t => (
               <div key={t.id} className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-zinc-100 truncate">{t.nota.replace(/#rimborsabile/gi, '').trim() || 'Anticipo per altri'}</p>
+                  <p className="font-medium text-zinc-100 truncate">{t.nota.replace(/#rimborsabile/gi, '').trim() || 'Anticipo per altri'}</p>
                   <p className="text-[11px] text-zinc-500">{formatDateIT(t.data)}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-bold cifra">{formatCurrency(t.importoAssoluto, nascondiDati)}</span>
+                  <span className="font-medium cifra">{formatCurrency(t.importoAssoluto, nascondiDati)}</span>
                   <button
                     type="button"
                     onClick={() => segnaComeRimborsato(t)}
-                    className="px-3 py-1.5 rounded-full bg-blue-400/15 hover:bg-blue-400/25 text-blue-400 text-[11px] font-bold transition active:scale-95"
+                    className="h-8 px-3 rounded-lg bg-blue-400/15 hover:bg-blue-400/25 text-blue-400 text-xs font-medium transition-[background-color,transform] active:scale-[0.97]"
                     title="Segna come incassato/rimborsato"
                   >
-                    Rimborsato ✓
+                    Rimborsato
                   </button>
                 </div>
               </div>
@@ -1138,13 +1210,10 @@ export default function DashboardTab({
 
       {/* PROSSIME SCADENZE (7 GIORNI): elenco con icona, importo e giorni mancanti (mockup) */}
       {speseInScadenza.length > 0 && (
-        <div className="p-4 rounded-3xl bg-zinc-900 border border-white/5 animate-in fade-in duration-200">
+        <div className="p-4 md:p-5 rounded-2xl bg-zinc-900 border border-white/[0.08] animate-in fade-in duration-200">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-base font-bold flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-400" />
-              Prossime scadenze
-            </span>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-bold">
+            <span className="text-[17px] font-medium">In scadenza</span>
+            <span className="text-[13px] text-zinc-500">
               {speseInScadenza.length} in 7 giorni
             </span>
           </div>
@@ -1152,19 +1221,19 @@ export default function DashboardTab({
             {speseInScadenza.map(s => {
               const cat = s.categoria_id ? mappaCat[s.categoria_id] : null;
               const Icona = cat ? iconaCategoria(cat) : Calendar;
-              const colore = cat ? coloreCategoria(cat) : s.irregolare ? '#BF5AF2' : '#F5D565';
+              const colore = cat ? coloreCategoria(cat) : s.irregolare ? '#D08CF7' : '#FFB06B';
               const urgente = s.diffDays <= 1;
               return (
                 <div key={s.id} className="py-2.5 flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}22`, color: colore }}>
+                  <span className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0" style={{ backgroundColor: `${colore}24`, color: colore }}>
                     <Icona className="w-4 h-4" />
                   </span>
-                  <span className="flex-1 min-w-0 text-sm font-semibold truncate">{s.nome}</span>
+                  <span className="flex-1 min-w-0 text-[15px] font-medium truncate">{s.nome}</span>
                   <span className="text-right shrink-0">
                     {s.irregolare && !s.importo
-                      ? <span className="block text-xs text-zinc-400 italic">importo da inserire</span>
-                      : <span className="block text-sm font-bold cifra">{formatCurrency(s.importo, nascondiDati)}</span>}
-                    <span className={`inline-block mt-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${urgente ? 'bg-red-500/15 text-red-400' : 'bg-zinc-800 text-zinc-400'}`}>
+                      ? <span className="block text-[13px] text-zinc-500">Da definire</span>
+                      : <span className="block text-[15px] font-medium cifra">{formatCurrency(s.importo, nascondiDati)}</span>}
+                    <span className={`block mt-0.5 text-xs ${urgente ? 'text-red-400' : 'text-zinc-500'}`}>
                       {s.labelDiff}
                     </span>
                   </span>
@@ -1228,10 +1297,10 @@ export default function DashboardTab({
               type="button"
               aria-pressed={fr.attivo}
               onClick={() => { fr.applica(!fr.attivo); setLimiteVisibili(15); }}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95 ${
+              className={`shrink-0 h-8 px-3 rounded-lg text-[13px] border transition-colors active:scale-[0.97] ${
                 fr.attivo
-                  ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                  ? 'bg-zinc-800 border-blue-400/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
+                  : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
               }`}
             >
               {fr.label}
@@ -1241,7 +1310,7 @@ export default function DashboardTab({
             <button
               type="button"
               onClick={resetFiltri}
-              className="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold text-zinc-500 hover:text-zinc-200 flex items-center gap-1"
+              className="shrink-0 h-8 px-2.5 rounded-lg text-[13px] text-zinc-500 hover:text-zinc-200 flex items-center gap-1"
             >
               <X className="w-3 h-3" /> Azzera
             </button>
@@ -1272,7 +1341,7 @@ export default function DashboardTab({
                   onClick={() => { setFiltroTagAttivo(active ? null : tag); setLimiteVisibili(15); }}
                   className={`px-2.5 py-1 rounded-xl shrink-0 text-[11px] font-semibold flex items-center gap-1.5 transition ${
                     active
-                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
+                      ? 'bg-blue-600 text-white'
                       : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
                   }`}
                 >
@@ -1384,9 +1453,8 @@ export default function DashboardTab({
       {/* LISTA TRANSAZIONI */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-bold flex items-center gap-2">
-            <ArrowLeftRight className="w-5 h-5 text-blue-500" />
-            {ricerca.trim() || filtriAttiviCount > 0 || filtroTagAttivo ? 'Movimenti Filtrati' : 'Ultime Transazioni'}
+          <h3 className="text-[17px] font-medium">
+            {ricerca.trim() || filtriAttiviCount > 0 || filtroTagAttivo ? 'Movimenti filtrati' : 'Movimenti'}
           </h3>
           <span className="text-xs text-zinc-400">
             {transazioniFiltrateTutte.length} {transazioniFiltrateTutte.length === 1 ? 'operazione' : 'operazioni'}
@@ -1427,14 +1495,14 @@ export default function DashboardTab({
                     </span>
                   )}
                 </div>
-                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800/70 shadow-lg">
+                <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-white/[0.06]">
                   {g.items.map(tx => (
                     <RigaTransazione
                       key={tx.id}
                       tx={tx}
                       cat={mappaCat[tx.categoria_id]}
                       conto={mappaConti[tx.conto_id]}
-                      coloreConto={coloriConti[tx.conto_id] || '#2E2E54'}
+                      coloreConto={coloriConti[tx.conto_id] || '#2C2F42'}
                       nascondiDati={nascondiDati}
                       onEdit={onModificaRiga}
                       onDuplica={onDuplicaRiga}
@@ -1611,7 +1679,7 @@ function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-sm shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
+              className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-sm transition-colors disabled:opacity-50"
             >
               {saving ? 'Salvataggio...' : 'Salva Modifiche'}
             </button>

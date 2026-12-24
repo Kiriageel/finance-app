@@ -50,10 +50,10 @@ const InvestimentiTab = lazy(conRicaricaSeObsoleto(() => import('./components/In
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home', icon: Home },
-  { id: 'conti', label: 'I Miei Conti', short: 'Conti', icon: Landmark },
-  { id: 'statistiche', label: 'Statistiche', short: 'Analisi', icon: PieIcon },
-  { id: 'investimenti', label: 'Portafoglio & Obiettivi', short: 'Portafoglio', icon: Briefcase },
-  { id: 'impostazioni', label: 'Impostazioni & Backup', short: 'Altro', icon: Settings },
+  { id: 'conti', label: 'Conti', short: 'Conti', icon: Landmark },
+  { id: 'statistiche', label: 'Analisi', short: 'Analisi', icon: PieIcon },
+  { id: 'investimenti', label: 'Portafoglio e obiettivi', short: 'Portafoglio', icon: Briefcase },
+  { id: 'impostazioni', label: 'Impostazioni e backup', short: 'Altro', icon: Settings },
 ];
 
 const PREZZI_TTL_MS = 60 * 1000;
@@ -784,16 +784,16 @@ export default function App() {
         <PullToRefreshIndicator onRefresh={pullRefresh} isRefreshing={loadingData} />
 
         {/* SIDEBAR DESKTOP */}
-        <aside className="hidden md:flex md:w-20 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-zinc-900 border-r border-white/5 p-3 lg:p-4">
+        <aside className="hidden md:flex md:w-20 lg:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#0F1019] border-r border-white/[0.06] p-3 lg:p-4">
           <div className="flex items-center justify-center lg:justify-start gap-3 lg:px-2 py-3 mb-6">
-            <img src="/icon-192.png" alt="Logo" className="w-10 h-10 rounded-xl shadow shrink-0" />
+            <img src="/icon-192.png" alt="Logo" className="w-9 h-9 rounded-[10px] shrink-0" />
             <div className="min-w-0 hidden lg:block">
-              <h1 className="font-bold text-lg leading-tight">FinanceApp</h1>
-              <p className="text-xs text-zinc-400 truncate max-w-[150px]">{session.user.email}</p>
+              <h1 className="font-medium text-base leading-tight">FinanceApp</h1>
+              <p className="text-xs text-zinc-500 truncate max-w-[150px]">{session.user.email}</p>
             </div>
           </div>
 
-          <nav className="space-y-1 flex-1">
+          <nav className="space-y-0.5 flex-1">
             {TABS.map(item => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -803,11 +803,11 @@ export default function App() {
                   onClick={() => setActiveTab(item.id)}
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
-                  className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-3 lg:py-2.5 rounded-xl text-sm font-medium transition ${
-                    active ? 'bg-blue-400/15 text-blue-400 font-semibold' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'
+                  className={`group w-full flex items-center justify-center lg:justify-start gap-2.5 px-3 h-11 lg:h-9 rounded-[10px] text-sm transition-colors ${
+                    active ? 'bg-zinc-800 text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
-                  <Icon className="w-5 h-5 shrink-0" />
+                  <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-blue-400' : ''}`} strokeWidth={1.75} />
                   <span className="hidden lg:inline">{item.label}</span>
                 </button>
               );
@@ -818,7 +818,7 @@ export default function App() {
             onClick={() => apriNuovaOperazione(0)}
             title="Nuova operazione"
             aria-label="Nuova operazione"
-            className="w-full py-3 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full font-bold flex items-center justify-center gap-2 transition mb-3 active:scale-[0.98]"
+            className="w-full h-11 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-[background-color,transform] mb-3 active:scale-[0.98] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]"
           >
             <Plus className="w-5 h-5 shrink-0" /> <span className="hidden lg:inline">Nuova operazione</span>
           </button>
@@ -941,14 +941,14 @@ export default function App() {
         {/* FLOATING ACTION BUTTON MOBILE */}
         <button
           onClick={() => apriNuovaOperazione(0)}
-          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full flex items-center justify-center shadow-xl shadow-lavanda/30 active:scale-95 transition"
+          className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 -translate-x-1/2 z-40 w-14 h-14 bg-lavanda hover:bg-blue-300 text-inchiostro rounded-full flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.5)] active:scale-95 transition-[background-color,transform]"
           aria-label="Nuova transazione"
         >
           <Plus className="w-7 h-7" />
         </button>
 
         {/* BOTTOM TAB BAR MOBILE */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 grid grid-cols-5 items-center py-2 px-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-zinc-900 border-t border-white/[0.08] grid grid-cols-5 items-center py-2 px-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
           {TABS.map(item => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -957,12 +957,11 @@ export default function App() {
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[11px] font-medium transition active:scale-95 ${
-                  active ? 'text-blue-400' : 'text-zinc-400 hover:text-zinc-200'
+                className={`relative flex flex-col items-center justify-center gap-1 py-1 rounded-lg text-[11px] transition-[color,transform] active:scale-95 ${
+                  active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
-                <span className={`absolute -top-2 h-0.5 w-6 rounded-full bg-blue-400 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} />
-                <Icon className="w-5 h-5" />
+                <Icon className={`w-5 h-5 ${active ? 'text-blue-400' : ''}`} strokeWidth={1.75} />
                 <span className="truncate max-w-full px-0.5">{item.short}</span>
               </button>
             );

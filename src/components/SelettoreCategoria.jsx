@@ -41,7 +41,7 @@ function Sezione({ titolo, children }) {
  * @param valore      id scelto ('' = nessuno)
  * @param onChange    (id) => void
  * @param consigliate id da mostrare in cima (suggerimento dalla nota, più usate…)
- * @param extra       scelte speciali in cima, es. [{ id: 'tutti', nome: 'Tutte', icona: Layers, colore: '#9A9ABD' }]
+ * @param extra       scelte speciali in cima, es. [{ id: 'tutti', nome: 'Tutte', icona: Layers, colore: '#8A91A5' }]
  * @param compatto    pulsante piccolo (filtri, righe di una spesa divisa)
  * @param etichettaVuoto testo del pulsante quando non c'è una scelta (o la scelta è tra `nascondiSe`)
  * @param nascondiSe  id per cui il pulsante non ripete la scelta (es. già evidenziata nei riquadri rapidi)
@@ -58,7 +58,7 @@ export default function SelettoreCategoria({
   const scelta = perId.get(valore);
   const mostraScelta = (scelta || speciale) && !nascondiSe.includes(valore);
   const Icona = speciale ? speciale.icona : scelta ? iconaCategoria(scelta) : LayoutGrid;
-  const colore = speciale ? speciale.colore : scelta ? coloreCategoria(scelta) : '#9A9ABD';
+  const colore = speciale ? speciale.colore : scelta ? coloreCategoria(scelta) : '#8A91A5';
 
   function chiudi() {
     setAperto(false);

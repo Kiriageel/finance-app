@@ -5,7 +5,7 @@ import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { avanzaScadenza, rateScaduteDalla } from '../utils/date';
 import { salvaImpostazione } from '../utils/impostazioni';
-import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti } from '../utils/aspetto';
+import { PALETTE, CHIAVE_COLORI_CONTI, leggiColoriConti, mappaColoriConti, scurisci } from '../utils/aspetto';
 import ContoCointestatoSezione from './ContoCointestatoSezione';
 import DivisioneMutuoCard from './DivisioneMutuoCard';
 import VersamentoCapitaleDivisione from './VersamentoCapitaleDivisione';
@@ -404,10 +404,10 @@ export default function ContiTab({
           <h2 className="titolo-grande">Conti</h2>
           <p className="text-sm text-zinc-400 mt-0.5">
             Liquidità totale{' '}
-            <Importo valore={liquiditaTotale} nascosto={nascondiDati} className="cifra font-bold text-zinc-100" />
+            <Importo valore={liquiditaTotale} nascosto={nascondiDati} className="cifra font-medium text-zinc-100" />
           </p>
         </div>
-        <div className="grid grid-cols-4 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
+        <div className="grid grid-cols-4 bg-zinc-900 border border-white/[0.08] p-[3px] rounded-[11px] text-xs font-medium">
           {[
             { id: 'saldi', etichetta: 'Saldi', Icona: ListFilter },
             { id: 'scadenze', etichetta: 'Scadenze', Icona: CalendarDays },
@@ -419,7 +419,7 @@ export default function ContiTab({
               type="button"
               onClick={() => setSezioneConti(id)}
               aria-pressed={sezioneConti === id}
-              className={`min-w-0 px-1 py-2 rounded-full flex items-center justify-center gap-1.5 transition ${sezioneConti === id ? 'bg-lavanda text-inchiostro' : 'text-zinc-400 hover:text-white'}`}
+              className={`min-w-0 px-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition ${sezioneConti === id ? 'bg-zinc-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]' : 'text-zinc-400 hover:text-white'}`}
             >
               <Icona className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
               <span className="truncate">{etichetta}</span>
@@ -443,7 +443,7 @@ export default function ContiTab({
 
       {/* VISTA CALENDARIO MENSILE SCADENZE */}
       {sezioneConti === 'scadenze' && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl animate-in fade-in duration-200">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl animate-in fade-in duration-200">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-bold text-base text-white flex items-center gap-2">
@@ -458,7 +458,7 @@ export default function ContiTab({
           </div>
 
           {/* INTESTAZIONE GIORNI SETTIMANA */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-zinc-500">
             {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(d => (
               <div key={d} className="py-1">{d}</div>
             ))}
@@ -604,7 +604,7 @@ export default function ContiTab({
 
       {/* SIMULATORE RIMBORSO ANTICIPATO MUTUO */}
       {sezioneConti === 'mutuo' && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-5 shadow-xl animate-in fade-in duration-200">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-5 shadow-xl animate-in fade-in duration-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
             <div>
               <h3 className="font-bold text-lg text-white flex items-center gap-2">
@@ -868,9 +868,9 @@ export default function ContiTab({
             <div
               key={conto.id}
               className={editingId === conto.id
-                ? 'w-full shrink-0 p-4 flex items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-3xl sm:col-span-2'
-                : 'relative overflow-hidden w-[82%] sm:w-auto shrink-0 snap-start min-h-[150px] p-4 flex flex-col justify-between gap-3 rounded-3xl text-inchiostro'}
-              style={editingId === conto.id ? undefined : { backgroundColor: coloriConti[conto.id] }}
+                ? 'w-full shrink-0 p-4 flex items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-2xl sm:col-span-2'
+                : 'carta-conto relative overflow-hidden w-[82%] sm:w-auto shrink-0 snap-start min-h-[150px] p-4 md:p-5 flex flex-col justify-between gap-3 rounded-2xl text-inchiostro'}
+              style={editingId === conto.id ? undefined : { background: `linear-gradient(140deg, ${coloriConti[conto.id]}, ${scurisci(coloriConti[conto.id], 0.84)})` }}
             >
               {editingId === conto.id ? (
                 <div className="flex-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
@@ -910,18 +910,15 @@ export default function ContiTab({
                 </div>
               ) : (
                 <>
-                  {/* Cerchi decorativi della carta */}
-                  <span className="pointer-events-none absolute -right-8 -bottom-10 w-36 h-36 rounded-full border-[22px] border-white/25" aria-hidden="true" />
-                  <span className="pointer-events-none absolute right-2 bottom-0 w-16 h-16 rounded-full border-[12px] border-white/20" aria-hidden="true" />
                   <div className="relative flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="w-9 h-9 rounded-xl bg-inchiostro/15 flex items-center justify-center shrink-0">
                         <Landmark className="w-[18px] h-[18px]" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[15px] font-extrabold truncate leading-tight">{conto.nome}</p>
+                        <p className="text-[15px] font-semibold truncate leading-tight">{conto.nome}</p>
                         {cointestati?.[conto.id] && (
-                          <p className="text-[11px] font-bold opacity-75">Cointestato · tua quota {cointestati[conto.id].quota}%</p>
+                          <p className="text-xs opacity-75">Cointestato · tua quota {cointestati[conto.id].quota}%</p>
                         )}
                       </div>
                     </div>
@@ -932,13 +929,13 @@ export default function ContiTab({
                           setEditNome(conto.nome);
                           setEditSaldo(String(conto.saldo_iniziale));
                         }}
-                        className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition"
+                        className="w-9 h-9 flex items-center justify-center rounded-[10px] bg-inchiostro/10 hover:bg-inchiostro/20 transition-colors"
                         title="Modifica conto"
                         aria-label="Modifica conto"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
-                      <button onClick={() => eliminaConto(conto.id)} className="w-9 h-9 flex items-center justify-center rounded-full bg-inchiostro/10 hover:bg-inchiostro/20 transition" title="Elimina conto" aria-label="Elimina conto">
+                      <button onClick={() => eliminaConto(conto.id)} className="w-9 h-9 flex items-center justify-center rounded-[10px] bg-inchiostro/10 hover:bg-inchiostro/20 transition-colors" title="Elimina conto" aria-label="Elimina conto">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -946,7 +943,7 @@ export default function ContiTab({
                   <Importo
                     valore={conto.saldo_iniziale}
                     nascosto={nascondiDati}
-                    className="relative cifra font-extrabold text-[26px] whitespace-nowrap leading-tight"
+                    className="relative cifra font-medium text-[26px] whitespace-nowrap leading-tight"
                   />
                 </>
               )}
@@ -976,7 +973,7 @@ export default function ContiTab({
         </button>
       </form>
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
         <div className="space-y-3">
           <div className="flex justify-between items-start gap-2">
             <div>

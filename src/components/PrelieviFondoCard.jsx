@@ -69,7 +69,7 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
 
   if (!config.nascita || !config.iscrizione || !stato) {
     return (
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08]">
         <p className="text-sm font-bold flex items-center gap-1.5"><TrendingUp className="w-4 h-4" /> Proiezione e prelievi</p>
         <p className="text-xs text-zinc-400 mt-2">
           {stato ? 'Inserisci data di nascita e data di prima iscrizione al fondo' : 'Inserisci prima il valore della posizione e le date di nascita e di iscrizione'} per
@@ -103,12 +103,12 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
   return (
     <div className="space-y-4">
       {/* PROIEZIONE */}
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5 space-y-5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08] space-y-5">
         <p className="text-sm font-bold flex items-center gap-1.5"><TrendingUp className="w-4 h-4" /> Se continui così</p>
 
         {/* FINORA */}
         <div className="p-3.5 rounded-2xl bg-zinc-950/60 text-sm leading-relaxed">
-          <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wide mb-1">Finora</p>
+          <p className="text-xs text-zinc-500 mb-1">Finora</p>
           In <strong>{anniMesi(config.iscrizione, foto.data)}</strong> sono stati versati <strong>{euro(stato.versatoUfficiale)}</strong>
           {' '}(TFR {euro(foto.tfr)}, tuoi {euro(foto.aderente)}, azienda {euro(foto.azienda)}) e il fondo ha reso
           {' '}<strong className={stato.rendimento >= 0 ? 'text-emerald-400' : 'text-red-400'}>{stato.rendimento >= 0 ? '+' : ''}{euro(stato.rendimento)}</strong>
@@ -205,7 +205,7 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
         {/* PROIEZIONE UFFICIALE DEL FONDO (estratto conto, ipotesi COVIP) */}
         {estratto?.covip && (
           <div className="p-3.5 rounded-2xl bg-zinc-950/60">
-            <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wide">Proiezione ufficiale del fondo (estratto {estratto.anno})</p>
+            <p className="text-xs text-zinc-500">Proiezione ufficiale del fondo (estratto {estratto.anno})</p>
             <div className="grid grid-cols-2 gap-2 mt-2">
               <div>
                 <p className="cifra text-base font-extrabold">{euro(estratto.covip.posizioneFinale)}</p>
@@ -223,7 +223,7 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
       </div>
 
       {/* PRELIEVI POSSIBILI */}
-      <div className="p-5 rounded-3xl bg-zinc-900 border border-white/5 space-y-5">
+      <div className="p-5 rounded-2xl bg-zinc-900 border border-white/[0.08] space-y-5">
         <div>
           <p className="text-sm font-bold flex items-center gap-1.5"><CalendarClock className="w-4 h-4" /> Prima della pensione: quando e quanto</p>
           <p className="text-xs text-zinc-400 mt-1">

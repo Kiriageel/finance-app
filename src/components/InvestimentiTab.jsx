@@ -257,7 +257,7 @@ export default function InvestimentiTab({
               onClick={() => setShowSimFIRE(true)}
               title="Simulatore FIRE"
               aria-label="Simulatore FIRE"
-              className="px-3 py-2 rounded-full bg-zinc-900 border border-white/5 text-zinc-100 text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-800 transition whitespace-nowrap"
+              className="px-3 py-2 rounded-full bg-zinc-900 border border-white/[0.08] text-zinc-100 text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-800 transition whitespace-nowrap"
             >
               <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">FIRE</span>
             </button>
@@ -278,12 +278,12 @@ export default function InvestimentiTab({
       </div>
 
       {/* SEGMENTED CONTROL */}
-      <div className="grid grid-cols-4 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold">
+      <div className="grid grid-cols-4 bg-zinc-900 border border-white/[0.08] p-[3px] rounded-[11px] text-xs font-medium">
         {[['Collezionismo', 'Collezione'], ['ETF & Finanza', 'ETF'], ['Obiettivi', 'Obiettivi'], ['Pensione', 'Pensione']].map(([lbl, breve], idx) => (
           <button
             key={lbl}
             onClick={() => setSubTab(idx)}
-            className={`py-2.5 rounded-full transition ${subTab === idx ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
+            className={`py-2 rounded-lg transition-colors ${subTab === idx ? 'bg-zinc-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]' : 'text-zinc-400 hover:text-zinc-200'}`}
           >
             <span className="sm:hidden">{breve}</span>
             <span className="hidden sm:inline">{lbl}</span>
@@ -296,7 +296,7 @@ export default function InvestimentiTab({
         <div className="space-y-4">
           <div
             onClick={() => setShowProjFisici(true)}
-            className="cursor-pointer bg-zinc-900 hover:bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 transition"
+            className="cursor-pointer bg-zinc-900 hover:bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 transition"
           >
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm text-zinc-400 font-medium">Valore collezione</span>
@@ -351,7 +351,7 @@ export default function InvestimentiTab({
               )}
               <button
                 onClick={() => setShowAddFisico(true)}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/20 transition whitespace-nowrap"
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" /> Nuovo oggetto
               </button>
@@ -464,7 +464,7 @@ export default function InvestimentiTab({
           {/* VALORE DEL PORTAFOGLIO ETF (mockup): cifra grande, guadagno con percentuale, tocco = proiezioni */}
           <div
             onClick={() => setShowProjETF(true)}
-            className="cursor-pointer relative overflow-hidden bg-zinc-900 hover:bg-zinc-900/80 border border-white/5 rounded-[28px] p-6 transition"
+            className="cursor-pointer relative overflow-hidden bg-zinc-900 hover:bg-zinc-900/80 border border-white/[0.08] rounded-[28px] p-6 transition"
           >
             <span className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-teal-500/10" aria-hidden="true" />
             <div className="relative flex justify-between items-center mb-2">
@@ -511,7 +511,7 @@ export default function InvestimentiTab({
             <p className="text-center py-12 text-zinc-500 text-sm">Nessun ETF registrato.</p>
           ) : (
             // Righe con il ticker in un badge colorato (mockup)
-            <div className="bg-zinc-900 border border-white/5 rounded-3xl divide-y divide-white/5 overflow-hidden">
+            <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl divide-y divide-white/5 overflow-hidden">
               {invFinanziari.map((etf, i) => {
                 const { quote, investito: speso, pmc, prezzo: live, valore: attuale } = riepiloghiETF.get(etf.id) || riepilogoETF(etf, prezziLive);
                 const prof = attuale - speso;
@@ -549,7 +549,7 @@ export default function InvestimentiTab({
 
           {/* CARD SMART REBALANCING PAC */}
           {smartRebalancing && (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4 shadow-xl">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 border-b border-zinc-800 pb-3">
                 <div className="min-w-0">
                   <h4 className="font-bold text-sm text-white flex items-center gap-2">
@@ -652,7 +652,7 @@ export default function InvestimentiTab({
                       type="button"
                       onClick={chiediValutazioneAI}
                       disabled={!haChiave || caricamentoAI}
-                      className="w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-violet-600/90 to-blue-600/90 text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+                      className="w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-blue-600 text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
                     >
                       {caricamentoAI ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                       {caricamentoAI ? 'Gemini sta analizzando il portafoglio…' : v ? 'Aggiorna valutazione AI' : 'Chiedi una valutazione a Gemini'}
@@ -739,7 +739,7 @@ export default function InvestimentiTab({
               const colore = COLORI_OBIETTIVI[i % COLORI_OBIETTIVI.length];
               const perc = ob.importo_target > 0 ? Math.min(100, (ob.importo_attuale / ob.importo_target) * 100) : 0;
               return (
-                <div key={ob.id} className="relative overflow-hidden rounded-3xl p-5 space-y-3 text-inchiostro" style={{ backgroundColor: colore }}>
+                <div key={ob.id} className="relative overflow-hidden rounded-2xl p-5 space-y-3 text-inchiostro" style={{ backgroundColor: colore }}>
                   <span className="pointer-events-none absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/25" aria-hidden="true" />
                   <div className="relative flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -787,7 +787,7 @@ export default function InvestimentiTab({
                   </div>
                   <div className="relative w-full h-2.5 bg-inchiostro/15 rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-inchiostro transition-all"
+                      className="h-full rounded-full bg-inchiostro transition"
                       style={{ width: `${perc}%` }}
                     />
                   </div>
@@ -1874,7 +1874,7 @@ function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
           <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-zinc-300 font-semibold text-xs">
             Annulla
           </button>
-          <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl text-xs shadow-lg shadow-blue-600/25">
+          <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl text-xs">
             {saving ? 'Salvataggio...' : 'Salva Modifiche'}
           </button>
         </div>

@@ -34,7 +34,7 @@ export default function AuthScreen({ notify }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4">
-      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-8 shadow-2xl">
+      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-2xl">
         <div className="flex flex-col items-center text-center mb-6">
           <img src="/icon-192.png" alt="Logo" className="w-20 h-20 rounded-2xl shadow-lg mb-4" />
           <h1 className="text-2xl font-bold">FinanceApp Cloud</h1>
@@ -93,7 +93,7 @@ export default function AuthScreen({ notify }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition"
+            className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl transition"
           >
             {loading ? 'Attendere...' : isLogin ? 'Entra nel Portafoglio' : 'Crea il tuo Account'}
           </button>

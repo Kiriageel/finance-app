@@ -111,20 +111,20 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
                   <stop offset="95%" stopColor="#7B78FF" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#1C1E2C" vertical={false} />
               <XAxis
                 dataKey="t"
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
-                stroke="#9A9ABD"
+                stroke="#8A91A5"
                 fontSize={10}
                 tickLine={false}
                 tickFormatter={(t) => formattaData(t, range)}
                 minTickGap={40}
               />
               <YAxis
-                stroke="#9A9ABD"
+                stroke="#8A91A5"
                 fontSize={10}
                 tickLine={false}
                 axisLine={false}
@@ -133,7 +133,7 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
                 tickFormatter={(v) => (nascondiDati ? '•••' : `${v.toFixed(0)}€`)}
               />
               <RechartsTooltip
-                cursor={{ stroke: '#2E2E54' }}
+                cursor={{ stroke: '#2C2F42' }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const d = payload[0].payload;

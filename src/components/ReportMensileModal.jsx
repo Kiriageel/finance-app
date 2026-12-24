@@ -232,7 +232,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
               )}
 
               {/* Commento AI */}
-              <div className="rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/10 to-blue-500/5 p-4 space-y-3">
+              <div className="rounded-2xl border border-violet-500/25 bg-zinc-900 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold text-violet-200 flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> Commento di Gemini</p>
                   {c && <span className="text-[10px] text-zinc-500">{new Date(salvato.data).toLocaleDateString('it-IT')}</span>}
@@ -270,7 +270,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                 <button
                   onClick={generaCommento}
                   disabled={caricamento || !haChiave}
-                  className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-blue-600 hover:opacity-90 transition disabled:opacity-40 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:opacity-90 transition disabled:opacity-40 flex items-center justify-center gap-2"
                 >
                   {caricamento ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                   {caricamento ? 'Gemini sta scrivendo…' : c ? 'Rigenera commento' : 'Genera commento AI'}

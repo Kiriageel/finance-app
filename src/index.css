@@ -47,11 +47,11 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
   .animate-in, .animate-pulse, .animate-bounce { animation: none !important; }
 }
 
-/* Titolo grande in stile iOS (Large Title, 34 pt in grassetto) per l'intestazione di ogni tab */
+/* Titolo grande per l'intestazione di ogni tab: grande ma non pesante (la gerarchia la dà la dimensione) */
 .titolo-grande {
-  font-size: 2.125rem;
+  font-size: 2rem;
   line-height: 1.15;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
@@ -59,7 +59,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
    sui contenuti (tab bar, pulsante "+", avvisi), mai per le card. Poche superfici piccole:
    il backdrop-filter costa, e la fluidità viene prima. */
 .vetro {
-  background: rgba(20, 20, 44, 0.78);
+  background: rgba(19, 20, 31, 0.78);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid rgba(255, 255, 255, 0.09);
@@ -67,10 +67,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
 }
 /* Riduci trasparenza / Aumenta contrasto: superficie opaca e bordo più marcato */
 @media (prefers-reduced-transparency: reduce) {
-  .vetro { background: #14142C; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .vetro { background: #13141F; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .vetro { background: #14142C; border-color: rgba(255, 255, 255, 0.35); }
+  .vetro { background: #13141F; border-color: rgba(255, 255, 255, 0.35); }
 }
 
 /* Caroselli orizzontali (tag, chip) senza barra di scorrimento visibile */
@@ -85,7 +85,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, select:foc
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2E2E54;
+  background: #2C2F42;
   border-radius: 9999px;
 }
 
@@ -127,5 +127,14 @@ input[type="date"] {
 /* Decimali in grigio negli importi grandi (dal mockup "Balance"): vedi components/Importo.jsx */
 .decimali { opacity: 0.5; }
 
-/* Forme geometriche della card del patrimonio: decorative, non intercettano il tocco */
-.forme-patrimonio { position: absolute; top: 0; right: 0; width: 150px; height: 130px; pointer-events: none; }
+/* Card del patrimonio: indaco profondo, come una carta (unica superficie colorata della Home) */
+.carta-patrimonio {
+  background: linear-gradient(160deg, #262361 0%, #18173F 55%, #121230 100%);
+  border: 1px solid rgba(171, 169, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Carte dei conti (tab Conti): un colore pieno per conto con una leggera variazione di tono */
+.carta-conto {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.35);
+}

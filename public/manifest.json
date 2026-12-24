@@ -4,8 +4,8 @@
   "description": "Gestione Patrimonio, Conti, Collezionismo & ETF",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A0A1F",
-  "theme_color": "#0A0A1F",
+  "background_color": "#0B0C14",
+  "theme_color": "#0B0C14",
   "orientation": "portrait-primary",
   "icons": [
     {
