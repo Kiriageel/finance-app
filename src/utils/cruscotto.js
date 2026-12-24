@@ -19,6 +19,9 @@ export const SOGLIE = {
   costoMensileMinimo: 500,
 };
 
+// Movimenti creati dalle automazioni (utils/automazioni.js): già compresi nei costi fissi mensili
+export const isAddebitoAutomatico = t => /^Addebito automatico\b/.test(String(t?.nota || ''));
+
 // Parole nella nota che rendono un'entrata straordinaria
 export const PAROLE_ENTRATE_EXTRA = ['vendita auto', 'eredit', 'tfr', 'liquidazione', 'rimborso 730'];
 
@@ -86,8 +89,9 @@ export function stimaSpendibile({ transazioni = [], ricorrenti = [], liquiditaLi
       if (isEntrataStraordinaria(t, stipendioBase)) continue;
       if (g.startsWith(ym)) entrateCorrenti += imp;
       else if (g < ym) entratePassate[g.substring(0, 7)] = (entratePassate[g.substring(0, 7)] || 0) + imp;
-    } else if (imp < 0 && g.startsWith(ym)) {
-      // 3. Spese del mese, separando quelle eccezionali
+    } else if (imp < 0 && g.startsWith(ym) && !isAddebitoAutomatico(t)) {
+      // 3. Spese del mese, separando quelle eccezionali; gli addebiti automatici sono già nei
+      //    costi fissi mensili e contarli di nuovo abbasserebbe due volte lo spendibile
       if (-imp >= SOGLIE.spesaEccezionale) speseEccezionali += -imp;
       else speseOrdinarie += -imp;
     }

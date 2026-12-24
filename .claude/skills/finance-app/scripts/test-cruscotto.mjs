@@ -67,6 +67,10 @@ verifica('senza categoria (giroconto) ignorato',
 verifica('ultimo giorno del mese: 1 giorno rimanente',
   c.stimaSpendibile({ transazioni: [], ricorrenti: [], stipendioBase: 1000, oggi: new Date(2026, 11, 31) }).giorniRimanenti === 1);
 
+const conAutomatici = c.stimaSpendibile({ transazioni: [tx('2026-12-05', -600, { nota: 'Addebito automatico: Mutuo' }), tx('2026-12-06', -100, { nota: 'Addebito automatico (anticipato): Annuale' }), tx('2026-12-07', -50)], ricorrenti, stipendioBase: 2000, oggi });
+verifica('addebiti automatici non contati due volte', conAutomatici.speseOrdinarieCorrenti === 50 && vicino(conAutomatici.budgetResiduoMese, 2000 - 700 - 50), JSON.stringify(conAutomatici));
+verifica('nota manuale simile resta una spesa', c.isAddebitoAutomatico({ nota: 'Addebito automatico: X' }) && !c.isAddebitoAutomatico({ nota: 'Pagato addebito automatico' }));
+
 // ── mesiCuscinetto
 verifica('cuscinetto: liquidità / (fisse + ordinarie)', c.mesiCuscinetto(9000, { costiFissiMese: 2000, speseOrdinarieCorrenti: 1000 }) === 3);
 verifica('cuscinetto: costo minimo 500', c.mesiCuscinetto(1000, { costiFissiMese: 0, speseOrdinarieCorrenti: 0 }) === 2);

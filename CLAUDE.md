@@ -9,6 +9,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 - `npm run dev` — sviluppo (le funzioni `/api` non girano: yahoo.js ripiega su allorigins)
 - `npm run verifica` — **da eseguire dopo ogni modifica**: ESLint (solo errori) + `npm test` (test dei moduli, senza browser) + build + controllo dei chunk iniziali
 - Gli stessi controlli girano su GitHub Actions (`.github/workflows/verifica.yml`) a ogni push: un branch con la ✗ rossa non va unito.
+- `npm run anteprima:foto` — dopo modifiche grafiche: fotografa ogni scheda con dati finti (iPhone/iPad/PC) in `anteprima-foto/` e segnala errori di console; a mano: `npm run dev` → `/anteprima.html?tab=home` (solo sviluppo: Supabase finto e localStorage in memoria, i dati veri non vengono mai toccati). Guarda le foto prima di dire che un cambio grafico è a posto.
 - Nuova logica pura → aggiungi un test in `.claude/skills/finance-app/scripts/` e registralo in `tutti-i-test.mjs`.
 
 ## Mappa
