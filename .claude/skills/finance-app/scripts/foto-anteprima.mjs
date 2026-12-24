@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const radice = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const arg = nome => { const i = process.argv.indexOf(`--${nome}`); return i > 0 ? process.argv[i + 1] : null; };
-const SCHEDE = (arg('schede') || 'home,conti,analisi,portafoglio,altro').split(',');
+// scheda oppure scheda:vista (sotto-vista: analisi:budget, conti:mutuo, portafoglio:1 = ETF…)
+const TUTTE = 'home,conti,conti:scadenze,conti:mutuo,analisi,analisi:cashflow,analisi:patrimonio,analisi:budget,analisi:503020,analisi:riepilogo,portafoglio,portafoglio:1,portafoglio:2,portafoglio:3,altro';
+const SCHEDE = (arg('schede') || TUTTE).split(',');
 const MISURE = { iphone: { w: 390, h: 844, mobile: true, scala: 2 }, ipad: { w: 820, h: 1180, mobile: true, scala: 2 }, pc: { w: 1440, h: 900, mobile: false, scala: 1 } };
 const scelte = (arg('misure') || 'iphone,ipad,pc').split(',').filter(m => MISURE[m]);
 const nascosto = process.argv.includes('--nascosto');
@@ -68,7 +70,9 @@ const attendi = ms => new Promise(r => setTimeout(r, ms));
 let problemi = 0;
 
 try {
-  for (const scheda of SCHEDE) {
+  for (const voce of SCHEDE) {
+    const [scheda, vista] = voce.split(':');
+    const etichetta = vista ? `${scheda}-${vista}` : scheda;
     for (const nome of scelte) {
       const m = MISURE[nome];
       const { targetId } = await cdp.invia('Target.createTarget', { url: 'about:blank' });
@@ -85,7 +89,7 @@ try {
       await s('Emulation.setDeviceMetricsOverride', { width: m.w, height: m.h, deviceScaleFactor: m.scala, mobile: m.mobile });
       if (m.mobile) await s('Emulation.setTouchEmulationEnabled', { enabled: true });
       await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-      await s('Page.navigate', { url: `${base}/anteprima.html?tab=${scheda}&foto=1${nascosto ? '&nascosto=1' : ''}` });
+      await s('Page.navigate', { url: `${base}/anteprima.html?tab=${scheda}${vista ? `&vista=${vista}` : ''}&foto=1${nascosto ? '&nascosto=1' : ''}` });
       // Attesa: caricamento dei moduli di Vite, componenti lazy e grafici
       let stabile = 0, altezzaPrima = 0;
       for (let i = 0; i < 40 && stabile < 3; i++) {
@@ -97,12 +101,12 @@ try {
       await attendi(400);
       const { result: rotta } = await s('Runtime.evaluate', { expression: '!!document.body.innerText.match(/Qualcosa è andato storto|Si è verificato un errore/i)', returnByValue: true });
       const { data } = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
-      const file = path.join(uscita, `${scheda}-${nome}${nascosto ? '-nascosto' : ''}.png`);
+      const file = path.join(uscita, `${etichetta}-${nome}${nascosto ? '-nascosto' : ''}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       const avvisi = [...new Set(errori.filter(Boolean))];
       if (rotta.value) avvisi.unshift('la scheda è finita nell\'ErrorBoundary');
       problemi += avvisi.length ? 1 : 0;
-      console.log(`${avvisi.length ? '✗' : '✓'} ${scheda} · ${nome} (${m.w}px) → ${path.relative(radice, file)}`);
+      console.log(`${avvisi.length ? '✗' : '✓'} ${etichetta} · ${nome} (${m.w}px) → ${path.relative(radice, file)}`);
       avvisi.slice(0, 5).forEach(a => console.log(`    ${String(a).split('\n')[0].slice(0, 200)}`));
       await cdp.invia('Target.closeTarget', { targetId });
     }

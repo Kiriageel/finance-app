@@ -28,9 +28,9 @@ const COLORI_TICKER = ['#4FC7AC', '#6AA2FF', '#F5D565', '#F59BB1', '#ABA9FF', '#
 
 export default function InvestimentiTab({
   conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
-  prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify
+  prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify, vistaIniziale = 0
 }) {
-  const [subTab, setSubTab] = useState(0); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi, 3 = Pensione
+  const [subTab, setSubTab] = useState(vistaIniziale); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi, 3 = Pensione
   const [apriFondo, setApriFondo] = useState(0); // contatore: il "+" apre l'aggiornamento del fondo pensione
   const [valutazioneAI, setValutazioneAI] = useState(getUltimaValutazioneRebalancing);
   const [caricamentoAI, setCaricamentoAI] = useState(false);

@@ -36,6 +36,7 @@ function Anteprima() {
   const [nascondiDati, setNascondiDati] = useState(parametri.get('nascosto') === '1');
   const foto = parametri.get('foto') === '1';
   const larghezza = Number(parametri.get('w')) || null;
+  const vista = parametri.get('vista') || undefined; // sotto-vista: analisi → budget, conti → mutuo, portafoglio → 1 (ETF)…
   const comuni = { conti: dati.conti, categorie: dati.categorie, transazioni: dati.transazioni, obiettivi: dati.obiettivi, speseRicorrenti: dati.speseRicorrenti, nascondiDati, notify, onRefresh: nessuna, onPatch: nessuna };
 
   return (
@@ -61,16 +62,16 @@ function Anteprima() {
                 onApriReport={nessuna} onBackup={nessuna} />
             )}
             {tab === 'conti' && (
-              <ContiTab {...comuni} cointestati={{}} onCambiaCointestati={nessuna} onAnticipa={nessuna}
+              <ContiTab {...comuni} vistaIniziale={vista} cointestati={{}} onCambiaCointestati={nessuna} onAnticipa={nessuna}
                 bollette={dati.bollette} statoBollette="attiva" onRicaricaBollette={nessuna} isOnline />
             )}
             {tab === 'analisi' && (
-              <StatisticheTab transazioni={dati.transazioni} conti={dati.conti} categorie={dati.categorie} speseRicorrenti={dati.speseRicorrenti}
+              <StatisticheTab vistaIniziale={vista} transazioni={dati.transazioni} conti={dati.conti} categorie={dati.categorie} speseRicorrenti={dati.speseRicorrenti}
                 obiettivi={dati.obiettivi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF}
                 bollette={dati.bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={nessuna} />
             )}
             {tab === 'portafoglio' && (
-              <InvestimentiTab {...comuni} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari} categorieInv={dati.categorieInv}
+              <InvestimentiTab {...comuni} vistaIniziale={vista === undefined ? undefined : Number(vista)} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari} categorieInv={dati.categorieInv}
                 prezziLive={dati.prezziLive} valuteLive={dati.valuteLive} onRefreshPrices={nessuna} />
             )}
             {tab === 'altro' && (

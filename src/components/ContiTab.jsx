@@ -22,7 +22,7 @@ import { NOMI_FORNITURA } from '../utils/bollette';
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
   nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify,
-  bollette = [], statoBollette, onRicaricaBollette
+  bollette = [], statoBollette, onRicaricaBollette, vistaIniziale = 'saldi'
 }) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
@@ -35,7 +35,7 @@ export default function ContiTab({
 
   const [orizzonteGiorni, setOrizzonteGiorni] = useState(30); // 30 o 60 giorni
   const [contoSelezionatoId, setContoSelezionatoId] = useState('tutti');
-  const [sezioneConti, setSezioneConti] = useState('saldi'); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
+  const [sezioneConti, setSezioneConti] = useState(vistaIniziale); // 'saldi' | 'scadenze' | 'mutuo' | 'cointestato'
   const [giornoDettaglio, setGiornoDettaglio] = useState(null); // numero del giorno selezionato
   const [anticipoInCorso, setAnticipoInCorso] = useState(null); // id dell'automazione in anticipo
   // Scadenze irregolari (condominio, bollette): preferenza sincronizzata, usata dal calendario e dalla card
