@@ -1,14 +1,16 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target, AlertTriangle, CheckCircle2, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Plus, Printer, Compass, Sparkles, LineChart as LineIcon, Coins, HeartPulse, Award, FileText, ChevronRight } from 'lucide-react';
-import {
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, AreaChart, Area
+import {
+  Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target, AlertTriangle, Pencil, ArrowUpRight,
+  ArrowDownRight, Printer, Compass, Sparkles, LineChart as LineIcon, HeartPulse, FileText,
+  ChevronRight
+} from 'lucide-react';
+import {
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Legend, AreaChart, Area
 } from 'recharts';
 import { formatCurrency } from '../utils/format';
-import { parseDecimal } from '../utils/db';
 import { importoMensile, meseCorrenteYM } from '../utils/date';
 import { generaCheckupFinanziarioAI, getUltimoCheckupAI } from '../utils/aiAdvisor';
-import { Bot } from 'lucide-react';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { meseDaRiportare, nomeMese } from '../utils/reportMensile';
 import ManigliaFoglio from './ManigliaFoglio';
@@ -19,6 +21,7 @@ import { rataMutuoPersonale } from '../utils/cointestato';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import BolletteStatisticheCard from './BolletteStatisticheCard';
 import IndipendenzaCard from './IndipendenzaCard';
+import { ModalImpostaBudget } from './statistiche/ModalImpostaBudget';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
@@ -77,7 +80,6 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
   // Filtri vista Cash Flow
   const [mesiCashFlow, setMesiCashFlow] = useState(6); // 6 o 12 mesi
-  const [meseSelezionatoCashFlow, setMeseSelezionatoCashFlow] = useState(null);
 
   // Gestione Budget (salvati per utente in localStorage)
   const [budgetMap, setBudgetMap] = useState(() => {
@@ -98,7 +100,6 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   }, [budgetMap]);
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
-
 
   const mesiDivisore = useMemo(() => {
     if (periodoFiltro === 0) return 1.0;
@@ -1442,80 +1443,6 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           nascondiDati={nascondiDati}
         />
       )}
-    </div>
-  );
-}
-
-function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
-  const [valore, setValore] = useState(categoria.budgetAttuale > 0 ? String(categoria.budgetAttuale) : '');
-
-  function handleSubmit(e) {
-    e.preventDefault();
-    const num = Math.abs(parseDecimal(valore, 0));
-    onSave(num);
-  }
-
-  function handleRimuovi() {
-    onSave(0);
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
-      <div className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-t-3xl md:rounded-3xl p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
-        <ManigliaFoglio onClose={onClose} />
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h3 className="font-bold text-base flex items-center gap-2">
-            <Target className="w-4 h-4 text-blue-500" />
-            Budget Mensile: {categoria.nome}
-          </h3>
-          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-xs text-zinc-400 block mb-1">Limite massimo mensile (€)</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={valore}
-              onChange={e => setValore(e.target.value)}
-              placeholder="Es. 150"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:border-blue-500"
-              autoFocus
-            />
-            <p className="text-[11px] text-zinc-500 mt-1">
-              Inserisci 0 o lascia vuoto per rimuovere il budget su questa categoria.
-            </p>
-          </div>
-
-          <div className="flex gap-2 pt-2">
-            {categoria.budgetAttuale > 0 && (
-              <button
-                type="button"
-                onClick={handleRimuovi}
-                className="px-3 py-2.5 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 font-semibold text-xs transition"
-              >
-                Rimuovi
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-zinc-300 hover:bg-zinc-800 font-semibold text-xs transition"
-            >
-              Annulla
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs transition"
-            >
-              Salva budget
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 }

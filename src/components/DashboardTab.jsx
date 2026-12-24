@@ -1,16 +1,19 @@
 import React, { useState, useMemo, useDeferredValue, useEffect, useCallback, useRef } from 'react';
-import {
-  RefreshCw, Settings, Plus, Eye, EyeOff, Search, ArrowLeftRight, TrendingUp, Trash2, Pencil, X, Copy, ArrowUpRight, ArrowDownRight, Filter, ChevronDown, PiggyBank, RotateCcw, Calendar, Tag, CheckCircle, Shield, Clock, ChevronRight, Hand, Target, FileText, Cloud, Check
+import {
+  RefreshCw, Settings, Plus, Eye, EyeOff, Search, ArrowLeftRight, X, ArrowUpRight, ArrowDownRight,
+  Filter, PiggyBank, RotateCcw, Calendar, Tag, Shield, Clock, ChevronRight, Hand, Target, FileText,
+  Cloud
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency, formatDateIT } from '../utils/format';
-import { assertOk, parseDecimal } from '../utils/db';
+import { assertOk } from '../utils/db';
 import { meseCorrenteYM } from '../utils/date';
-import {
-  speseFisseRimanenti, stimaSpendibile, spesaSettimanale, mesiCuscinetto, riepilogoMese as calcolaRiepilogoMese,
-  spesaPerGiorno, andamentoPatrimonio, CHIAVE_FOTOGRAFIE, leggiFotografie
+import {
+  speseFisseRimanenti, stimaSpendibile, spesaSettimanale, mesiCuscinetto,
+  riepilogoMese as calcolaRiepilogoMese, spesaPerGiorno, andamentoPatrimonio, CHIAVE_FOTOGRAFIE,
+  leggiFotografie
 } from '../utils/cruscotto';
-import { registraOAccoda, eliminaMovimenti, modificaTransazione } from '../utils/operazioni';
+import { registraOAccoda, eliminaMovimenti } from '../utils/operazioni';
 import { mappaColoriConti, iconaCategoria, coloreCategoria, COLORI_OBIETTIVI } from '../utils/aspetto';
 import { isVersamentoPartner } from '../utils/cointestato';
 import RigaTransazione from './RigaTransazione';
@@ -20,9 +23,10 @@ import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
 import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
 import { bolletteProssime, totaleBolletteNelMese, NOMI_FORNITURA } from '../utils/bollette';
-import ManigliaFoglio from './ManigliaFoglio';
 import SelettoreCategoria from './SelettoreCategoria';
 import { Layers as IconaTutte, ArrowRightLeft as IconaGiroconto } from 'lucide-react';
+import { formatEuroIntero, Anello, RighelloMese, CurvaPatrimonio } from './dashboard/GraficiHome';
+import { EditTransazioneModal } from './dashboard/EditTransazioneModal';
 
 // Scelte speciali del filtro per categoria
 const FILTRI_CATEGORIA = [
@@ -32,61 +36,6 @@ const FILTRI_CATEGORIA = [
 
 // Colori della composizione del patrimonio (blu/ambra/verde acqua: distinguibili anche con daltonismo)
 const COLORI_COMPOSIZIONE = { liquidita: '#6AA2FF', collezioni: '#F5D565', etf: '#4FC7AC' };
-
-// Importo arrotondato all'euro (tessere della composizione: lo spazio su iPhone è poco)
-function formatEuroIntero(val, hidden = false) {
-  if (hidden) return '**** €';
-  return Math.round(Number(val) || 0).toLocaleString('it-IT') + ' €';
-}
-
-// Anello di avanzamento (obiettivi): SVG puro, percentuale al centro
-function Anello({ perc, colore, size = 44, spessore = 5 }) {
-  const r = (size - spessore) / 2;
-  const c = 2 * Math.PI * r;
-  const m = size / 2;
-  const p = Math.max(0, Math.min(100, perc));
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="shrink-0" aria-hidden="true">
-      <circle cx={m} cy={m} r={r} fill="none" stroke="#1C1E2C" strokeWidth={spessore} />
-      <circle
-        cx={m} cy={m} r={r} fill="none" stroke={colore} strokeWidth={spessore} strokeLinecap="round"
-        strokeDasharray={`${(c * p) / 100} ${c}`} transform={`rotate(-90 ${m} ${m})`}
-      />
-      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="#EEF0F5" fontSize="11" fontWeight="500">
-        {Math.round(p)}%
-      </text>
-    </svg>
-  );
-}
-
-// Righello del mese: una tacca per giorno, alta quanto la spesa di quel giorno (giorni pesanti in corallo),
-// oggi in lavanda, i giorni futuri bassi; sotto, un puntino colorato per ogni scadenza dei prossimi giorni.
-function RighelloMese({ spesaGiorni, oggi, giorniMese, scadenze, nascosto }) {
-  const passati = spesaGiorni.slice(0, oggi);
-  const max = Math.max(1, ...passati);
-  const media = passati.length ? passati.reduce((a, b) => a + b, 0) / passati.length : 0;
-  const colonne = { gridTemplateColumns: `repeat(${giorniMese}, minmax(0, 1fr))` };
-  return (
-    <div className="mt-5" aria-hidden="true">
-      <div className="grid gap-[3px] items-end h-10" style={colonne}>
-        {Array.from({ length: giorniMese }, (_, i) => {
-          const g = i + 1;
-          const v = spesaGiorni[i] || 0;
-          const futuro = g > oggi;
-          const altezza = futuro || nascosto ? 8 : 8 + (32 * v) / max;
-          const colore = futuro ? '#1C1E2C' : g === oggi ? '#ABA9FF' : v > media * 1.8 && v > 0 ? '#FF7A6B' : '#4A4F7A';
-          return <span key={g} className="rounded-[2px]" style={{ height: altezza, backgroundColor: colore }} />;
-        })}
-      </div>
-      <div className="grid gap-[3px] h-2 mt-1.5" style={colonne}>
-        {Array.from({ length: giorniMese }, (_, i) => (
-          <span key={i} className="w-[5px] h-[5px] rounded-full justify-self-center" style={{ backgroundColor: scadenze[i + 1] || 'transparent' }} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 
 // Mese precedente "AAAA-MM" (report aperto dalle azioni rapide quando non ce n'è uno nuovo da vedere)
 function meseScorsoYM() {
@@ -98,48 +47,6 @@ function meseScorsoYM() {
 
 function chiaveGiorno(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-// Curva del patrimonio (SVG puro, niente Recharts: resta nel bundle di avvio senza pesare).
-// Linea morbida Catmull-Rom → Bézier, griglia tenue, area sfumata dello stesso colore.
-function CurvaPatrimonio({ valori, colore = '#ABA9FF' }) {
-  if (!valori || valori.length < 2) return null;
-  const min = Math.min(...valori);
-  const max = Math.max(...valori);
-  const span = max - min || 1;
-  const H = 40;
-  const punti = valori.map((v, i) => [(i / (valori.length - 1)) * 100, H - 3 - ((v - min) / span) * (H - 6)]);
-  let linea = `M${punti[0][0].toFixed(2)},${punti[0][1].toFixed(2)}`;
-  for (let i = 0; i < punti.length - 1; i++) {
-    const p0 = punti[i - 1] || punti[i], p1 = punti[i], p2 = punti[i + 1], p3 = punti[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    linea += ` C${c1[0].toFixed(2)},${c1[1].toFixed(2)} ${c2[0].toFixed(2)},${c2[1].toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
-  }
-  const [ux, uy] = punti[punti.length - 1];
-  return (
-    <div className="relative">
-      <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="w-full h-24 md:h-28 overflow-visible" aria-hidden="true">
-        <defs>
-          <linearGradient id="areaPatrimonio" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={colore} stopOpacity="0.32" />
-            <stop offset="100%" stopColor={colore} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map(f => (
-          <line key={f} x1="0" x2="100" y1={H * f} y2={H * f} stroke="rgba(171,169,255,0.10)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        ))}
-        <path d={`${linea} L100,${H} L0,${H} Z`} fill="url(#areaPatrimonio)" />
-        <path d={linea} fill="none" stroke={colore} strokeWidth="2.25" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-      </svg>
-      {/* Punto finale in HTML: dentro l'SVG deformato (preserveAspectRatio="none") diventerebbe un ovale */}
-      <span
-        className="absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full"
-        style={{ left: `${ux}%`, top: `${(uy / H) * 100}%`, backgroundColor: colore, boxShadow: '0 0 0 3px #18173F' }}
-        aria-hidden="true"
-      />
-    </div>
-  );
 }
 
 export default function DashboardTab({
@@ -1382,139 +1289,6 @@ export default function DashboardTab({
           notify={notify}
         />
       )}
-    </div>
-  );
-}
-
-function EditTransazioneModal({ tx, conti, categorie, onClose, onSaved, notify }) {
-  const [importo, setImporto] = useState(String(Math.abs(Number(tx.importo) || 0)));
-  const dataOriginale = new Date(tx.data).toISOString().split('T')[0];
-  const [data, setData] = useState(dataOriginale);
-  const [nota, setNota] = useState(tx.nota || '');
-  const [contoId, setContoId] = useState(tx.conto_id || '');
-  const [categoriaId, setCategoriaId] = useState(tx.categoria_id || '');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  async function handleSave(e) {
-    e.preventDefault();
-    const val = Math.abs(parseDecimal(importo, 0));
-    if (val <= 0) return notify('Inserisci un importo valido', 'error');
-
-    const cat = categorie.find(c => c.id === categoriaId);
-    const nuovoConto = conti.find(c => c.id === contoId);
-    if (!cat || !nuovoConto) return notify('Seleziona conto e categoria', 'error');
-
-    const nuovoImporto = cat.is_entrata ? val : -val;
-    setSaving(true);
-
-    try {
-      // Aggiornamento atomico: transazione + saldo del vecchio e del nuovo conto
-      const patch = await modificaTransazione(tx, {
-        importo: nuovoImporto,
-        // Se la data non è stata toccata manteniamo l'orario originale (ordine dei movimenti invariato)
-        data: data === dataOriginale ? tx.data : new Date(data).toISOString(),
-        nota,
-        conto_id: nuovoConto.id,
-        categoria_id: cat.id
-      });
-      onSaved(patch);
-    } catch (err) {
-      notify(err.message || 'Errore salvataggio', 'error');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
-        <ManigliaFoglio onClose={onClose} />
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h3 className="font-bold text-lg">Modifica transazione</h3>
-          <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="text-xs text-zinc-400 block mb-1">Importo (€)</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={importo}
-              onChange={e => setImporto(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:border-blue-500"
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-zinc-400 block mb-1">Data</label>
-              <input
-                type="date"
-                value={data}
-                onChange={e => setData(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs text-zinc-400 block mb-1">Conto</label>
-              <select
-                value={contoId}
-                onChange={e => setContoId(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
-                required
-              >
-                {conti.map(c => (
-                  <option key={c.id} value={c.id}>{c.nome}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-zinc-400 block mb-1">Categoria</label>
-            <SelettoreCategoria categorie={categorie} valore={categoriaId} onChange={setCategoriaId} />
-          </div>
-
-          <div>
-            <label className="text-xs text-zinc-400 block mb-1">Nota (opzionale)</label>
-            <input
-              type="text"
-              value={nota}
-              onChange={e => setNota(e.target.value)}
-              placeholder="Aggiungi una nota..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 rounded-xl border border-zinc-800 text-zinc-300 hover:bg-zinc-800 font-semibold text-sm transition"
-            >
-              Annulla
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-sm transition-colors disabled:opacity-50"
-            >
-              {saving ? 'Salvataggio...' : 'Salva Modifiche'}
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 }

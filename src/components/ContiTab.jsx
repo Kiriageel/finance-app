@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, CalendarDays, ListFilter, Home, Calculator, Sparkles, Users } from 'lucide-react';
+import { Landmark, Trash2, Pencil, Check, X, TrendingUp, Calendar, AlertTriangle, ShieldCheck, CalendarDays, ListFilter, Home, Calculator, Users } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { formatCurrency } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
@@ -266,7 +266,6 @@ export default function ContiTab({
   // Calcolo proiezione saldo futuro a 30 / 60 giorni
   const proiezioneLiquidita = useMemo(() => {
     const oggi = new Date();
-    const giornoOggi = oggi.getDate();
 
     // Saldo di partenza
     let saldoPartenza = 0;

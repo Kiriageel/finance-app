@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw, Home, ChevronDown } from 'lucide-react';
+import { AlertTriangle, RefreshCw, ChevronDown } from 'lucide-react';
 import { registraErrore } from '../utils/registroErrori';
 
 export default class ErrorBoundary extends React.Component {
