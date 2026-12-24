@@ -16,12 +16,12 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | File | Ruolo |
 |---|---|
 | `src/App.jsx` | Shell: stato globale, caricamento dati, `onPatch`/`applicaPatch`, coda offline, automazioni ricorrenti, navigazione |
-| `src/components/DashboardTab.jsx` | Patrimonio, lista movimenti (ricerca/filtri/tag), modifica/eliminazione |
+| `src/components/DashboardTab.jsx` | Home: stato e azioni (modifica/eliminazione/duplica); le parti sono in `dashboard/` (CartaPatrimonio, AncoraSpendibile, BudgetHome, ScadenzeHome, CreditiHome, ObiettiviHome, RicercaFiltri, ListaMovimenti, GraficiHome, EditTransazioneModal, `comune.js`) |
 | `src/components/AggiungiTransazioneModal.jsx` | Nuova operazione: normale/split/valuta estera, giroconto, versamento obiettivo |
-| `src/components/ContiTab.jsx` | Conti, calcolatore mutuo, calendario scadenze |
-| `src/components/StatisticheTab.jsx` | Grafici (lazy), budget, indice di salute |
-| `src/components/InvestimentiTab.jsx` | Collezionismo, ETF (+ `GraficoStoricoETF.jsx` lazy), obiettivi |
-| `src/components/ImpostazioniTab.jsx` | Categorie, automazioni, backup JSON/Drive, import CSV, sicurezza (lazy) |
+| `src/components/ContiTab.jsx` | Conti: stato e selettore; viste in `conti/` (VistaSaldi, VistaScadenze, VistaMutuo, VistaCointestato) |
+| `src/components/StatisticheTab.jsx` | Analisi: stato, filtri e calcoli condivisi; viste in `statistiche/` (VistaCategorie, VistaFlusso, VistaPatrimonio, VistaBudget, Vista503020, VistaRiepilogo, ModalImpostaBudget) |
+| `src/components/InvestimentiTab.jsx` | Collezionismo, ETF (+ `GraficoStoricoETF.jsx` lazy), obiettivi; modali in `investimenti/` (ModaliCollezione, ModaliETF, ModaliObiettivi) |
+| `src/components/ImpostazioniTab.jsx` | Elenco impostazioni e stato; sezioni in `impostazioni/` (Righe, Sezione* per backup/sync/PIN/riconciliazione/notifiche/Gemini/valore del tempo, GestioneCategorie, GestioneAutomazioni) |
 | `src/utils/operazioni.js` | **Unico punto di scrittura di denaro** (RPC atomiche + fallback + coda offline) |
 | `src/utils/impostazioni.js` | Preferenze sincronizzate tra dispositivi |
 | `src/utils/cacheLocale.js` | Copia dati in IndexedDB (avvio istantaneo / offline) |
@@ -52,6 +52,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/mutuo.js` + `Detrazione730Banner.jsx` + `MutuoVsPacCard.jsx` | Interessi per anno solare e rimborso 730 stimato (19%, tetto 4.000 € diviso per quota di intestazione `mutuo_config.quotaDetrazione`); confronto "continuo il PAC" vs "PAC sul mutuo" a pari esborso fino all'ultima rata, con rendimento di pareggio |
 | `src/utils/collezione.js` + `RivalutaSerieModal.jsx` | Collezione: link di ricerca prezzo già compilati (Cardmarket per gioco riconosciuto, eBay solo venduti, Google), "Rivaluta in serie" un oggetto alla volta dal più vecchio; "Invariato" registra comunque una valutazione nello storico. Nessuna API a pagamento. `serieValoreCollezione` + `GraficoCollezione.jsx` (lazy): valore a fine mese vs speso |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
+
+Le schede restano "guscio": stato (che sopravvive al cambio di vista) e azioni; ogni vista o sezione è un componente con le sole prop che usa e con i calcoli che servono solo a lei. Una nuova sezione grande va in un file a parte nella cartella della scheda, non dentro la scheda.
 
 ## Regole del dominio (non ovvie)
 - `conti.saldo_iniziale` è in realtà il **saldo attuale**: ogni movimento lo modifica.
