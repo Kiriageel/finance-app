@@ -75,7 +75,7 @@ function Anteprima() {
                 prezziLive={dati.prezziLive} valuteLive={dati.valuteLive} onRefreshPrices={nessuna} />
             )}
             {tab === 'altro' && (
-              <ImpostazioniTab {...comuni} categorieInv={dati.categorieInv} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari}
+              <ImpostazioniTab {...comuni} vistaIniziale={vista} categorieInv={dati.categorieInv} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari}
                 userEmail="anteprima@esempio.it" onLockNow={nessuna} />
             )}
           </Suspense>

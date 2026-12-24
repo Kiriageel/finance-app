@@ -1,39 +1,40 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import {
-  Download, Upload, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, ScanFace,
-  Cloud, Briefcase, Clock, Sparkles, Bell, Tag, Star, Repeat
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Download, Upload, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, Cloud,
+  Briefcase, Sparkles, Bell, Tag, Star, Repeat
 } from 'lucide-react';
-import { isBiometricsAvailable, isBiometricsEnabled, registerBiometrics, disableBiometrics } from '../utils/biometrics';
+import { isBiometricsAvailable, isBiometricsEnabled } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
 import DiagnosticaCard from './DiagnosticaCard';
 import { hashPin } from './PinLockScreen';
 import { supabase } from '../supabaseClient';
-import { formatCurrency, formatDateIT } from '../utils/format';
+import { formatDateIT } from '../utils/format';
 import { ultimoPrezzoEseguito } from '../utils/etf';
-import { salvaImpostazione, riprovaSincronizzazione, getStatoSincronizzazione } from '../utils/impostazioni';
-import {
-  leggiStatoNotifiche, attivaNotifiche, disattivaNotifiche, aggiornaPreferenzeNotifiche,
-  inviaNotificaProva
-} from '../utils/notifiche';
+import { getStatoSincronizzazione } from '../utils/impostazioni';
+import { leggiStatoNotifiche } from '../utils/notifiche';
 import ManigliaFoglio from './ManigliaFoglio';
-import {
-  salvaBackup, scaricaBackup, ultimoBackup, costruisciBackup, preparaRipristino, ripristinaBackup,
-  rimappaBudget, preferenzeDaRipristinare, riepilogoRighe, riepilogoBackup, testoRiepilogo, idNuovi,
-  scaricaFileJSON
-} from '../utils/backup';
-import { leggiBudget } from '../utils/budget';
-import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } from '../utils/cacheLocale';
+import { ultimoBackup } from '../utils/backup';
+import { leggiCopiaRipristino } from '../utils/cacheLocale';
 import { GruppoImpostazioni, RigaImpostazione } from './impostazioni/Righe';
 import { GestioneCategorieView, GestioneCatInvView } from './impostazioni/GestioneCategorie';
 import { GestioneAutomazioniView } from './impostazioni/GestioneAutomazioni';
+import { SezioneBackup } from './impostazioni/SezioneBackup';
+import { SezioneSincronizzazione } from './impostazioni/SezioneSincronizzazione';
+import { SezionePin } from './impostazioni/SezionePin';
+import { SezioneRiconciliazione } from './impostazioni/SezioneRiconciliazione';
+import { SezioneNotifiche } from './impostazioni/SezioneNotifiche';
+import { SezioneGemini } from './impostazioni/SezioneGemini';
+import { SezioneValoreTempo } from './impostazioni/SezioneValoreTempo';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
-  onRefresh, notify, userEmail, onLockNow
+  onRefresh, notify, userEmail, onLockNow, vistaIniziale = null
 }) {
-  const [sezione, setSezione] = useState('menu');
+  // vistaIniziale (solo anteprima): una sottopagina (categorie, catInv, automazioni) o la riga da aprire
+  const SOTTOPAGINE = ['categorie', 'catInv', 'automazioni'];
+  const [sezione, setSezione] = useState(SOTTOPAGINE.includes(vistaIniziale) ? vistaIniziale : 'menu');
   // Pannello aperto nell'elenco (uno alla volta)
-  const [aperta, setAperta] = useState(null);
+  const [aperta, setAperta] = useState(SOTTOPAGINE.includes(vistaIniziale) ? null : vistaIniziale);
   const apri = (id) => setAperta(a => (a === id ? null : id));
   const [importing, setImporting] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
@@ -57,15 +58,6 @@ export default function ImpostazioniTab({
     return () => window.removeEventListener('finance-sync-stato', onStato);
   }, []);
 
-  async function sincronizzaOra() {
-    setSyncInCorso(true);
-    try {
-      await riprovaSincronizzazione();
-    } finally {
-      setSyncInCorso(false);
-    }
-  }
-
   // Notifiche push di questo dispositivo
   const [notifiche, setNotifiche] = useState({ stato: 'caricamento' });
   const [notificheInCorso, setNotificheInCorso] = useState(false);
@@ -74,92 +66,12 @@ export default function ImpostazioniTab({
   }, []);
   useEffect(() => { ricaricaNotifiche(); }, [ricaricaNotifiche]);
 
-  async function eseguiNotifiche(azione, messaggioOk) {
-    setNotificheInCorso(true);
-    try {
-      const esito = await azione();
-      if (messaggioOk) notify(typeof messaggioOk === 'function' ? messaggioOk(esito) : messaggioOk);
-    } catch (err) {
-      notify(err.message || 'Operazione non riuscita', 'error');
-    } finally {
-      setNotificheInCorso(false);
-      ricaricaNotifiche();
-    }
-  }
-
-  function cambiaPreferenza(campo, valore) {
-    const prossime = { scadenze: notifiche.scadenze, reportMensile: notifiche.reportMensile, [campo]: valore };
-    setNotifiche(n => ({ ...n, [campo]: valore }));
-    aggiornaPreferenzeNotifiche(prossime).catch(err => {
-      notify(err.message || 'Preferenza non salvata', 'error');
-      ricaricaNotifiche();
-    });
-  }
-
-  async function handleSalvaGeminiKey(e) {
-    e.preventDefault();
-    const k = geminiApiKey.trim();
-    // forza: l'invio al cloud parte anche se la chiave era già salvata su questo dispositivo
-    const esito = await salvaImpostazione('finance_app_gemini_api_key', k || null, { forza: true });
-    if (!k) setGeminiApiKey('');
-    if (esito?.stato === 'attiva') {
-      notify(k ? 'Chiave API Gemini salvata e sincronizzata su tutti i tuoi dispositivi.' : 'Chiave API Gemini rimossa da tutti i dispositivi.');
-    } else if (esito?.stato === 'non-configurata') {
-      notify('Chiave salvata solo su questo dispositivo: per sincronizzarla esegui la migrazione SQL su Supabase (vedi "Sincronizzazione tra dispositivi").', 'error');
-    } else {
-      notify(`Chiave salvata su questo dispositivo, ma la sincronizzazione non è riuscita${esito?.errore ? `: ${esito.errore}` : ''}.`, 'error');
-    }
-  }
-
-  function handleSalvaTariffa(e) {
-    e.preventDefault();
-    const val = parseFloat(tariffaOraria.replace(',', '.'));
-    if (isNaN(val) || val <= 0) {
-      salvaImpostazione('finance_app_hourly_rate', null);
-      setTariffaOraria('');
-      return notify('Valore orario rimosso.');
-    }
-    salvaImpostazione('finance_app_hourly_rate', String(val));
-    notify(`Valore orario salvato: ${val.toFixed(2)} €/ora!`);
-  }
-
-  function calcolaDaStipendio() {
-    const s = parseFloat(stipendioCalc.replace(',', '.'));
-    const o = parseFloat(oreMeseCalc.replace(',', '.'));
-    if (!isNaN(s) && !isNaN(o) && o > 0) {
-      const ris = (s / o).toFixed(2);
-      setTariffaOraria(ris);
-      salvaImpostazione('finance_app_hourly_rate', ris);
-      salvaImpostazione('finance_app_monthly_salary', String(s));
-      salvaImpostazione('finance_app_monthly_hours', String(o));
-      notify(`Calcolato e memorizzato: ${ris} €/ora (Stipendio base: ${s} €)!`);
-    }
-  }
   const [hasBiometrics, setHasBiometrics] = useState(() => isBiometricsEnabled());
   const [biometricsAvailable, setBiometricsAvailable] = useState(null); // null = verifica in corso
 
   React.useEffect(() => {
     isBiometricsAvailable().then(setBiometricsAvailable);
   }, []);
-
-  async function handleToggleBiometrics(checked) {
-    if (checked) {
-      try {
-        const ok = await registerBiometrics(userEmail || 'utente@finance.local');
-        if (ok) {
-          setHasBiometrics(true);
-          notify('Face ID / Biometria attivato!');
-        }
-      } catch (err) {
-        console.error(err);
-        notify(err.message || 'Errore durante la registrazione di Face ID', 'error');
-      }
-    } else {
-      disableBiometrics();
-      setHasBiometrics(false);
-      notify('Face ID / Biometria disattivato.');
-    }
-  }
 
   async function handleSalvaPin(e) {
     e.preventDefault();
@@ -178,37 +90,9 @@ export default function ImpostazioniTab({
     notify('PIN di sicurezza attivato con successo!');
   }
 
-  function handleRimuoviPin() {
-    if (window.confirm('Sei sicuro di voler rimuovere il PIN di protezione?')) {
-      localStorage.removeItem('finance_app_pin_hash');
-      setHasPin(false);
-      notify('PIN di sicurezza rimosso.');
-    }
-  }
-
-  function handleToggleAutoLock(checked) {
-    setAutoLock(checked);
-    localStorage.setItem('finance_app_autolock', checked ? 'true' : 'false');
-  }
-
   // Backup: contenuto e salvataggio in utils/backup.js (condivisi con il promemoria mensile)
   const datiBackup = { conti, categorie, transazioni, categorieInv, invFisici, invFinanziari, obiettivi, speseRicorrenti };
   const [ultimoBackupFatto, setUltimoBackupFatto] = useState(ultimoBackup);
-
-  function esportaBackupJSON(nomeFile, messaggio = 'Backup JSON esportato!') {
-    // Da onClick arriva l'evento: in quel caso nome predefinito
-    scaricaBackup(datiBackup, typeof nomeFile === 'string' ? nomeFile : undefined);
-    setUltimoBackupFatto(ultimoBackup());
-    if (messaggio) notify(messaggio);
-  }
-
-  async function salvaBackupSuDrive() {
-    const esito = await salvaBackup(datiBackup);
-    setUltimoBackupFatto(ultimoBackup());
-    if (esito === 'condiviso') notify('Backup condiviso con successo!');
-    else if (esito === 'salvato') notify('File salvato nella cartella scelta!');
-    else if (esito === 'scaricato') notify('Backup JSON esportato!');
-  }
 
   function esportaTransazioniCSV() {
     const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
@@ -297,117 +181,8 @@ export default function ImpostazioniTab({
   // Copia dei dati di prima dell'ultimo ripristino (salvata sul dispositivo) per poter tornare indietro
   const [copiaRipristino, setCopiaRipristino] = useState(null);
   useEffect(() => { leggiCopiaRipristino().then(setCopiaRipristino); }, []);
-  const riepilogoCopia = useMemo(() => {
-    try { return copiaRipristino ? testoRiepilogo(riepilogoBackup(copiaRipristino.backup)) : ''; } catch { return ''; }
-  }, [copiaRipristino]);
 
   /** Sostituisce i dati con il backup. Ritorna l'esito, o null se l'utente rinuncia. */
-  async function eseguiRipristino(backup, { conCopia }) {
-    setImporting(true);
-    try {
-      if (conCopia && (conti.length > 0 || transazioni.length > 0)) {
-        try {
-          // Prima la copia, scritta davvero sul dispositivo: solo dopo si tocca il database
-          await salvaCopiaRipristino(costruisciBackup(datiBackup));
-        } catch (err) {
-          if (!confirm(`Non riesco a salvare sul dispositivo la copia dei dati attuali (${err.message || err}).\n\nProcedere comunque? Senza copia non potrai tornare indietro.`)) return null;
-        }
-      }
-      const budgetPrima = leggiBudget();
-      const esito = await ripristinaBackup(backup);
-      // Preferenze del backup (budget, mutuo, cointestati, scadenze irregolari…): solo dopo che i dati
-      // sono stati ripristinati. I backup vecchi non le hanno: restano quelle attuali.
-      const preferenze = preferenzeDaRipristinare(backup?.impostazioni);
-      const CHIAVE_BUDGET = 'finance_app_budget_categorie';
-      for (const [chiave, valore] of Object.entries(preferenze)) {
-        if (chiave !== CHIAVE_BUDGET) salvaImpostazione(chiave, valore);
-      }
-      // Il budget è legato agli id delle categorie: se sono cambiati, lo si ricollega per nome
-      // (partendo da quello del backup, se c'è, con le categorie del backup)
-      let budgetBase = budgetPrima;
-      let categorieBase = categorie;
-      if (preferenze[CHIAVE_BUDGET]) {
-        try {
-          budgetBase = JSON.parse(preferenze[CHIAVE_BUDGET]) || {};
-          categorieBase = (backup.categorie || []).map(c => ({ id: c.id, nome: c.nome, is_entrata: !!c.isEntrata }));
-        } catch { /* budget del backup illeggibile: si tiene quello attuale */ }
-      }
-      const budgetDopo = rimappaBudget(budgetBase, categorieBase, esito.categorie);
-      if (JSON.stringify(budgetDopo) !== JSON.stringify(budgetPrima)) {
-        salvaImpostazione(CHIAVE_BUDGET, JSON.stringify(budgetDopo));
-      }
-      // Le schede che leggono le preferenze al montaggio si riallineano
-      window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
-      return esito;
-    } finally {
-      setImporting(false);
-      setCopiaRipristino(await leggiCopiaRipristino());
-      onRefresh();
-    }
-  }
-
-  function erroreRipristino(err) {
-    console.error(err);
-    notify(
-      `Ripristino non riuscito: ${err.message || err}. ${err.parziale
-        ? 'I dati potrebbero essere incompleti: usa «Torna a questi dati» nella copia qui sotto.'
-        : 'I dati attuali non sono stati modificati.'}`,
-      'error'
-    );
-  }
-
-  async function importaBackupJSON(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    let backup;
-    let preparato;
-    try {
-      backup = JSON.parse(await file.text());
-      preparato = preparaRipristino(backup, { nuovoId: idNuovi }); // solo per controllare e riassumere il file
-    } catch (err) {
-      notify(err instanceof SyntaxError ? 'Il file non è un JSON valido' : (err.message || 'File non valido'), 'error');
-      return;
-    }
-
-    const quando = backup.dataEsportazione && !Number.isNaN(Date.parse(backup.dataEsportazione))
-      ? ` del ${new Date(backup.dataEsportazione).toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
-      : '';
-    const messaggio = [
-      `Ripristinare il backup${quando}?`,
-      `Contiene: ${testoRiepilogo(riepilogoRighe(preparato.righe))}.`,
-      preparato.avvisi.length ? `Attenzione: ${preparato.avvisi.join('; ')}.` : '',
-      `Sostituirà tutti i dati attuali (${conti.length} conti, ${transazioni.length} movimenti). Prima ne verrà salvata una copia su questo dispositivo, per poter tornare indietro.`
-    ].filter(Boolean).join('\n\n');
-    if (!confirm(messaggio)) return;
-
-    try {
-      const esito = await eseguiRipristino(backup, { conCopia: true });
-      if (esito) {
-        notify(`Backup ripristinato: ${testoRiepilogo(esito.riepilogo)}.${esito.atomico ? '' : ' Esegui la migrazione 20261209 per un ripristino "tutto o niente".'}`);
-      }
-    } catch (err) {
-      erroreRipristino(err);
-    }
-  }
-
-  async function tornaAllaCopia() {
-    if (!copiaRipristino) return;
-    if (!confirm(`Tornare ai dati di prima del ripristino?\n\n${riepilogoCopia}.\n\nI dati attuali verranno sostituiti.`)) return;
-    try {
-      const esito = await eseguiRipristino(copiaRipristino.backup, { conCopia: false });
-      if (esito) notify(`Dati di prima ripristinati: ${testoRiepilogo(esito.riepilogo)}.`);
-    } catch (err) {
-      erroreRipristino(err);
-    }
-  }
-
-  async function eliminaCopia() {
-    if (!confirm('Eliminare dal dispositivo la copia dei dati di prima del ripristino?')) return;
-    await cancellaCopiaRipristino();
-    setCopiaRipristino(null);
-  }
 
   if (sezione === 'categorie') {
     return <GestioneCategorieView categorie={categorie} transazioni={transazioni} onBack={() => setSezione('menu')} onRefresh={onRefresh} notify={notify} />;
@@ -458,128 +233,29 @@ export default function ImpostazioniTab({
 
       <GruppoImpostazioni titolo="Dati">
         <RigaImpostazione Icona={Cloud} colore="#6AA2FF" titolo="Backup e ripristino" valore={ultimoBackupFatto ? formatDateIT(ultimoBackupFatto.toISOString()) : 'Mai'} aperta={aperta === 'backup'} onClick={() => apri('backup')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-            <div>
-              <h3 className="font-bold">Backup & migrazione dall'App iOS</h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                Puoi caricare direttamente il file <code>FinanceBackup.json</code> esportato dalla tua vecchia app SwiftUI per ritrovare subito tutti i conti, storico transazioni, collezione ed ETF!
-              </p>
-              <p className={`text-xs mt-2 font-semibold ${ultimoBackupFatto && Date.now() - ultimoBackupFatto.getTime() < 35 * 86400000 ? 'text-emerald-400' : 'text-amber-300'}`}>
-                {ultimoBackupFatto
-                  ? `Ultimo backup: ${ultimoBackupFatto.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`
-                  : 'Nessun backup registrato: ti ricorderemo di farlo ogni mese.'}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                onClick={salvaBackupSuDrive}
-                className="py-3 px-4 rounded-xl bg-blue-600/15 border border-blue-500/30 hover:bg-blue-600/25 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 transition"
-              >
-                <Cloud className="w-4 h-4 text-blue-400" /> Salva Backup su Google Drive
-              </button>
-
-              <button
-                onClick={esportaBackupJSON}
-                className="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 transition"
-              >
-                <Download className="w-4 h-4 text-zinc-400" /> Scarica JSON Locale
-              </button>
-
-              <label className="py-3 px-4 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
-                <Upload className="w-4 h-4" />
-                {importing ? 'Importazione in corso...' : 'Importa FinanceBackup.json'}
-                <input type="file" accept=".json,application/json" onChange={importaBackupJSON} disabled={importing} className="hidden" />
-              </label>
-            </div>
-
-            {copiaRipristino && (
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
-                <p className="text-xs text-amber-100/90 leading-relaxed">
-                  <strong>Copia di prima del ripristino</strong> ({new Date(copiaRipristino.creataIl).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}),
-                  salvata su questo dispositivo{riepilogoCopia ? `: ${riepilogoCopia}` : ''}. Se il ripristino non ti convince, puoi tornare a questi dati.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={importing}
-                    onClick={tornaAllaCopia}
-                    className="py-2 px-3.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold rounded-xl transition disabled:opacity-50"
-                  >
-                    Torna a questi dati
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scaricaFileJSON(copiaRipristino.backup, `FinanceBackup_PRIMA_DEL_RIPRISTINO_${new Date(copiaRipristino.creataIl).toISOString().slice(0, 10)}.json`)}
-                    className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition"
-                  >
-                    Scarica
-                  </button>
-                  <button
-                    type="button"
-                    disabled={importing}
-                    onClick={eliminaCopia}
-                    className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
-                  >
-                    Elimina copia
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <SezioneBackup
+            categorie={categorie}
+            conti={conti}
+            copiaRipristino={copiaRipristino}
+            datiBackup={datiBackup}
+            importing={importing}
+            notify={notify}
+            onRefresh={onRefresh}
+            setCopiaRipristino={setCopiaRipristino}
+            setImporting={setImporting}
+            setUltimoBackupFatto={setUltimoBackupFatto}
+            transazioni={transazioni}
+            ultimoBackupFatto={ultimoBackupFatto}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={RefreshCw} colore="#4FC7AC" titolo="Sincronizzazione" valore={statoSync.stato === 'non-configurata' || statoSync.stato === 'errore' ? '⚠︎' : null} aperta={aperta === 'sync'} onClick={() => apri('sync')}>
-          <div className={`border rounded-2xl p-5 space-y-3 shadow-lg ${
-            statoSync.stato === 'non-configurata' || statoSync.stato === 'errore' ? 'bg-amber-500/5 border-amber-500/30' : 'bg-zinc-900 border-zinc-800'
-          }`}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-bold flex items-center gap-2 text-base text-white">
-                  <RefreshCw className="w-5 h-5 text-blue-400" />
-                  Sincronizzazione tra dispositivi
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Chiave Gemini, budget, mutuo, stipendio, pesi ETF e colori dei conti sono condivisi tra tutti i dispositivi del tuo account.
-                </p>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
-                statoSync.stato === 'attiva' ? 'bg-emerald-500/15 text-emerald-400'
-                  : statoSync.stato === 'sconosciuto' ? 'bg-zinc-800 text-zinc-400'
-                  : 'bg-amber-500/15 text-amber-300'
-              }`}>
-                {statoSync.stato === 'attiva' ? 'Attiva ✓' : statoSync.stato === 'non-configurata' ? 'Non attiva' : statoSync.stato === 'errore' ? 'Errore' : 'In verifica…'}
-              </span>
-            </div>
-
-            {statoSync.stato === 'non-configurata' && (
-              <div className="text-xs text-amber-200/90 space-y-1.5 leading-relaxed">
-                <p>Il database non ha ancora la tabella delle impostazioni condivise. Per attivarla (una volta sola):</p>
-                <ol className="list-decimal pl-5 space-y-0.5 text-zinc-300">
-                  <li>apri il progetto su <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">supabase.com</a> → <strong>SQL Editor</strong>;</li>
-                  <li>incolla il contenuto di <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261205_operazioni_atomiche.sql</code> e premi <strong>Run</strong>;</li>
-                  <li>torna qui e premi <strong>Riprova</strong>.</li>
-                </ol>
-              </div>
-            )}
-            {statoSync.stato === 'errore' && statoSync.errore && (
-              <p className="text-xs text-amber-300 break-words">{statoSync.errore}</p>
-            )}
-
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
-              <span className="text-[11px] text-zinc-500">
-                {statoSync.ultimaSync ? `Ultima sincronizzazione: ${new Date(statoSync.ultimaSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : ''}
-              </span>
-              <button
-                type="button"
-                onClick={sincronizzaOra}
-                disabled={syncInCorso}
-                className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncInCorso ? 'animate-spin' : ''}`} />
-                {statoSync.stato === 'non-configurata' ? 'Riprova' : 'Sincronizza ora'}
-              </button>
-            </div>
-          </div>
+          <SezioneSincronizzazione
+            apri={apri}
+            conti={conti}
+            setSyncInCorso={setSyncInCorso}
+            statoSync={statoSync}
+            syncInCorso={syncInCorso}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={FileSpreadsheet} colore="#45DE9C" titolo="Esporta in Excel / Fogli" aperta={aperta === 'csv'} onClick={() => apri('csv')}>
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
@@ -634,143 +310,27 @@ export default function ImpostazioniTab({
 
       <GruppoImpostazioni titolo="Sicurezza">
         <RigaImpostazione Icona={Lock} colore="#FF7A6B" titolo="PIN e Face ID" aperta={aperta === 'pin'} onClick={() => apri('pin')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-bold flex items-center gap-2 text-base">
-                  <Lock className="w-5 h-5 text-amber-400" />
-                  Sicurezza & blocco PIN
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
-                </p>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${hasPin ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'}`}>
-                {hasPin ? 'Attivo' : 'Non impostato'}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {!hasPin ? (
-                <button
-                  onClick={() => setShowPinModal(true)}
-                  className="py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
-                >
-                  <ShieldCheck className="w-4 h-4" /> Imposta PIN di Sicurezza
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={() => setShowPinModal(true)}
-                    className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition"
-                  >
-                    Modifica PIN
-                  </button>
-                  <button
-                    onClick={handleRimuoviPin}
-                    className="py-2 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold transition"
-                  >
-                    Rimuovi PIN
-                  </button>
-                  {onLockNow && (
-                    <button
-                      onClick={onLockNow}
-                      className="py-2 px-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 text-xs font-bold ml-auto transition"
-                    >
-                      🔒 Blocca Subito
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            {hasPin && (
-              <label className="flex items-center gap-2.5 pt-2 text-xs text-zinc-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoLock}
-                  onChange={e => handleToggleAutoLock(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 bg-zinc-950 border-zinc-700"
-                />
-                <span>Blocca l'app quando passi ad un'altra schermata o app</span>
-              </label>
-            )}
-
-            {/* TOGGLE FACE ID / TOUCH ID */}
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                  <ScanFace className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-zinc-200">Sblocco con Face ID / Touch ID</p>
-                  <p className="text-[10px] text-zinc-500">{biometricsAvailable === false && !hasBiometrics ? 'Non disponibile su questo dispositivo' : 'Accedi subito con scansione biometrica nativa'}</p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer has-[:disabled]:opacity-40 has-[:disabled]:cursor-not-allowed">
-                <input
-                  type="checkbox"
-                  checked={hasBiometrics}
-                  disabled={biometricsAvailable === false && !hasBiometrics}
-                  aria-label="Sblocco con Face ID / Touch ID"
-                  onChange={e => handleToggleBiometrics(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition peer-checked:bg-blue-600"></div>
-              </label>
-            </div>
-          </div>
+          <SezionePin
+            autoLock={autoLock}
+            biometricsAvailable={biometricsAvailable}
+            hasBiometrics={hasBiometrics}
+            hasPin={hasPin}
+            notify={notify}
+            onLockNow={onLockNow}
+            setAutoLock={setAutoLock}
+            setHasBiometrics={setHasBiometrics}
+            setHasPin={setHasPin}
+            setShowPinModal={setShowPinModal}
+            userEmail={userEmail}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={Database} colore="#ABA9FF" titolo="Riconciliazione saldi" aperta={aperta === 'riconcilia'} onClick={() => apri('riconcilia')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-            <div>
-              <h3 className="font-bold flex items-center gap-2 text-base">
-                <Database className="w-5 h-5 text-indigo-400" />
-                Diagnostica dati & riconciliazione saldi
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                Verifica l'integrità del database e la corrispondenza tra saldi dei conti e transazioni collegate.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-                <p className="text-zinc-500 text-[10px]">Conti</p>
-                <p className="font-bold text-sm text-white mt-0.5">{conti.length}</p>
-              </div>
-              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-                <p className="text-zinc-500 text-[10px]">Transazioni</p>
-                <p className="font-bold text-sm text-white mt-0.5">{transazioni.length}</p>
-              </div>
-              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-                <p className="text-zinc-500 text-[10px]">Collezione</p>
-                <p className="font-bold text-sm text-white mt-0.5">{invFisici.length}</p>
-              </div>
-              <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-                <p className="text-zinc-500 text-[10px]">ETF & Titoli</p>
-                <p className="font-bold text-sm text-white mt-0.5">{invFinanziari.length}</p>
-              </div>
-            </div>
-
-            <div className="bg-zinc-950 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 text-xs">
-              {conti.map(c => {
-                const movs = transazioni.filter(t => t.conto_id === c.id);
-                const sommaMov = movs.reduce((s, t) => s + Number(t.importo || 0), 0);
-                return (
-                  <div key={c.id} className="p-3 flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-zinc-200">{c.nome}</p>
-                      <p className="text-[10px] text-zinc-500">{movs.length} transazioni collegate</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-white">Saldo: {formatCurrency(c.saldo_iniziale)}</p>
-                      <p className="text-[10px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <SezioneRiconciliazione
+            conti={conti}
+            invFinanziari={invFinanziari}
+            invFisici={invFisici}
+            transazioni={transazioni}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={ShieldCheck} colore="#8A91A5" titolo="Registro errori" aperta={aperta === 'diagnostica'} onClick={() => apri('diagnostica')}>
           <DiagnosticaCard notify={notify} />
@@ -779,227 +339,35 @@ export default function ImpostazioniTab({
 
       <GruppoImpostazioni titolo="Assistente e avvisi">
         <RigaImpostazione Icona={Bell} colore="#F59BB1" titolo="Notifiche" aperta={aperta === 'notifiche'} onClick={() => apri('notifiche')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-lg">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-bold flex items-center gap-2 text-base text-white">
-                  <Bell className="w-5 h-5 text-amber-400" />
-                  Notifiche
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Promemoria il giorno prima di ogni addebito automatico e, il primo del mese, l'avviso che il report è pronto.
-                  Si attivano per ogni dispositivo.
-                </p>
-              </div>
-              {notifiche.stato === 'attive' && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-500/15 text-emerald-400">Attive ✓</span>
-              )}
-            </div>
-
-            {notifiche.stato === 'installa-app' && (
-              <p className="text-xs text-amber-200/90 leading-relaxed">
-                Su iPhone e iPad le notifiche funzionano solo con l'app aggiunta alla schermata Home:
-                in Safari tocca <strong>Condividi → Aggiungi alla schermata Home</strong>, poi apri l'app da lì.
-              </p>
-            )}
-            {notifiche.stato === 'non-supportate' && (
-              <p className="text-xs text-zinc-400">Questo browser non supporta le notifiche push.</p>
-            )}
-            {notifiche.stato === 'negate' && (
-              <p className="text-xs text-amber-200/90">
-                Le notifiche sono bloccate per questa app: riattivale dalle impostazioni del sistema (su iPhone: Impostazioni → Notifiche → FinanceApp).
-              </p>
-            )}
-            {notifiche.stato === 'tabella-mancante' && (
-              <p className="text-xs text-amber-200/90">
-                Esegui su Supabase (SQL Editor) la migrazione <code className="text-[11px] bg-zinc-950 px-1 rounded">supabase/migrations/20261206_notifiche_push.sql</code>, poi riattiva.
-              </p>
-            )}
-
-            {notifiche.stato === 'attive' && (
-              <div className="space-y-2">
-                {[
-                  ['scadenze', 'Addebiti di domani', 'Abbonamenti, PAC, rate e bollette automatiche'],
-                  ['reportMensile', 'Report mensile', 'Il primo di ogni mese']
-                ].map(([campo, titolo, descrizione]) => (
-                  <label key={campo} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
-                    <span>
-                      <span className="block text-sm font-semibold text-white">{titolo}</span>
-                      <span className="block text-[11px] text-zinc-500">{descrizione}</span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(notifiche[campo])}
-                      onChange={e => cambiaPreferenza(campo, e.target.checked)}
-                      className="w-5 h-5 accent-blue-600 shrink-0"
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {(notifiche.stato === 'disattive' || notifiche.stato === 'tabella-mancante') && (
-                <button
-                  type="button"
-                  disabled={notificheInCorso}
-                  onClick={() => eseguiNotifiche(() => attivaNotifiche(), 'Notifiche attivate su questo dispositivo.')}
-                  className="py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-xl transition flex items-center gap-2 disabled:opacity-50"
-                >
-                  <Bell className="w-4 h-4" /> Attiva su questo dispositivo
-                </button>
-              )}
-              {notifiche.stato === 'attive' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={notificheInCorso}
-                    onClick={() => eseguiNotifiche(inviaNotificaProva, n => (n > 0 ? `Notifica di prova inviata a ${n} dispositiv${n === 1 ? 'o' : 'i'}.` : 'Nessun dispositivo raggiunto.'))}
-                    className="py-2 px-3.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition disabled:opacity-50"
-                  >
-                    Invia una prova
-                  </button>
-                  <button
-                    type="button"
-                    disabled={notificheInCorso}
-                    onClick={() => eseguiNotifiche(disattivaNotifiche, 'Notifiche disattivate su questo dispositivo.')}
-                    className="py-2 px-3.5 text-zinc-400 hover:text-red-400 text-xs font-bold rounded-xl transition disabled:opacity-50"
-                  >
-                    Disattiva
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+          <SezioneNotifiche
+            apri={apri}
+            notifiche={notifiche}
+            notificheInCorso={notificheInCorso}
+            notify={notify}
+            ricaricaNotifiche={ricaricaNotifiche}
+            setNotifiche={setNotifiche}
+            setNotificheInCorso={setNotificheInCorso}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={Sparkles} colore="#D08CF7" titolo="Assistente Gemini" aperta={aperta === 'gemini'} onClick={() => apri('gemini')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-bold flex items-center gap-2 text-base text-white">
-                  <Sparkles className="w-5 h-5 text-blue-400" />
-                  Google Gemini AI (Consulente Finanziario)
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
-                </p>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
-                geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
-              }`}>
-                {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
-              </span>
-            </div>
-
-            <form onSubmit={handleSalvaGeminiKey} className="space-y-3">
-              <div>
-                <label className="text-xs text-zinc-400 block mb-1">Chiave API Google Gemini (AI Studio)</label>
-                <div className="relative">
-                  <input
-                    type={showGeminiKey ? 'text' : 'password'}
-                    placeholder="Incolla qui la tua API key..."
-                    value={geminiApiKey}
-                    onChange={e => setGeminiApiKey(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowGeminiKey(!showGeminiKey)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
-                  >
-                    {showGeminiKey ? 'Nascondi' : 'Mostra'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-zinc-800/60">
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
-                >
-                  🔑 Ottieni chiave gratuita su Google AI Studio ↗
-                </a>
-                <button
-                  type="submit"
-                  className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition active:scale-95"
-                >
-                  Salva chiave API
-                </button>
-              </div>
-            </form>
-          </div>
+          <SezioneGemini
+            geminiApiKey={geminiApiKey}
+            notify={notify}
+            setGeminiApiKey={setGeminiApiKey}
+            setShowGeminiKey={setShowGeminiKey}
+            showGeminiKey={showGeminiKey}
+          />
         </RigaImpostazione>
         <RigaImpostazione Icona={Briefcase} colore="#F5D565" titolo="Valore del tuo tempo" aperta={aperta === 'orario'} onClick={() => apri('orario')}>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-bold flex items-center gap-2 text-base">
-                  <Clock className="w-5 h-5 text-amber-400" />
-                  Valore del Tuo Tempo (Costo in Ore di Lavoro)
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Imposta il tuo valore orario netto per visualizzare quante ore o giornate di lavoro costa ogni spesa che inserisci.
-                </p>
-              </div>
-              {tariffaOraria && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
-                  {parseFloat(tariffaOraria).toFixed(2)} €/ora
-                </span>
-              )}
-            </div>
-
-            <form onSubmit={handleSalvaTariffa} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                <div>
-                  <label className="text-xs text-zinc-400 block mb-1">Il tuo valore orario netto (€/ora)</label>
-                  <input
-                    type="text"
-                    placeholder="es. 16.50"
-                    value={tariffaOraria}
-                    onChange={e => setTariffaOraria(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="py-2.5 px-4 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold rounded-xl transition"
-                >
-                  Salva valore orario
-                </button>
-              </div>
-
-              {/* Calcolatore rapido da CCNL bancario / ore mensili */}
-              <div className="pt-2 border-t border-zinc-800/80">
-                <p className="text-[11px] text-zinc-400 font-medium mb-1.5">Oppure calcola dal tuo stipendio netto (CCNL bancario / indennità):</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Stipendio netto (€)"
-                    value={stipendioCalc}
-                    onChange={e => setStipendioCalc(e.target.value)}
-                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Ore mensili (es. 150)"
-                    value={oreMeseCalc}
-                    onChange={e => setOreMeseCalc(e.target.value)}
-                    className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs text-white"
-                    title="Nel CCNL bancario l'orario settimanale è 37.5 ore = ~150 ore al mese"
-                  />
-                  <button
-                    type="button"
-                    onClick={calcolaDaStipendio}
-                    className="py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl transition"
-                  >
-                    Calcola e applica
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
+          <SezioneValoreTempo
+            notify={notify}
+            oreMeseCalc={oreMeseCalc}
+            setOreMeseCalc={setOreMeseCalc}
+            setStipendioCalc={setStipendioCalc}
+            setTariffaOraria={setTariffaOraria}
+            stipendioCalc={stipendioCalc}
+            tariffaOraria={tariffaOraria}
+          />
         </RigaImpostazione>
       </GruppoImpostazioni>
 

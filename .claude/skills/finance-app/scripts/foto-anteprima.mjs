@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const radice = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const arg = nome => { const i = process.argv.indexOf(`--${nome}`); return i > 0 ? process.argv[i + 1] : null; };
 // scheda oppure scheda:vista (sotto-vista: analisi:budget, conti:mutuo, portafoglio:1 = ETF…)
-const TUTTE = 'home,conti,conti:scadenze,conti:mutuo,analisi,analisi:cashflow,analisi:patrimonio,analisi:budget,analisi:503020,analisi:riepilogo,portafoglio,portafoglio:1,portafoglio:2,portafoglio:3,altro';
+const TUTTE = 'home,conti,conti:scadenze,conti:mutuo,analisi,analisi:cashflow,analisi:patrimonio,analisi:budget,analisi:503020,analisi:riepilogo,portafoglio,portafoglio:1,portafoglio:2,portafoglio:3,altro,altro:backup,altro:sync,altro:pin,altro:riconcilia,altro:notifiche,altro:gemini,altro:orario,altro:categorie,altro:automazioni';
 const SCHEDE = (arg('schede') || TUTTE).split(',');
 const MISURE = { iphone: { w: 390, h: 844, mobile: true, scala: 2 }, ipad: { w: 820, h: 1180, mobile: true, scala: 2 }, pc: { w: 1440, h: 900, mobile: false, scala: 1 } };
 const scelte = (arg('misure') || 'iphone,ipad,pc').split(',').filter(m => MISURE[m]);
