@@ -127,7 +127,7 @@ export default function ContoCointestatoSezione({
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-bold text-lg text-white flex items-center gap-2">
@@ -282,7 +282,7 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
   const maxCategoria = r.categorie[0]?.mediaMensile || 1;
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-bold text-base text-white truncate">{conto.nome}</h3>

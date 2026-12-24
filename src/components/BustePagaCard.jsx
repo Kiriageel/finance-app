@@ -64,7 +64,7 @@ export default function BustePagaCard({ bustePaga = [], conti = [], categorie = 
         const doppione = stipendioGiaPresente(b, transazioni, cfg);
         const occupato = lavoro !== null || !isOnline;
         return (
-          <div key={b.mese} className="p-4 rounded-3xl bg-emerald-500/10 border border-emerald-500/20 animate-in fade-in">
+          <div key={b.mese} className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 animate-in fade-in">
             <div className="flex items-start gap-3">
               <span className="w-10 h-10 rounded-2xl bg-emerald-400 text-inchiostro flex items-center justify-center shrink-0">
                 <Briefcase className="w-5 h-5" />
@@ -98,7 +98,7 @@ export default function BustePagaCard({ bustePaga = [], conti = [], categorie = 
                 type="button"
                 onClick={() => (doppione ? registra(b) : giaRegistrato(b))}
                 disabled={occupato || (doppione && !cfg.conto_id)}
-                className="py-2.5 rounded-full bg-zinc-900 border border-white/5 text-zinc-200 text-sm font-semibold transition active:scale-95 disabled:opacity-50"
+                className="py-2.5 rounded-full bg-zinc-900 border border-white/[0.08] text-zinc-200 text-sm font-semibold transition active:scale-95 disabled:opacity-50"
               >
                 {doppione ? 'Registra comunque' : 'Già inserito a mano'}
               </button>

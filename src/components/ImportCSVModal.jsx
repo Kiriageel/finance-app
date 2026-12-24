@@ -374,7 +374,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
               type="button"
               disabled={importing}
               onClick={eseguiImportazione}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition"
+              className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition"
             >
               <CheckCircle className="w-4 h-4" />
               {importing ? 'Importazione in corso...' : `Conferma e Importa ${righeDaImportare.length} Movimenti`}

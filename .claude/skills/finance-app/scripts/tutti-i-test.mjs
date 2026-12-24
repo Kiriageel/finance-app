@@ -27,7 +27,8 @@ const TEST = [
   ['test-fondo-pensione.mjs', url('.')],
   ['test-prelievi-fondo.mjs', url('.')],
   ['test-estratto-fondo.mjs', url('.')],
-  ['test-indipendenza.mjs', url('.')]
+  ['test-indipendenza.mjs', url('.')],
+  ['test-aspetto.mjs', url('src/utils')]
 ];
 
 let falliti = 0;

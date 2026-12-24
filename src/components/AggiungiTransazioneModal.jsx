@@ -325,7 +325,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                 key={item.id}
                 type="button"
                 onClick={() => setTipo(item.id)}
-                className={`py-2.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+                className={`py-2.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition duration-200 ${
                   active
                     ? 'bg-gradient-to-b from-zinc-800 to-zinc-900 text-white shadow-md border border-zinc-700/60'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -340,7 +340,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
         <form onSubmit={handleSave} className="space-y-4">
           
           {/* DISPLAY IMPORTO PRINCIPALE (Stile Fintech / Revolut) */}
-          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-3xl p-5 text-center relative focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all shadow-inner">
+          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-2xl p-5 text-center relative focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/20 transition shadow-inner">
             <div className="inline-flex items-center gap-1.5 mb-2 px-3 py-1 rounded-full text-xs font-bold transition">
               {tipo === 0 ? (
                 catSelezionata?.is_entrata ? (
@@ -474,7 +474,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
           </div>
 
           {/* RAGGRUPPAMENTO CAMPI IN CARD STILE IOS */}
-          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-3xl divide-y divide-zinc-800/80 overflow-hidden shadow-sm">
+          <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden shadow-sm">
             
             {/* CELLA 1: CONTO E DATA (Affiancati con spaziatura perfetta) */}
             <div className="grid grid-cols-2 divide-x divide-zinc-800/80">
@@ -523,7 +523,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                   onChange={e => setIsRimborsabile(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition peer-checked:bg-amber-500"></div>
               </label>
             </div>}
 
@@ -752,7 +752,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 disabled:opacity-50 text-white font-bold text-base tracking-wide rounded-2xl shadow-xl shadow-blue-600/30 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            className="w-full py-4 bg-blue-600 hover:from-blue-500 hover:to-blue-400 disabled:opacity-50 text-white font-bold text-base tracking-wide rounded-2xl active:scale-[0.98] transition flex items-center justify-center gap-2"
           >
             {saving ? 'Registrazione in corso...' : 'Salva Operazione'}
           </button>

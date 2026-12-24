@@ -172,5 +172,14 @@ export function sfondoTenue(hex, alpha = 0.15) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
+/** Stesso colore più scuro (fattore 0–1 sui canali RGB): per la variazione di tono delle carte dei conti. */
+export function scurisci(hex, fattore = 0.85) {
+  const n = parseInt(String(hex).slice(1), 16);
+  if (!/^#[0-9a-f]{6}$/i.test(String(hex)) || Number.isNaN(n)) return hex;
+  const f = Math.max(0, Math.min(1, fattore));
+  const canale = v => Math.round(v * f).toString(16).padStart(2, '0');
+  return `#${canale((n >> 16) & 255)}${canale((n >> 8) & 255)}${canale(n & 255)}`;
+}
+
 // Colori delle card degli obiettivi (a rotazione, uguali in Dashboard e Portafoglio)
 export const COLORI_OBIETTIVI = ['#F5D565', '#F59BB1', '#6AA2FF', '#4FC7AC', '#ABA9FF', '#FFB06B'];

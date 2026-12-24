@@ -27,7 +27,7 @@ export default class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div className="min-h-[50vh] flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-red-500/30 rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl text-center animate-in fade-in duration-200">
+          <div className="bg-zinc-900 border border-red-500/30 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl text-center animate-in fade-in duration-200">
             <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 mx-auto flex items-center justify-center">
               <AlertTriangle className="w-7 h-7" />
             </div>
@@ -68,7 +68,7 @@ export default class ErrorBoundary extends React.Component {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-lg shadow-blue-600/20 transition"
+                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Riprova schermata
               </button>

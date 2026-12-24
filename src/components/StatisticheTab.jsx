@@ -508,8 +508,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('categorie')}
           aria-pressed={sezioneAttiva === 'categorie'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === 'categorie' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'categorie' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <PieIcon className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Categorie</span>
@@ -517,8 +517,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('cashflow')}
           aria-pressed={sezioneAttiva === 'cashflow'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === 'cashflow' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'cashflow' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <BarChart3 className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Flusso</span>
@@ -526,8 +526,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('patrimonio')}
           aria-pressed={sezioneAttiva === 'patrimonio'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === 'patrimonio' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'patrimonio' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <LineIcon className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Patrimonio</span>
@@ -535,8 +535,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('budget')}
           aria-pressed={sezioneAttiva === 'budget'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === 'budget' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'budget' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <Target className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Budget</span>
@@ -544,8 +544,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('503020')}
           aria-pressed={sezioneAttiva === '503020'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === '503020' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === '503020' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <Compass className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">50/30/20</span>
@@ -553,8 +553,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <button
           onClick={() => setSezioneAttiva('riepilogo')}
           aria-pressed={sezioneAttiva === 'riepilogo'}
-          className={`shrink-0 px-4 py-2 rounded-full flex items-center gap-1.5 border transition ${
-            sezioneAttiva === 'riepilogo' ? 'bg-lavanda border-lavanda text-inchiostro' : 'bg-zinc-900 border-white/5 text-zinc-400 hover:text-zinc-200'
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'riepilogo' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <HeartPulse className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Riepilogo</span>
@@ -567,28 +567,28 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'categorie' && (
         <div className="space-y-6">
           <div className="space-y-3">
-            <div className="grid grid-cols-2 bg-zinc-900 border border-white/5 p-1 rounded-full text-sm font-bold">
+            <div className="grid grid-cols-2 bg-zinc-900 border border-white/[0.08] p-[3px] rounded-[11px] text-sm font-medium">
               <button
                 onClick={() => setTipoStatistica(0)}
-                className={`py-2 rounded-full ${tipoStatistica === 0 ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
+                className={`py-2 rounded-lg transition-colors ${tipoStatistica === 0 ? 'bg-zinc-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]' : 'text-zinc-400 hover:text-zinc-200'}`}
               >
                 Uscite
               </button>
               <button
                 onClick={() => setTipoStatistica(1)}
-                className={`py-2 rounded-full ${tipoStatistica === 1 ? 'bg-lavanda text-inchiostro' : 'text-zinc-400'}`}
+                className={`py-2 rounded-lg transition-colors ${tipoStatistica === 1 ? 'bg-zinc-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]' : 'text-zinc-400 hover:text-zinc-200'}`}
               >
                 Entrate
               </button>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">
-              <div className="grid grid-cols-3 bg-zinc-900 border border-white/5 p-1 rounded-full text-xs font-bold flex-1">
+              <div className="grid grid-cols-3 bg-zinc-900 border border-white/[0.08] p-[3px] rounded-[11px] text-xs font-medium flex-1">
                 {['Mese', 'Anno', 'Tutto'].map((lbl, idx) => (
                   <button
                     key={lbl}
                     onClick={() => setPeriodoFiltro(idx)}
-                    className={`py-2 rounded-full ${periodoFiltro === idx ? 'bg-zinc-700 text-white' : 'text-zinc-400'}`}
+                    className={`py-2 rounded-lg transition-colors ${periodoFiltro === idx ? 'bg-zinc-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]' : 'text-zinc-400 hover:text-zinc-200'}`}
                   >
                     {lbl}
                   </button>
@@ -598,7 +598,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <select
                 value={contoFiltro}
                 onChange={e => setContoFiltro(e.target.value)}
-                className="bg-zinc-900 border border-white/5 rounded-full px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
+                className="bg-zinc-900 border border-white/[0.08] rounded-full px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
               >
                 <option value="">Tutti i conti</option>
                 {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -612,7 +612,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </div>
           ) : (
             <>
-              <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-xl">
                 <div className="h-64 relative">
                   {/* Totale al centro della ciambella */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" aria-hidden="true">
@@ -628,7 +628,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                         innerRadius="62%"
                         outerRadius="88%"
                         paddingAngle={0}
-                        stroke="#14142C"
+                        stroke="#13141F"
                         strokeWidth={2}
                         isAnimationActive={false}
                       >
@@ -638,9 +638,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       </Pie>
                       <RechartsTooltip
                         formatter={(v) => formatCurrency(v, nascondiDati)}
-                        contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '12px' }}
-                        itemStyle={{ color: '#F4F4FF' }}
-                        labelStyle={{ color: '#A6A6C8' }}
+                        contentStyle={{ backgroundColor: '#13141F', borderColor: '#1C1E2C', borderRadius: '12px' }}
+                        itemStyle={{ color: '#EEF0F5' }}
+                        labelStyle={{ color: '#A3A9B8' }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
@@ -713,22 +713,22 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           </div>
 
           {/* GRAFICO A BARRE */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-xl">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={datiCashFlow} margin={{ top: 10, right: 10, left: -12, bottom: 0 }} barGap={2} barCategoryGap="22%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
-                  <XAxis dataKey="label" stroke="#9A9ABD" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#9A9ABD" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1C1E2C" vertical={false} />
+                  <XAxis dataKey="label" stroke="#8A91A5" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#8A91A5" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (nascondiDati ? '•••' : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : `${v}`)} />
                   <RechartsTooltip
                     formatter={(v, name) => [formatCurrency(v, nascondiDati), name === 'entrate' ? 'Entrate' : 'Uscite']}
                     labelFormatter={(lbl, items) => {
                       const ymObj = datiCashFlow.find(d => d.label === lbl);
                       return ymObj?.labelCompleta || lbl;
                     }}
-                    contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '12px', fontSize: '12px' }}
-                    itemStyle={{ color: '#F4F4FF' }}
-                    labelStyle={{ color: '#A6A6C8' }}
+                    contentStyle={{ backgroundColor: '#13141F', borderColor: '#1C1E2C', borderRadius: '12px', fontSize: '12px' }}
+                    itemStyle={{ color: '#EEF0F5' }}
+                    labelStyle={{ color: '#A3A9B8' }}
                     cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                   />
                   <Legend
@@ -790,7 +790,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'patrimonio' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           <IndipendenzaCard transazioni={transazioni} categorie={categorie} speseRicorrenti={speseRicorrenti} patrimonio={patrimonioNetto - valoreFisici} nascondiDati={nascondiDati} />
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4 shadow-xl">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -817,10 +817,10 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       <stop offset="95%" stopColor="#7B78FF" stopOpacity={0.0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
-                  <XAxis dataKey="mese" stroke="#9A9ABD" fontSize={12} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1C1E2C" vertical={false} />
+                  <XAxis dataKey="mese" stroke="#8A91A5" fontSize={12} tickLine={false} />
                   <YAxis
-                    stroke="#9A9ABD"
+                    stroke="#8A91A5"
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
@@ -853,7 +853,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#colorPatrimonio)"
-                    activeDot={{ r: 5, fill: '#7B78FF', stroke: '#14142C', strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#7B78FF', stroke: '#13141F', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -881,9 +881,9 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
                   {/* BARRA MULTI-SEGMENTO */}
                   <div className="h-3 w-full bg-zinc-950 rounded-full overflow-hidden flex border border-zinc-800">
-                    <div style={{ width: `${percLiq}%` }} className="bg-blue-500 h-full transition-all duration-500" title={`Liquidità: ${percLiq.toFixed(1)}%`} />
-                    <div style={{ width: `${percETF}%` }} className="bg-emerald-500 h-full transition-all duration-500" title={`ETF: ${percETF.toFixed(1)}%`} />
-                    <div style={{ width: `${percFisici}%` }} className="bg-purple-500 h-full transition-all duration-500" title={`Collezione: ${percFisici.toFixed(1)}%`} />
+                    <div style={{ width: `${percLiq}%` }} className="bg-blue-500 h-full transition duration-500" title={`Liquidità: ${percLiq.toFixed(1)}%`} />
+                    <div style={{ width: `${percETF}%` }} className="bg-emerald-500 h-full transition duration-500" title={`ETF: ${percETF.toFixed(1)}%`} />
+                    <div style={{ width: `${percFisici}%` }} className="bg-purple-500 h-full transition duration-500" title={`Collezione: ${percFisici.toFixed(1)}%`} />
                   </div>
 
                   {/* 3 CARD COMPARATIVE */}
@@ -928,7 +928,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           <button
             type="button"
             onClick={() => setShowProposta(true)}
-            className="w-full p-4 rounded-3xl bg-zinc-900 border border-white/5 hover:bg-zinc-800/70 transition flex items-center gap-3 text-left"
+            className="w-full p-4 rounded-2xl bg-zinc-900 border border-white/[0.08] hover:bg-zinc-800/70 transition flex items-center gap-3 text-left"
           >
             <span className="w-10 h-10 rounded-2xl bg-lavanda text-inchiostro flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
@@ -942,7 +942,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
           {/* CARD TOTALE BUDGET */}
           {budgetTotali.budgetTot > 0 && (
-            <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-3">
+            <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-2xl p-6 shadow-xl space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
                   <Target className="w-4 h-4 text-blue-400" />
@@ -970,7 +970,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
               <div className="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-300 ${
+                  className={`h-full transition duration-300 ${
                     budgetTotali.percTot > 100
                       ? 'bg-red-500'
                       : budgetTotali.percTot >= 80
@@ -1042,7 +1042,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                       </div>
                       <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
                         <div
-                          className={`h-full transition-all duration-300 ${
+                          className={`h-full transition duration-300 ${
                             cat.isSuperato ? 'bg-red-500' : cat.isInAllerta ? 'bg-amber-500' : 'bg-emerald-500'
                           }`}
                           style={{ width: `${Math.min(100, cat.perc)}%` }}
@@ -1070,7 +1070,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {/* ========================================================================= */}
       {sezioneAttiva === '503020' && (
         <div className="space-y-5 animate-in fade-in duration-200">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4 shadow-xl">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -1096,17 +1096,17 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               <div className="h-4 w-full bg-zinc-950 rounded-full overflow-hidden flex border border-zinc-800">
                 <div
                   style={{ width: `${Math.min(dati503020.percBisogni, 100)}%` }}
-                  className="bg-blue-500 h-full transition-all duration-500"
+                  className="bg-blue-500 h-full transition duration-500"
                   title={`Bisogni: ${dati503020.percBisogni.toFixed(1)}%`}
                 />
                 <div
                   style={{ width: `${Math.min(dati503020.percDesideri, 100)}%` }}
-                  className="bg-amber-500 h-full transition-all duration-500"
+                  className="bg-amber-500 h-full transition duration-500"
                   title={`Desideri: ${dati503020.percDesideri.toFixed(1)}%`}
                 />
                 <div
                   style={{ width: `${Math.min(dati503020.percRisparmio, 100)}%` }}
-                  className="bg-emerald-500 h-full transition-all duration-500"
+                  className="bg-emerald-500 h-full transition duration-500"
                   title={`Risparmio: ${dati503020.percRisparmio.toFixed(1)}%`}
                 />
               </div>
@@ -1221,7 +1221,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
 
         {/* CARD FINANCIAL HEALTH SCORE (POWERED BY GEMINI AI WEALTH ADVISOR) */}
-        <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl">
+        <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
@@ -1256,7 +1256,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 type="button"
                 disabled={loadingAI}
                 onClick={eseguiCheckupAI}
-                className="py-2 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/25 transition active:scale-95"
+                className="py-2 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${loadingAI ? 'animate-spin' : ''}`} />
                 {loadingAI ? 'Analisi...' : 'Checkup AI'}
@@ -1285,7 +1285,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                   title="Leggi l'analisi completa"
                   className="w-full text-left p-3.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 rounded-2xl flex items-start gap-3 cursor-pointer transition active:scale-[0.99] group shadow-sm"
                 >
-                  <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
+                  <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${c.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <p className="font-bold text-zinc-200 group-hover:text-blue-300 transition text-xs">{c.label}</p>
@@ -1375,7 +1375,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <ManigliaFoglio onClose={() => setPilastroDettaglio(null)} />
             <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${pilastroDettaglio.ok ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
+                <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${pilastroDettaglio.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                 <div>
                   <h3 className="font-bold text-base text-white">{pilastroDettaglio.label}</h3>
                   <span className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-0.5 ${
@@ -1509,7 +1509,7 @@ function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs shadow-lg shadow-blue-600/25 transition"
+              className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs transition"
             >
               Salva budget
             </button>

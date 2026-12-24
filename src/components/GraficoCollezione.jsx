@@ -47,10 +47,10 @@ export default function GraficoCollezione({ items, nascondiDati }) {
                 <stop offset="95%" stopColor="#7B78FF" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1D1D3B" vertical={false} />
-            <XAxis dataKey="mese" stroke="#9A9ABD" fontSize={10} tickLine={false} tickFormatter={etichettaMese} minTickGap={30} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#1C1E2C" vertical={false} />
+            <XAxis dataKey="mese" stroke="#8A91A5" fontSize={10} tickLine={false} tickFormatter={etichettaMese} minTickGap={30} />
             <YAxis
-              stroke="#9A9ABD"
+              stroke="#8A91A5"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -58,7 +58,7 @@ export default function GraficoCollezione({ items, nascondiDati }) {
               tickFormatter={(v) => (nascondiDati ? '•••' : `${Math.round(v)}€`)}
             />
             <RechartsTooltip
-              cursor={{ stroke: '#2E2E54' }}
+              cursor={{ stroke: '#2C2F42' }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const d = payload[0].payload;
@@ -72,7 +72,7 @@ export default function GraficoCollezione({ items, nascondiDati }) {
               }}
             />
             <Area dataKey="valore" type="monotone" stroke="#7B78FF" strokeWidth={2} fill="url(#gradCollezione)" dot={false} isAnimationActive={false} />
-            <Line dataKey="speso" type="stepAfter" stroke="#9A9ABD" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+            <Line dataKey="speso" type="stepAfter" stroke="#8A91A5" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

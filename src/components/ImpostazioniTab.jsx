@@ -26,8 +26,8 @@ import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } f
 function GruppoImpostazioni({ titolo, children }) {
   return (
     <section>
-      <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wide px-1 mb-2">{titolo}</h3>
-      <div className="bg-zinc-900 border border-white/5 rounded-3xl divide-y divide-white/5 overflow-hidden">{children}</div>
+      <h3 className="text-[13px] text-zinc-500 px-1 mb-2">{titolo}</h3>
+      <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl divide-y divide-white/[0.06] overflow-hidden">{children}</div>
     </section>
   );
 }
@@ -40,14 +40,14 @@ function RigaImpostazione({ Icona, colore, titolo, valore, aperta = false, onCli
         type="button"
         onClick={onClick}
         aria-expanded={children ? aperta : undefined}
-        className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-white/5 transition"
+        className="w-full px-4 min-h-[52px] flex items-center gap-3 text-left hover:bg-white/[0.04] transition-colors"
       >
-        <span className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 text-inchiostro" style={{ backgroundColor: colore }}>
+        <span className="w-[30px] h-[30px] rounded-lg flex items-center justify-center shrink-0 text-inchiostro" style={{ backgroundColor: colore }}>
           <Icona className="w-4 h-4" />
         </span>
-        <span className="flex-1 min-w-0 text-sm font-semibold truncate">{titolo}</span>
+        <span className="flex-1 min-w-0 text-[15px] truncate">{titolo}</span>
         {valore !== null && valore !== undefined && valore !== '' && (
-          <span className="text-sm text-zinc-400 shrink-0">{valore}</span>
+          <span className="text-[13px] text-zinc-500 shrink-0">{valore}</span>
         )}
         <ChevronRight className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${aperta ? 'rotate-90' : ''}`} />
       </button>
@@ -447,15 +447,15 @@ export default function ImpostazioniTab({
       <h2 className="titolo-grande">Altro</h2>
 
       {/* PROFILO (mockup) */}
-      <div className="bg-zinc-900 border border-white/5 rounded-3xl p-4 flex items-center gap-3">
+      <div className="bg-zinc-900 border border-white/[0.08] rounded-2xl p-4 flex items-center gap-3">
         <img src="/icon-192.png" alt="" className="w-12 h-12 rounded-full shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="font-bold text-sm truncate">{userEmail}</p>
-          <p className="text-xs text-zinc-400">Connesso su Supabase cloud</p>
+          <p className="font-medium text-[15px] truncate">{userEmail}</p>
+          <p className="text-xs text-zinc-500">Connesso su Supabase cloud</p>
         </div>
         <button
           onClick={() => supabase.auth.signOut()}
-          className="shrink-0 px-4 py-2 rounded-full bg-red-500/15 text-red-400 text-xs font-bold hover:bg-red-500/25"
+          className="shrink-0 h-9 px-4 rounded-[10px] bg-red-500/15 text-red-400 text-[13px] font-medium hover:bg-red-500/25 transition-colors"
         >
           Disconnetti
         </button>
@@ -635,7 +635,7 @@ export default function ImpostazioniTab({
               </div>
               <button
                 onClick={() => setShowImportCSV(true)}
-                className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 transition shrink-0 active:scale-95"
+                className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition shrink-0 active:scale-95"
               >
                 <Upload className="w-4 h-4" /> Importa CSV Banca
               </button>
@@ -726,7 +726,7 @@ export default function ImpostazioniTab({
                   onChange={e => handleToggleBiometrics(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition peer-checked:bg-blue-600"></div>
               </label>
             </div>
           </div>
@@ -782,7 +782,7 @@ export default function ImpostazioniTab({
             </div>
           </div>
         </RigaImpostazione>
-        <RigaImpostazione Icona={ShieldCheck} colore="#9A9ABD" titolo="Registro errori" aperta={aperta === 'diagnostica'} onClick={() => apri('diagnostica')}>
+        <RigaImpostazione Icona={ShieldCheck} colore="#8A91A5" titolo="Registro errori" aperta={aperta === 'diagnostica'} onClick={() => apri('diagnostica')}>
           <DiagnosticaCard notify={notify} />
         </RigaImpostazione>
       </GruppoImpostazioni>
@@ -933,7 +933,7 @@ export default function ImpostazioniTab({
                 </a>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition active:scale-95"
+                  className="w-full sm:w-auto py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition active:scale-95"
                 >
                   Salva chiave API
                 </button>
@@ -1066,7 +1066,7 @@ export default function ImpostazioniTab({
               </div>
               <button
                 type="submit"
-                className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/20 transition"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition"
               >
                 Salva PIN
               </button>
@@ -1332,15 +1332,15 @@ function GestioneAutomazioniView({ spese, conti, categorie, etfList, obiettivi, 
       <h3 className="text-2xl font-bold">Le tue automazioni</h3>
 
       {impegniReali.length > 0 && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
           <p className="text-xs text-zinc-400">Impegni totali (uscite + PAC + Risparmi)</p>
           <p className="cifra text-3xl font-bold">{formatCurrency(totaleMensile)} / mese</p>
           <div className="h-36">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical">
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="conto" width={100} stroke="#A6A6C8" fontSize={12} />
-                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#14142C', borderColor: '#1D1D3B', borderRadius: '10px' }} itemStyle={{ color: '#F4F4FF' }} labelStyle={{ color: '#A6A6C8' }} />
+                <YAxis type="category" dataKey="conto" width={100} stroke="#A3A9B8" fontSize={12} />
+                <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#13141F', borderColor: '#1C1E2C', borderRadius: '10px' }} itemStyle={{ color: '#EEF0F5' }} labelStyle={{ color: '#A3A9B8' }} />
                 <Bar dataKey="totale" fill="#7B78FF" radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>

@@ -73,7 +73,7 @@ export default function PropostaBudgetModal({ transazioni, categorie, speseRicor
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={onClose}>
       <div
-        className="bg-zinc-900 border border-white/5 w-full max-w-lg rounded-t-3xl md:rounded-3xl p-5 md:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] md:pb-6 animate-in slide-in-from-bottom md:zoom-in-95"
+        className="bg-zinc-900 border border-white/[0.08] w-full max-w-lg rounded-t-3xl md:rounded-3xl p-5 md:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] md:pb-6 animate-in slide-in-from-bottom md:zoom-in-95"
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
