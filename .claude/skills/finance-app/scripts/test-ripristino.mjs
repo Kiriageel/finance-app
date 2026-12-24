@@ -141,4 +141,30 @@ assert.deepEqual(nuovo, { [idAltroUscita]: 100, [idSpesa]: 300 });
 assert.deepEqual(bk.rimappaBudget(budget, dati.categorie, p1.righe.categorie), { [id(10)]: 100, [id(12)]: 300 });
 console.log('✓ budget ricollegato');
 
+// 9. Preferenze nel backup: sì budget/mutuo/scadenze irregolari, mai la chiave Gemini né la data dell'ultimo backup
+const prefs = {
+  finance_app_budget_categorie: '{"x":100}',
+  finance_app_mutuo_config: '{"rata":620}',
+  finance_app_scadenze_irregolari: '[{"nome":"Condominio"}]',
+  finance_app_gemini_api_key: 'SEGRETA',
+  finance_app_ultimo_backup: '2026-12-01',
+  chiave_sconosciuta: 'no'
+};
+const salvate = bk.preferenzeDaSalvare(k => (k in prefs ? prefs[k] : null));
+assert.equal(salvate.finance_app_budget_categorie, '{"x":100}');
+assert.equal(salvate.finance_app_scadenze_irregolari, '[{"nome":"Condominio"}]');
+assert.ok(!('finance_app_gemini_api_key' in salvate), 'la chiave Gemini non finisce nel file');
+assert.ok(!('finance_app_ultimo_backup' in salvate));
+assert.ok(!('chiave_sconosciuta' in salvate));
+const conPrefs = bk.costruisciBackup({ ...dati, impostazioni: salvate });
+assert.deepEqual(JSON.parse(JSON.stringify(conPrefs)).impostazioni, salvate, 'le preferenze sopravvivono al JSON');
+assert.deepEqual(bk.preferenzeDaRipristinare({ ...prefs, finance_app_monthly_salary: 2000 }), {
+  finance_app_budget_categorie: '{"x":100}',
+  finance_app_mutuo_config: '{"rata":620}',
+  finance_app_scadenze_irregolari: '[{"nome":"Condominio"}]'
+}, 'solo chiavi note e valori testuali; Gemini e data backup ignorati');
+assert.deepEqual(bk.preferenzeDaRipristinare(undefined), {}, 'backup vecchio senza preferenze');
+assert.deepEqual(bk.preferenzeDaRipristinare(['x']), {});
+console.log('✓ preferenze nel backup (senza chiave Gemini)');
+
 console.log('\nRipristino: tutti i controlli superati');

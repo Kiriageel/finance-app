@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
 import {
-  X, Split, Plus, Trash2, CheckCircle2, AlertCircle, Landmark,
+  X, Split, Plus, Trash2, Landmark,
   Calendar, Tag, Pencil, Clock, ArrowRightLeft, Target, ArrowDownRight, ArrowUpRight, Sparkles
 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';

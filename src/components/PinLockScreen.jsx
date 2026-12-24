@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Lock, Delete, LogOut, ShieldCheck, ScanFace } from 'lucide-react';
 import { authenticateWithBiometrics, isBiometricsEnabled } from '../utils/biometrics';
 import { triggerHaptic } from '../utils/haptics';
@@ -17,18 +17,58 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
   const [checking, setChecking] = useState(false);
   const [hasBiometrics] = useState(() => isBiometricsEnabled());
 
+  // onUnlock può cambiare a ogni render di App: tenuto in un ref, così le funzioni qui sotto restano
+  // stabili e gli effetti partono solo quando devono (Face ID una volta all'avvio, PIN a 4 cifre)
+  const onUnlockRef = useRef(onUnlock);
+  useEffect(() => { onUnlockRef.current = onUnlock; }, [onUnlock]);
+
+  const provaSbloccoBiometrico = useCallback(async () => {
+    setChecking(true);
+    const ok = await authenticateWithBiometrics();
+    if (ok) {
+      triggerHaptic('success');
+      onUnlockRef.current();
+    } else {
+      setChecking(false);
+    }
+  }, []);
+
+  const verificaPin = useCallback(async (entered) => {
+    setChecking(true);
+    const storedHash = localStorage.getItem('finance_app_pin_hash');
+    if (!storedHash) {
+      triggerHaptic('success');
+      onUnlockRef.current();
+      return;
+    }
+
+    const hashed = await hashPin(entered);
+    if (hashed === storedHash) {
+      triggerHaptic('success');
+      onUnlockRef.current();
+    } else {
+      triggerHaptic('error');
+      setError(true);
+      setTimeout(() => {
+        setPin('');
+        setError(false);
+        setChecking(false);
+      }, 700);
+    }
+  }, []);
+
   useEffect(() => {
     // Tenta lo sblocco automatico immediato con Face ID all'avvio
     if (hasBiometrics) {
       provaSbloccoBiometrico();
     }
-  }, [hasBiometrics]);
+  }, [hasBiometrics, provaSbloccoBiometrico]);
 
   useEffect(() => {
     if (pin.length === 4) {
       verificaPin(pin);
     }
-  }, [pin]);
+  }, [pin, verificaPin]);
 
   // Supporto tastiera fisica (PC / tablet con tastiera): cifre, Backspace, Escape
   useEffect(() => {
@@ -41,40 +81,6 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  async function provaSbloccoBiometrico() {
-    setChecking(true);
-    const ok = await authenticateWithBiometrics();
-    if (ok) {
-      triggerHaptic('success');
-      onUnlock();
-    } else {
-      setChecking(false);
-    }
-  }
-
-  async function verificaPin(entered) {
-    setChecking(true);
-    const storedHash = localStorage.getItem('finance_app_pin_hash');
-    if (!storedHash) {
-      triggerHaptic('success');
-      onUnlock();
-      return;
-    }
-
-    const hashed = await hashPin(entered);
-    if (hashed === storedHash) {
-      triggerHaptic('success');
-      onUnlock();
-    } else {
-      triggerHaptic('error');
-      setError(true);
-      setTimeout(() => {
-        setPin('');
-        setError(false);
-        setChecking(false);
-      }, 700);
-    }
-  }
 
   function handleDigit(d) {
     if (pin.length < 4 && !checking) {

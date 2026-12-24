@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "lint": "eslint src api --ext .js,.jsx",
     "test": "node .claude/skills/finance-app/scripts/tutti-i-test.mjs",
+    "anteprima:foto": "node .claude/skills/finance-app/scripts/foto-anteprima.mjs",
     "controlla-chunk": "node .claude/skills/finance-app/scripts/controlla-chunk.mjs",
-    "verifica": "npm run lint -- --quiet && npm test && npm run build && npm run controlla-chunk"
+    "verifica": "npm run lint -- --max-warnings 0 && npm test && npm run build && npm run controlla-chunk"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",

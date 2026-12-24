@@ -7,20 +7,21 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Comandi
 - `npm run dev` — sviluppo (le funzioni `/api` non girano: yahoo.js ripiega su allorigins)
-- `npm run verifica` — **da eseguire dopo ogni modifica**: ESLint (solo errori) + `npm test` (test dei moduli, senza browser) + build + controllo dei chunk iniziali
+- `npm run verifica` — **da eseguire dopo ogni modifica**: ESLint (zero errori e zero avvisi) + `npm test` (test dei moduli, senza browser) + build + controllo dei chunk iniziali
 - Gli stessi controlli girano su GitHub Actions (`.github/workflows/verifica.yml`) a ogni push: un branch con la ✗ rossa non va unito.
+- `npm run anteprima:foto` — dopo modifiche grafiche: fotografa ogni scheda con dati finti (iPhone/iPad/PC) in `anteprima-foto/` e segnala errori di console; a mano: `npm run dev` → `/anteprima.html?tab=home` (solo sviluppo: Supabase finto e localStorage in memoria, i dati veri non vengono mai toccati). Guarda le foto prima di dire che un cambio grafico è a posto.
 - Nuova logica pura → aggiungi un test in `.claude/skills/finance-app/scripts/` e registralo in `tutti-i-test.mjs`.
 
 ## Mappa
 | File | Ruolo |
 |---|---|
 | `src/App.jsx` | Shell: stato globale, caricamento dati, `onPatch`/`applicaPatch`, coda offline, automazioni ricorrenti, navigazione |
-| `src/components/DashboardTab.jsx` | Patrimonio, lista movimenti (ricerca/filtri/tag), modifica/eliminazione |
+| `src/components/DashboardTab.jsx` | Home: stato e azioni (modifica/eliminazione/duplica); le parti sono in `dashboard/` (CartaPatrimonio, AncoraSpendibile, BudgetHome, ScadenzeHome, CreditiHome, ObiettiviHome, RicercaFiltri, ListaMovimenti, GraficiHome, EditTransazioneModal, `comune.js`) |
 | `src/components/AggiungiTransazioneModal.jsx` | Nuova operazione: normale/split/valuta estera, giroconto, versamento obiettivo |
-| `src/components/ContiTab.jsx` | Conti, calcolatore mutuo, calendario scadenze |
-| `src/components/StatisticheTab.jsx` | Grafici (lazy), budget, indice di salute |
-| `src/components/InvestimentiTab.jsx` | Collezionismo, ETF (+ `GraficoStoricoETF.jsx` lazy), obiettivi |
-| `src/components/ImpostazioniTab.jsx` | Categorie, automazioni, backup JSON/Drive, import CSV, sicurezza (lazy) |
+| `src/components/ContiTab.jsx` | Conti: stato e selettore; viste in `conti/` (VistaSaldi, VistaScadenze, VistaMutuo, VistaCointestato) |
+| `src/components/StatisticheTab.jsx` | Analisi: stato, filtri e calcoli condivisi; viste in `statistiche/` (VistaCategorie, VistaFlusso, VistaPatrimonio, VistaBudget, Vista503020, VistaRiepilogo, ModalImpostaBudget) |
+| `src/components/InvestimentiTab.jsx` | Collezionismo, ETF (+ `GraficoStoricoETF.jsx` lazy), obiettivi; modali in `investimenti/` (ModaliCollezione, ModaliETF, ModaliObiettivi) |
+| `src/components/ImpostazioniTab.jsx` | Elenco impostazioni e stato; sezioni in `impostazioni/` (Righe, Sezione* per backup/sync/PIN/riconciliazione/notifiche/Gemini/valore del tempo, GestioneCategorie, GestioneAutomazioni) |
 | `src/utils/operazioni.js` | **Unico punto di scrittura di denaro** (RPC atomiche + fallback + coda offline) |
 | `src/utils/impostazioni.js` | Preferenze sincronizzate tra dispositivi |
 | `src/utils/cacheLocale.js` | Copia dati in IndexedDB (avvio istantaneo / offline) |
@@ -40,9 +41,10 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/bustaPaga.js` + `BustePagaCard.jsx` + `api/stipendi.js` + `api/_stipendi.js` | Busta paga dalle email: `leggiBustaPaga` (pura, autosufficiente) gira DENTRO lo script Apps Script (copiata con toString in `scriptApps`): legge il PDF convertito da Drive, controlla netto = competenze − trattenute e invia solo mese/netto/data valuta/tredicesima. Stesso codice delle bollette (`token_bollette`). Tabella `buste_paga` (migrazione `20261220_buste_paga_email.sql`): la Dashboard la propone e l'utente conferma (`registraBustaPaga`, RPC `registra_busta_paga`, mai due volte) o la segna "già inserita a mano" (`ignorata`). Conto/categoria in `_bollette.stipendio` (predefiniti: "Conto Personale", categoria "Stipendio") |
 | `src/utils/fondoPensione.js` + `FondoPensioneSezione.jsx` | Fondo pensione (Portafoglio → Pensione, FUORI dal patrimonio netto): fotografia ufficiale copiata a mano dall'area riservata + versamenti mensili dal cedolino (tabella `fondo_versamenti`, migrazione `20261220_fondo_pensione.sql`, scritta da `/api/stipendi`). Contributi aderente/azienda stimati dalle aliquote; deducibilità (5.300 € dal 2026). Config sincronizzata `_fondo_pensione` (anche nascita/iscrizione: dati personali mai nel codice). Prelievi: `prelieviFondo.js` (`REGOLE` con data di verifica, aliquota 15%→9%, anticipi 23%, proiezione, scenari) + `PrelieviFondoCard.jsx`. Estratto conto annuale (PDF COVIP): `estrattoFondo.js` (puro: `leggiEstrattoConto` scarta se il riepilogo non torna; `applicaEstratto` salva solo numeri in `_fondo_pensione.estratti` + fotografia al 31/12; rendimenti del comparto, coefficiente di rendita, valore quota), PDF letto nel browser da `pdfTesto.js` (pdf.js caricato SOLO con `import()` dinamico) |
 | `src/utils/indipendenza.js` + `IndipendenzaCard.jsx` | Analisi → Patrimonio: anno in cui patrimonio (liquidità + ETF) ≥ spese / prelievo 4%, in euro di oggi; PAC = risparmio (categorie delle automazioni ETF), mutuo dalla categoria o dalla rata in configurazione, scenari e cursori; parere Gemini facoltativo (`costruisciPromptIndipendenza` + `validaValutazioneIndipendenza`, salvato in `_ai_indipendenza` con impronta). Movimenti straordinari (spese oltre un mese tipico, entrate occasionali) esclusi in automatico; la scelta "Escludi"/"È normale" per id è in `_straordinari` |
+| `src/utils/cruscotto.js` | Calcoli della Home, puri e testati (`test-cruscotto.mjs`): `stimaSpendibile` ("Ancora spendibile", soglie in `SOGLIE`), `speseFisseRimanenti`, `mesiCuscinetto`, `spesaSettimanale`, `riepilogoMese`, `spesaPerGiorno` (righello), `andamentoPatrimonio`. Fotografia del patrimonio a fine mese (`aggiornaFotografie`, scattata da App nei primi 7 giorni con dati freschi e prezzi ETF completi) nella preferenza `_storico_patrimonio`: il grafico della Home usa i valori reali e ricostruisce a ritroso solo dove mancano |
 | `src/utils/budget.js` | `avvisiBudget`: soglie 80%/100% superate dai movimenti appena aggiunti (chiamata in `onPatch`) |
 | `src/utils/propostaBudget.js` + `PropostaBudgetModal.jsx` | "Proponi budget" (Analisi → Budget): `storicoCategorie` (ultimi 6 mesi completi, mediana, spese fisse, stesso mese anno prima), `propostaDaStorico` (locale, senza rete), `costruisciPromptBudget` + `validaPropostaAI` (Gemini facoltativo: solo id noti, mai sotto le fisse, totale entro entrate − 20%). Niente salvato senza "Applica" |
-| `src/utils/backup.js` | Backup JSON completo (versione 2: con id), `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata). Ripristino: `preparaRipristino` (pura, id/nomi → righe) + `ripristinaBackup` (RPC `ripristina_backup`, tutto o niente; ripiego dal client). Prima del ripristino copia dei dati in IndexedDB (`salvaCopiaRipristino`) per tornare indietro. Ogni campo nuovo di una tabella va aggiunto a backup, `preparaRipristino` e alla funzione SQL: lo verifica `test-ripristino.mjs` |
+| `src/utils/backup.js` | Backup JSON completo (versione 2: con id), `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata). Ripristino: `preparaRipristino` (pura, id/nomi → righe) + `ripristinaBackup` (RPC `ripristina_backup`, tutto o niente; ripiego dal client). Contiene anche le preferenze sincronizzate (`impostazioni`, MAI la chiave Gemini: `PREFERENZE_ESCLUSE`), ripristinate dopo i dati. Prima del ripristino copia dei dati in IndexedDB (`salvaCopiaRipristino`) per tornare indietro. Ogni campo nuovo di una tabella va aggiunto a backup, `preparaRipristino` e alla funzione SQL: lo verifica `test-ripristino.mjs` |
 | `src/utils/categorizer.js` | `creaSuggeritore(transazioni, categorie)`: categoria suggerita dalla nota imparando dallo storico (poi regole fisse). Usato dal pannello "+" e dall'import CSV |
 | `src/utils/registroErrori.js` + `DiagnosticaCard.jsx` | Errori imprevisti (ErrorBoundary, eccezioni, `console.error`) → tabella `errori_app`, coda locale se offline; letti in Impostazioni → Diagnostica |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
@@ -50,6 +52,8 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/mutuo.js` + `Detrazione730Banner.jsx` + `MutuoVsPacCard.jsx` | Interessi per anno solare e rimborso 730 stimato (19%, tetto 4.000 € diviso per quota di intestazione `mutuo_config.quotaDetrazione`); confronto "continuo il PAC" vs "PAC sul mutuo" a pari esborso fino all'ultima rata, con rendimento di pareggio |
 | `src/utils/collezione.js` + `RivalutaSerieModal.jsx` | Collezione: link di ricerca prezzo già compilati (Cardmarket per gioco riconosciuto, eBay solo venduti, Google), "Rivaluta in serie" un oggetto alla volta dal più vecchio; "Invariato" registra comunque una valutazione nello storico. Nessuna API a pagamento. `serieValoreCollezione` + `GraficoCollezione.jsx` (lazy): valore a fine mese vs speso |
 | `public/icon.svg` | Sorgente unica dell'icona: i PNG si rigenerano con lo script della skill (sezione icone) |
+
+Le schede restano "guscio": stato (che sopravvive al cambio di vista) e azioni; ogni vista o sezione è un componente con le sole prop che usa e con i calcoli che servono solo a lei. Una nuova sezione grande va in un file a parte nella cartella della scheda, non dentro la scheda.
 
 ## Regole del dominio (non ovvie)
 - `conti.saldo_iniziale` è in realtà il **saldo attuale**: ogni movimento lo modifica.
@@ -97,5 +101,5 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 
 ## Chiavi localStorage
 `finance_app_pin_hash`, `_autolock`, `_biometric_id`, `_last_conto`, `_hint_swipe` (locali) ·
-`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup`, `_conti_cointestati`, `_divisione_mutuo`, `_scadenze_irregolari`, `_bollette`, `_fondo_pensione`, `_straordinari` (sincronizzate) ·
+`_mutuo_config`, `_monthly_salary`, `_monthly_hours`, `_hourly_rate`, `_budget_categorie`, `_etf_targets`, `_gemini_api_key`, `_colori_conti`, `_ultimo_backup`, `_conti_cointestati`, `_divisione_mutuo`, `_scadenze_irregolari`, `_bollette`, `_fondo_pensione`, `_straordinari`, `_storico_patrimonio` (sincronizzate) ·
 `_coda_offline` (operazioni da inviare), `_errori_in_coda` (errori da inviare), `_impostazioni_meta`, `_tassi_live`, `_ai_checkup`, `_ai_rebalancing`, `_ai_indipendenza`, `_report_mensili`, `_report_visto`, `nascondiDati`.

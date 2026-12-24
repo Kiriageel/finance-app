@@ -1,12 +1,34 @@
 // Backup completo dei dati (JSON). Unica fonte per download, condivisione (Google Drive) e promemoria mensile.
-import { salvaImpostazione } from './impostazioni';
+import { salvaImpostazione, CHIAVI_SINCRONIZZATE } from './impostazioni';
 import { parseAppleOrISODate } from './date';
 import { supabase } from '../supabaseClient';
 
 export const VERSIONE_BACKUP = 2;
 const CHIAVE_ULTIMO = 'finance_app_ultimo_backup'; // sincronizzata: un backup fatto dal PC vale anche per l'iPhone
 
-export function costruisciBackup({ conti = [], categorie = [], transazioni = [], categorieInv = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [] }) {
+// Preferenze sincronizzate che NON vanno nel file di backup: la chiave Gemini (il file finisce su Drive
+// o viene condiviso) e la data dell'ultimo backup (riguarda il backup stesso, non i dati).
+export const PREFERENZE_ESCLUSE = ['finance_app_gemini_api_key', 'finance_app_ultimo_backup'];
+const preferenzaAmmessa = k => CHIAVI_SINCRONIZZATE.includes(k) && !PREFERENZE_ESCLUSE.includes(k);
+
+/** Preferenze da mettere nel backup: { chiave: testo } (budget, mutuo, cointestati, scadenze irregolari…). */
+export function preferenzeDaSalvare(leggi = k => (typeof localStorage === 'undefined' ? null : localStorage.getItem(k))) {
+  const out = {};
+  for (const k of CHIAVI_SINCRONIZZATE) {
+    if (!preferenzaAmmessa(k)) continue;
+    const v = leggi(k);
+    if (v !== null && v !== undefined) out[k] = String(v);
+  }
+  return out;
+}
+
+/** Preferenze di un backup che si possono ripristinare: solo chiavi note, valori testuali. */
+export function preferenzeDaRipristinare(impostazioni) {
+  if (!impostazioni || typeof impostazioni !== 'object' || Array.isArray(impostazioni)) return {};
+  return Object.fromEntries(Object.entries(impostazioni).filter(([k, v]) => preferenzaAmmessa(k) && typeof v === 'string'));
+}
+
+export function costruisciBackup({ conti = [], categorie = [], transazioni = [], categorieInv = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [], impostazioni = preferenzeDaSalvare() }) {
   const mappaContiId = Object.fromEntries(conti.map(c => [c.id, c.nome]));
   const mappaCatId = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
   const mappaEtfId = Object.fromEntries(invFinanziari.map(e => [e.id, e.simbolo]));
@@ -72,7 +94,9 @@ export function costruisciBackup({ conti = [], categorie = [], transazioni = [],
       etfSimbolo: mappaEtfId[s.etf_collegato_id] || null,
       obiettivoId: s.obiettivo_collegato_id || null,
       obiettivoNome: mappaObId[s.obiettivo_collegato_id] || null
-    }))
+    })),
+    // Preferenze sincronizzate (budget, mutuo, cointestati, scadenze irregolari, fondo pensione…)
+    impostazioni
   };
 }
 

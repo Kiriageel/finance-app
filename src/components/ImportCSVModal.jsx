@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Upload, X, FileText, CheckCircle, AlertCircle, ArrowDownRight, ArrowUpRight, HelpCircle, Sparkles } from 'lucide-react';
+import { Upload, X, FileText, CheckCircle, AlertCircle, Sparkles } from 'lucide-react';
 import { creaSuggeritore } from '../utils/categorizer';
 import { registraMovimenti } from '../utils/operazioni';
 import { formatCurrency, formatDateIT } from '../utils/format';
@@ -18,7 +18,6 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
   const fallbackUscita = categorieUscita.find(c => reJolly.test(c.nome)) || null;
 
   const [contoId, setContoId] = useState(conti[0]?.id || '');
-  const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState('');
   const [parsing, setParsing] = useState(false);
   const [parsedRows, setParsedRows] = useState([]);
@@ -112,7 +111,6 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
   async function handleFileChange(e) {
     const f = e.target.files?.[0];
     if (!f) return;
-    setFile(f);
     setFileName(f.name);
     setErrorMsg('');
     setParsing(true);
