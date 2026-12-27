@@ -108,7 +108,8 @@ Le schede restano "guscio": stato (che sopravvive al cambio di vista) e azioni; 
 
 ## Sessioni dal telefono (Claude Code cloud)
 - Ogni sessione parte da un clone pulito: ciò che non è nel repository (memoria e skill del PC, `.env`) non c'è. Regole e preferenze durature vanno scritte qui, non solo nella memoria locale.
-- `.claude/settings.json` → `.claude/cloud/prepara.mjs` installa le dipendenze a inizio sessione (sul PC non fa nulla).
+- `.claude/settings.json` → `.claude/cloud/prepara.mjs` installa skill esterne e dipendenze a inizio sessione (sul PC non fa nulla).
+- Skill esterne: `apple-design`, `frontend-design`, `unslop`, `web-design-guidelines`, `find-skills`, scaricate in `.claude/skills/` da `installa-skill.mjs` a versione bloccata (`skill-esterne.json`). Se ne manca una: `node .claude/cloud/installa-skill.mjs .claude/skills`. Per aggiungerne o aggiornarne una: `genera-elenco.mjs` (dal PC) + `.gitignore`. Non vanno mai committate: il repository è pubblico e contengono testi di terzi.
 - Il repository è **pubblico**: mai dati personali, importi reali o chiavi nel codice, nei test e nei commit.
 - `gh pr` non funziona nel cloud (GraphQL bloccato): usa gli strumenti GitHub integrati o `gh api`. I branch remoti non si possono cancellare da lì: ricordalo all'utente.
 

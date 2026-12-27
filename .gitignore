@@ -5,3 +5,12 @@ dist/
 .vercel
 *.log
 anteprima-foto/
+# Skill esterne: scaricate da .claude/cloud/installa-skill.mjs, mai nel repository pubblico
+.agents/
+skills-lock.json
+.claude/.skill-in-arrivo-*
+.claude/skills/apple-design
+.claude/skills/frontend-design
+.claude/skills/unslop
+.claude/skills/web-design-guidelines
+.claude/skills/find-skills
