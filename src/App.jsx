@@ -9,7 +9,8 @@ import { fetchYahooPrice } from './utils/yahoo';
 import { assertOk } from './utils/db';
 import { avanzaScadenza } from './utils/date';
 import { movimentiScadenza, anticipabile } from './utils/automazioni';
-import { processaScadenza, svuotaCoda, leggiCoda, patchCoda, pagaBolletta } from './utils/operazioni';
+import { processaScadenza, svuotaCoda, leggiCoda, patchCoda, pagaBolletta, registraMovimenti } from './utils/operazioni';
+import { CHIAVE_INTERESSI, leggiConfigInteressi, contiConInteressiDovuti, accreditaInteressi, scaricaTassiBCE } from './utils/interessi';
 import { leggiConfigBollette, bolletteDaAddebitare, movimentoBolletta } from './utils/bollette';
 import { riepilogoETF } from './utils/etf';
 import { salvaSnapshot, leggiSnapshot, cancellaSnapshot } from './utils/cacheLocale';
@@ -162,6 +163,7 @@ export default function App() {
   const [bollette, setBollette] = useState([]);
   const [statoBollette, setStatoBollette] = useState('sconosciuto'); // 'attiva' | 'mancante' | 'errore'
   const bolletteRunningRef = useRef(false);
+  const interessiRef = useRef({ inCorso: false, riprovaDopo: 0 });
   // Buste paga lette dalle email in attesa di conferma (tabella opzionale: senza migrazione resta vuota)
   const [bustePaga, setBustePaga] = useState([]);
   const caricaTuttoRef = useRef(null);
@@ -776,6 +778,49 @@ export default function App() {
     salvaImpostazione(CHIAVE_FOTOGRAFIE, JSON.stringify(nuove));
     window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
   }, [syncImpostazioniOk, datiDaCache, primoCaricamento, loadingData, invFinanziari, prezziLive, patrimonioNetto, transazioniAnalisi]);
+
+  // Interessi dei conti remunerati: accredito dei mesi conclusi. Parte solo con dati freschi, impostazioni
+  // allineate col cloud e automazioni e bollette già registrate, perché il calcolo usa il saldo di ogni giorno.
+  useEffect(() => {
+    if (!syncImpostazioniOk || datiDaCache || primoCaricamento || loadingData || !isOnline || operazioniInCoda > 0) return;
+    if (statoBollette === 'sconosciuto' || bolletteRunningRef.current || automazioniRunningRef.current) return;
+    const stato = interessiRef.current;
+    if (stato.inCorso || Date.now() < stato.riprovaDopo) return;
+    const config = leggiConfigInteressi();
+    const dovuti = contiConInteressiDovuti({ config, conti, cointestati });
+    if (!dovuti.length) return;
+
+    stato.inCorso = true;
+    (async () => {
+      try {
+        const tassi = dovuti.some(c => config[c.id].tipo !== 'fisso') ? await scaricaTassiBCE() : [];
+        const { accreditati, totale, daRicaricare, problema } = await accreditaInteressi({
+          config, conti, cointestati, categorie, transazioni, tassi,
+          registra: async tx => {
+            const patch = await registraMovimenti({ transazioni: [tx] });
+            onPatch(patch);
+            return patch;
+          },
+          segnaFatto: (contoId, ym) => {
+            const attuale = leggiConfigInteressi();
+            salvaImpostazione(CHIAVE_INTERESSI, JSON.stringify({ ...attuale, [contoId]: { ...attuale[contoId], ultimoMese: ym } }));
+          }
+        });
+        if (accreditati) notify(`Interessi accreditati: ${totale.toFixed(2).replace('.', ',')} €`);
+        if (problema) {
+          stato.riprovaDopo = Date.now() + 10 * 60 * 1000;
+          notify(problema, 'error');
+        }
+        if (daRicaricare) await caricaTuttoRef.current?.(false);
+      } catch (err) {
+        // BCE o rete non disponibili: nessun importo inventato, si riprova più tardi
+        console.warn('[interessi]', err);
+        stato.riprovaDopo = Date.now() + 10 * 60 * 1000;
+      } finally {
+        stato.inCorso = false;
+      }
+    })();
+  }, [syncImpostazioniOk, datiDaCache, primoCaricamento, loadingData, isOnline, operazioniInCoda, statoBollette, conti, cointestati, categorie, transazioni, onPatch, notify]);
 
   if (authLoading) {
     return (

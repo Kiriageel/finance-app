@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Download, Upload, X, FileSpreadsheet, ShieldCheck, RefreshCw, Lock, Database, FileUp, Cloud,
-  Briefcase, Sparkles, Bell, Tag, Star, Repeat
+  Briefcase, Sparkles, Bell, Tag, Star, Repeat, Percent
 } from 'lucide-react';
 import { isBiometricsAvailable, isBiometricsEnabled } from '../utils/biometrics';
 import ImportCSVModal from './ImportCSVModal';
@@ -25,6 +25,7 @@ import { SezioneRiconciliazione } from './impostazioni/SezioneRiconciliazione';
 import { SezioneNotifiche } from './impostazioni/SezioneNotifiche';
 import { SezioneGemini } from './impostazioni/SezioneGemini';
 import { SezioneValoreTempo } from './impostazioni/SezioneValoreTempo';
+import { SezioneInteressi } from './impostazioni/SezioneInteressi';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -229,6 +230,9 @@ export default function ImpostazioniTab({
         <RigaImpostazione Icona={Tag} colore="#6AA2FF" titolo="Categorie entrate e uscite" valore={categorie.length} onClick={() => setSezione('categorie')} />
         <RigaImpostazione Icona={Star} colore="#F5D565" titolo="Categorie collezionismo" valore={categorieInv.length} onClick={() => setSezione('catInv')} />
         <RigaImpostazione Icona={Repeat} colore="#45DE9C" titolo="Spese fisse, abbonamenti e PAC" valore={speseRicorrenti.length} onClick={() => setSezione('automazioni')} />
+        <RigaImpostazione Icona={Percent} colore="#4FC7AC" titolo="Interessi sui conti" aperta={aperta === 'interessi'} onClick={() => apri('interessi')}>
+          <SezioneInteressi conti={conti} categorie={categorie} transazioni={transazioni} onRefresh={onRefresh} notify={notify} />
+        </RigaImpostazione>
       </GruppoImpostazioni>
 
       <GruppoImpostazioni titolo="Dati">

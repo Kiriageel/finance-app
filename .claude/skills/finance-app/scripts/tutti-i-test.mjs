@@ -30,7 +30,8 @@ const TEST = [
   ['test-indipendenza.mjs', url('.')],
   ['test-aspetto.mjs', url('src/utils')],
   ['test-cruscotto.mjs', url('src/utils')],
-  ['test-quote.mjs', url('.')]
+  ['test-quote.mjs', url('.')],
+  ['test-interessi.mjs', url('src/utils')]
 ];
 
 let falliti = 0;
