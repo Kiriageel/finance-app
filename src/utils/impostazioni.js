@@ -26,7 +26,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_bollette',
   'finance_app_fondo_pensione',
   'finance_app_straordinari',
-  'finance_app_storico_patrimonio'
+  'finance_app_storico_patrimonio',
+  'finance_app_interessi'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }
