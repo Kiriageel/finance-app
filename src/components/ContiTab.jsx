@@ -154,8 +154,6 @@ export default function ContiTab({
   const [nome, setNome] = useState('');
   const [saldo, setSaldo] = useState('');
   const [editingId, setEditingId] = useState(null);
-  const [editNome, setEditNome] = useState('');
-  const [editSaldo, setEditSaldo] = useState('');
 
   async function aggiungiConto(e) {
     e.preventDefault();
@@ -172,12 +170,13 @@ export default function ContiTab({
     }
   }
 
-  async function salvaModifica(id) {
-    if (!editNome.trim()) return;
-    const s = parseDecimal(editSaldo, 0);
+  async function salvaModifica(id, nuovoNome, nuovoSaldo) {
+    if (!nuovoNome.trim()) return;
+    const s = parseDecimal(nuovoSaldo, NaN);
+    if (!Number.isFinite(s)) return notify('Inserisci un saldo valido', 'error');
     try {
       assertOk(await supabase.from('conti').update({
-        nome: editNome.trim(),
+        nome: nuovoNome.trim(),
         saldo_iniziale: s
       }).eq('id', id));
       setEditingId(null);
@@ -301,8 +300,6 @@ export default function ContiTab({
           coloriScelti={coloriScelti}
           conti={conti}
           contoSelezionatoId={contoSelezionatoId}
-          editNome={editNome}
-          editSaldo={editSaldo}
           editingId={editingId}
           eliminaConto={eliminaConto}
           nascondiDati={nascondiDati}
@@ -312,8 +309,6 @@ export default function ContiTab({
           salvaModifica={salvaModifica}
           scegliColore={scegliColore}
           setContoSelezionatoId={setContoSelezionatoId}
-          setEditNome={setEditNome}
-          setEditSaldo={setEditSaldo}
           setEditingId={setEditingId}
           setNome={setNome}
           setOrizzonteGiorni={setOrizzonteGiorni}
