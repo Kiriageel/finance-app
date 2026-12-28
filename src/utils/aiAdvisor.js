@@ -202,26 +202,56 @@ function leggiChiaveGemini() {
   return apiKey;
 }
 
+// Senza limiti una richiesta appesa (rete che cade, iPhone bloccato a metà) farebbe girare il pulsante all'infinito
+const ATTESA_TENTATIVO = 30000;
+const ATTESA_TOTALE = 70000;
+
+/** Esegue `azione(signal)` e la interrompe dopo `ms`, lettura della risposta compresa. */
+async function conLimite(ms, azione) {
+  const controllo = new AbortController();
+  let timer;
+  const scaduto = new Promise((_, rifiuta) => {
+    timer = setTimeout(() => {
+      controllo.abort();
+      const e = new Error('Gemini non ha risposto in tempo. Riprova tra poco.');
+      e.scaduto = true;
+      rifiuta(e);
+    }, ms);
+  });
+  try {
+    return await Promise.race([azione(controllo.signal), scaduto]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Invia un prompt a Gemini e ritorna la risposta come oggetto JSON.
- * Prova più modelli (con un nuovo tentativo sugli errori transitori 429/503).
+ * Prova più modelli (con un nuovo tentativo sugli errori transitori 429/503); un modello che non risponde
+ * in tempo non si riprova, si passa al successivo. Termina sempre entro `attesaTotale`.
  * La chiave va nell'header, non nell'URL: non finisce in cronologia, log di rete o proxy.
  */
-export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { temperature = 0.2 } = {}) {
+export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { temperature = 0.2, attesa = ATTESA_TENTATIVO, attesaTotale = ATTESA_TOTALE } = {}) {
+  const scadenza = Date.now() + attesaTotale;
   let lastError = null;
   for (const model of MODELLI_GEMINI) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      const resta = scadenza - Date.now();
+      if (resta <= 0) throw lastError || new Error('Gemini non ha risposto in tempo. Riprova tra poco.');
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature, responseMimeType: 'application/json' }
-          })
+        const { res, errText, json } = await conLimite(Math.min(attesa, resta), async signal => {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            signal,
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature, responseMimeType: 'application/json' }
+            })
+          });
+          return res.ok ? { res, json: await res.json() } : { res, errText: await res.text() };
         });
         if (!res.ok) {
-          const errText = await res.text();
           if ((res.status === 503 || res.status === 429) && attempt === 0) {
             await new Promise(r => setTimeout(r, 1200));
             continue;
@@ -234,7 +264,6 @@ export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { t
           }
           throw new Error(`Errore API Gemini (${res.status}): ${errText.slice(0, 200)}`);
         }
-        const json = await res.json();
         const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!rawText) throw new Error('Risposta vuota da Gemini AI.');
         const parsed = JSON.parse(rawText.replace(/```json|```/gi, '').trim());
@@ -244,6 +273,7 @@ export async function chiamaGeminiJSON(prompt, apiKey = leggiChiaveGemini(), { t
         if (err.definitivo) throw err;
         lastError = err;
         console.warn(`Tentativo con modello ${model} (tentativo ${attempt + 1}) fallito:`, err);
+        if (err.scaduto) break;
         if (attempt === 0) await new Promise(r => setTimeout(r, 800));
       }
     }

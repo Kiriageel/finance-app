@@ -31,3 +31,33 @@ assert.equal(ai.improntaRebalancing({ allocazioni: alloc, pacMese: 425 }),
   ai.improntaRebalancing({ allocazioni: alloc.map(a => ({ ...a, pesoTarget: 1 })), pacMese: 425 }));
 assert.ok(!urls[0].includes('key='));
 console.log('✓ impronta indipendente dai pesi target; chiave mai nell\'URL');
+
+// Limiti di tempo: una richiesta appesa non deve mai far girare il pulsante all'infinito
+{
+  const risposta = { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] }) };
+  const appesa = new Promise(() => {});
+  let chiamate = [];
+  let interrotte = 0;
+  globalThis.fetch = (url, { signal }) => {
+    chiamate.push(url);
+    signal.addEventListener('abort', () => { interrotte++; });
+    return chiamate.length === 1 ? appesa : Promise.resolve(risposta);
+  };
+  const v = await ai.chiamaGeminiJSON('x', 'K', { attesa: 30, attesaTotale: 500 });
+  assert.equal(v.ok, 1);
+  assert.equal(interrotte, 1);
+  assert.notEqual(chiamate[0], chiamate[1]);
+  console.log('✓ modello che non risponde: interrotto, si passa al successivo');
+
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: () => appesa });
+  const inizio = Date.now();
+  await assert.rejects(ai.chiamaGeminiJSON('x', 'K', { attesa: 40, attesaTotale: 70 }), /non ha risposto in tempo/);
+  assert.ok(Date.now() - inizio < 1000);
+  console.log('✓ risposta che si ferma a metà: errore entro il limite totale');
+
+  chiamate = [];
+  globalThis.fetch = async url => { chiamate.push(url); return { ok: false, status: 403, text: async () => 'no' }; };
+  await assert.rejects(ai.chiamaGeminiJSON('x', 'K'), /non valida/);
+  assert.equal(chiamate.length, 1);
+  console.log('✓ chiave errata: nessun altro tentativo');
+}
