@@ -54,5 +54,27 @@ verifica('categoria scelta per gli interessi ma usata anche per altro',
   resaLiquidita({ conti, config: { B: { ...voce, categoria_id: 'S' } }, transazioni: [tx('2026-02-01', 2000, 'S', 'Stipendio'), tx('2026-02-02', 5, 'S', 'Interessi gennaio', 'B')], oggi }).ricevutiAnno === 5);
 verifica('cuscinetto suggerito a multipli di 50', cuscinettoSuggerito([tx('2026-10-02', -910, 'C'), tx('2026-09-02', -1010, 'C')], oggi) === 1000 && cuscinettoSuggerito([], oggi) === 1000);
 
+console.log('Commento di Gemini');
+const { costruisciPromptAnnuale, generaCommentoAnnuale, improntaAnnuale, leggiCommentoAnnuale } = await import(`${base}/commentoReport.js`);
+const { generaCommentoReport, calcolaReportMensile, leggiCommentoSalvato } = await import(`${base}/reportMensile.js`);
+const pr = costruisciPromptAnnuale(r);
+verifica('prompt: anno in corso, confronto sullo stesso periodo, mese non concluso', /ancora in corso/.test(pr) && /Stesso periodo del 2025/.test(pr) && /novembre: .*mese non concluso/.test(pr) && !/undefined|NaN|null/.test(pr), pr);
+const pv = costruisciPromptAnnuale(v);
+verifica('prompt: anno concluso senza anno prima', /anno 2025 intero/.test(pv) && /non disponibile, non parlarne/.test(pv) && !/mese non concluso|undefined|NaN|null/.test(pv), pv);
+verifica('prompt: storico parziale e patrimonio mancante', /partono da febbraio/.test(costruisciPromptAnnuale(corto)) && /Patrimonio: non disponibile/.test(costruisciPromptAnnuale(corto)));
+localStorage.setItem('finance_app_gemini_api_key', 'K');
+let risposta = { titolo: 'Un anno solido', sintesi: 'Bene.', bene: ['a', '', 'b'], attenzione: 'non una lista', consigli: ['1', '2', '3', '4', '5'] };
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(risposta) }] } }] }) });
+const g = await generaCommentoAnnuale(r);
+verifica('risposta ripulita', g.commento.bene.length === 2 && g.commento.attenzione.length === 0 && g.commento.consigli.length === 4, g);
+verifica('salvato per anno', leggiCommentoAnnuale(2026)?.commento.titolo === 'Un anno solido' && leggiCommentoAnnuale(2025) === null);
+verifica('anno in corso: un nuovo movimento non lo rende superato, il cambio di mese sì', improntaAnnuale({ ...r, uscite: 9999 }) === g.impronta && improntaAnnuale({ ...r, fine: '2026-12-01' }) !== g.impronta);
+verifica('anno concluso: superato se cambiano i totali', improntaAnnuale(v) !== improntaAnnuale({ ...v, uscite: v.uscite + 10 }));
+const mensile = calcolaReportMensile({ transazioni, categorie, mese: '2026-02' });
+await generaCommentoReport(mensile);
+verifica('report mensile: continua a funzionare', leggiCommentoSalvato('2026-02')?.commento.sintesi === 'Bene.');
+risposta = {};
+verifica('risposta vuota: errore e commento precedente intatto', await generaCommentoAnnuale(r).then(() => false, () => leggiCommentoAnnuale(2026)?.commento.sintesi === 'Bene.'));
+
 console.log(`\n${ok} superati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

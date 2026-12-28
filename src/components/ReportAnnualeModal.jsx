@@ -1,4 +1,4 @@
-// Riepilogo dell'anno: numeri di utils/reportAnnuale.js (locali, anche offline). Caricato con lazy.
+// Riepilogo dell'anno: numeri di utils/reportAnnuale.js (locali, anche offline) + commento di Gemini su richiesta. Caricato con lazy.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTrascinaPerChiudere } from '../utils/useTrascinaPerChiudere';
@@ -6,7 +6,9 @@ import { formatCurrency, formatDateIT } from '../utils/format';
 import { coloreCategoria } from '../utils/aspetto';
 import { CHIAVE_FOTOGRAFIE, leggiFotografie } from '../utils/cruscotto';
 import { anniDisponibili, annoDaMostrare, calcolaReportAnnuale } from '../utils/reportAnnuale';
+import { generaCommentoAnnuale, improntaAnnuale, leggiCommentoAnnuale } from '../utils/commentoReport';
 import BadgeCategoria from './BadgeCategoria';
+import CommentoGemini from './CommentoGemini';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { CurvaPatrimonio } from './dashboard/GraficiHome';
 
@@ -47,9 +49,12 @@ function BarreMesi({ mesi }) {
   );
 }
 
-export default function ReportAnnualeModal({ transazioni, categorie, patrimonioNetto, nascondiDati, onClose }) {
+export default function ReportAnnualeModal({ transazioni, categorie, patrimonioNetto, nascondiDati, notify, onClose }) {
   const anni = useMemo(() => anniDisponibili(transazioni), [transazioni]);
   const [anno, setAnno] = useState(() => annoDaMostrare(transazioni));
+  // Commenti generati in questa apertura, per anno: una risposta arrivata dopo aver cambiato anno resta al suo
+  const [generati, setGenerati] = useState({});
+  const salvato = generati[anno] || leggiCommentoAnnuale(anno);
   const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
   const perId = useMemo(() => new Map(categorie.map(c => [c.id, c])), [categorie]);
   const r = useMemo(() => calcolaReportAnnuale({
@@ -197,6 +202,17 @@ export default function ReportAnnualeModal({ transazioni, categorie, patrimonioN
                   </ul>
                 </div>
               )}
+
+              <CommentoGemini
+                key={anno}
+                salvato={salvato}
+                superato={Boolean(salvato) && salvato.impronta !== improntaAnnuale(r)}
+                avvisoSuperato="Dopo questo commento i numeri dell'anno sono cambiati: aggiornalo."
+                invito="Gemini legge i numeri qui sopra e ti dice com'è andato l'anno, cosa tenere d'occhio e su cosa puntare."
+                genera={() => generaCommentoAnnuale(r)}
+                onGenerato={v => setGenerati(g => ({ ...g, [anno]: v }))}
+                notify={notify}
+              />
             </>
           )}
         </div>

@@ -16,7 +16,7 @@ function toniPunteggio(score) {
 }
 
 export function VistaRiepilogo({
-  aiCheckup, bollette, categorie, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, onApriReport,
+  aiCheckup, bollette, categorie, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, notify, onApriReport,
   patrimonioNetto, punteggio, setPilastroDettaglio, transazioni
 }) {
   const [annoAperto, setAnnoAperto] = useState(false);
@@ -65,6 +65,7 @@ export function VistaRiepilogo({
         <ReportAnnualeModal
           categorie={categorie}
           nascondiDati={nascondiDati}
+          notify={notify}
           onClose={() => setAnnoAperto(false)}
           patrimonioNetto={patrimonioNetto}
           transazioni={transazioni}
