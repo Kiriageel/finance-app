@@ -1,7 +1,11 @@
-// Analisi → Riepilogo: report mensile, indice di salute con checkup Gemini, bollette
-import { Sparkles, FileText, ChevronRight } from 'lucide-react';
+// Analisi → Riepilogo: report mensile, riepilogo dell'anno, indice di salute con checkup Gemini, bollette
+import { lazy, Suspense, useState } from 'react';
+import { Sparkles, FileText, ChevronRight, CalendarRange } from 'lucide-react';
 import { meseDaRiportare, nomeMese } from '../../utils/reportMensile';
+import { annoDaMostrare } from '../../utils/reportAnnuale';
 import BolletteStatisticheCard from '../BolletteStatisticheCard';
+
+const ReportAnnualeModal = lazy(() => import('../ReportAnnualeModal'));
 
 // Colore del punteggio di salute secondo la fascia (prima era sempre verde, anche con un voto basso)
 function toniPunteggio(score) {
@@ -12,9 +16,10 @@ function toniPunteggio(score) {
 }
 
 export function VistaRiepilogo({
-  aiCheckup, bollette, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, onApriReport,
-  punteggio, setPilastroDettaglio
+  aiCheckup, bollette, categorie, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, onApriReport,
+  patrimonioNetto, punteggio, setPilastroDettaglio, transazioni
 }) {
+  const [annoAperto, setAnnoAperto] = useState(false);
   return (
     <>
     <div className="space-y-6">
@@ -36,6 +41,35 @@ export function VistaRiepilogo({
         </span>
         <ChevronRight className="w-5 h-5 text-zinc-500" />
       </button>
+    )}
+
+    {/* RIEPILOGO DELL'ANNO */}
+    <button
+      type="button"
+      onClick={() => setAnnoAperto(true)}
+      className="w-full p-4 rounded-2xl bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 transition flex items-center justify-between gap-3 text-left shadow-lg"
+    >
+      <span className="flex items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+          <CalendarRange className="w-5 h-5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-white">Il tuo {annoDaMostrare(transazioni)}</span>
+          <span className="block text-xs text-zinc-400">Risparmio, categorie, interessi e patrimonio dell'anno</span>
+        </span>
+      </span>
+      <ChevronRight className="w-5 h-5 text-zinc-500" />
+    </button>
+    {annoAperto && (
+      <Suspense fallback={null}>
+        <ReportAnnualeModal
+          categorie={categorie}
+          nascondiDati={nascondiDati}
+          onClose={() => setAnnoAperto(false)}
+          patrimonioNetto={patrimonioNetto}
+          transazioni={transazioni}
+        />
+      </Suspense>
     )}
 
     <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />

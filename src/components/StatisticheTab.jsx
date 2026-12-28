@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target, Printer, Compass,
-  LineChart as LineIcon, HeartPulse
+  LineChart as LineIcon, HeartPulse, Repeat
 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { importoMensile, meseCorrenteYM } from '../utils/date';
@@ -20,11 +20,12 @@ import { VistaPatrimonio } from './statistiche/VistaPatrimonio';
 import { VistaBudget } from './statistiche/VistaBudget';
 import { Vista503020 } from './statistiche/Vista503020';
 import { VistaRiepilogo } from './statistiche/VistaRiepilogo';
+import { VistaAbbonamenti } from './statistiche/VistaAbbonamenti';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
 export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], obiettivi = [], nascondiDati, notify, onApriReport, vistaIniziale = 'categorie' }) {
-  // Vista principale: 'categorie' | 'cashflow' | 'patrimonio' | 'budget' | '503020' | 'riepilogo'
+  // Vista principale: 'categorie' | 'cashflow' | 'patrimonio' | 'budget' | '503020' | 'abbonamenti' | 'riepilogo'
   // (vistaIniziale serve all'anteprima per fotografare ogni vista; App non la passa)
   const [sezioneAttiva, setSezioneAttiva] = useState(vistaIniziale);
 
@@ -296,6 +297,15 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           <Compass className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">50/30/20</span>
         </button>
         <button
+          onClick={() => setSezioneAttiva('abbonamenti')}
+          aria-pressed={sezioneAttiva === 'abbonamenti'}
+          className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
+            sezioneAttiva === 'abbonamenti' ? 'bg-zinc-800 border-blue-400/40 text-white' : 'bg-zinc-900 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <Repeat className="w-4 h-4 shrink-0 hidden sm:block" /> <span className="whitespace-nowrap">Abbonamenti</span>
+        </button>
+        <button
           onClick={() => setSezioneAttiva('riepilogo')}
           aria-pressed={sezioneAttiva === 'riepilogo'}
           className={`shrink-0 px-3.5 h-9 rounded-[10px] flex items-center gap-1.5 border transition-colors ${
@@ -381,19 +391,34 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       )}
 
       {/* ========================================================================= */}
+      {/* VISTA: ABBONAMENTI E SPESE FISSE */}
+      {/* ========================================================================= */}
+      {sezioneAttiva === 'abbonamenti' && (
+        <VistaAbbonamenti
+          mappaCat={mappaCat}
+          nascondiDati={nascondiDati}
+          speseRicorrenti={speseRicorrenti}
+          transazioni={transazioni}
+        />
+      )}
+
+      {/* ========================================================================= */}
       {/* VISTA: RIEPILOGO (indice di salute con checkup AI, report mensile, bollette) */}
       {/* ========================================================================= */}
       {sezioneAttiva === 'riepilogo' && (
         <VistaRiepilogo
           aiCheckup={aiCheckup}
           bollette={bollette}
+          categorie={categorie}
           eseguiCheckupAI={eseguiCheckupAI}
           healthScore={healthScore}
           loadingAI={loadingAI}
           nascondiDati={nascondiDati}
           onApriReport={onApriReport}
+          patrimonioNetto={patrimonioNetto}
           punteggio={punteggio}
           setPilastroDettaglio={setPilastroDettaglio}
+          transazioni={transazioni}
         />
       )}
 

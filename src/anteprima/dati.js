@@ -54,6 +54,7 @@ export function creaDatiAnteprima(oggi = new Date()) {
     aggiungi(giorno(10), -300, C.Investimenti, 'Addebito automatico: ' + 'PAC VWCE');
     aggiungi(giorno(3), -13.99, C.Abbonamenti, 'Addebito automatico: ' + 'Netflix');
     aggiungi(giorno(8), -10.99, C.Abbonamenti, 'Addebito automatico: Spotify', carta.id);
+    aggiungi(giorno(14), m > 4 ? -2.99 : -3.99, C.Abbonamenti, 'iCloud'); // a mano: non è tra le automazioni
     aggiungi(giorno(12), -45, C.Svago, 'Addebito automatico: ' + 'Palestra');
     aggiungi(giorno(18), -tra(55, 140), C.Bollette, 'Luce e gas');
     for (let g = 2; g <= giorniMese; g += 3 + Math.floor(r() * 3)) aggiungi(giorno(g), -tra(18, 95), C.Spesa, r() < 0.5 ? 'Esselunga' : 'Mercato');
