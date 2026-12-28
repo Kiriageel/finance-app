@@ -231,7 +231,7 @@ export default function ImpostazioniTab({
         <RigaImpostazione Icona={Star} colore="#F5D565" titolo="Categorie collezionismo" valore={categorieInv.length} onClick={() => setSezione('catInv')} />
         <RigaImpostazione Icona={Repeat} colore="#45DE9C" titolo="Spese fisse, abbonamenti e PAC" valore={speseRicorrenti.length} onClick={() => setSezione('automazioni')} />
         <RigaImpostazione Icona={Percent} colore="#4FC7AC" titolo="Interessi sui conti" aperta={aperta === 'interessi'} onClick={() => apri('interessi')}>
-          <SezioneInteressi conti={conti} categorie={categorie} transazioni={transazioni} onRefresh={onRefresh} notify={notify} />
+          <SezioneInteressi conti={conti} categorie={categorie} transazioni={transazioni} speseRicorrenti={speseRicorrenti} onRefresh={onRefresh} notify={notify} />
         </RigaImpostazione>
       </GruppoImpostazioni>
 

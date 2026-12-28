@@ -314,6 +314,7 @@ export default function ContiTab({
           setOrizzonteGiorni={setOrizzonteGiorni}
           setSaldo={setSaldo}
           speseRicorrenti={speseRicorrenti}
+          transazioni={transazioni}
         />
       )}
     </div>

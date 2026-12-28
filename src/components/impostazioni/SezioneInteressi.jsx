@@ -9,11 +9,11 @@ import { meseCorrenteYM } from '../../utils/date';
 import { salvaImpostazione } from '../../utils/impostazioni';
 import { leggiCointestati } from '../../utils/cointestato';
 import { giornoISO } from '../../utils/cruscotto';
-import { CHIAVE_INTERESSI, leggiConfigInteressi, scaricaTassiBCE, calcolaInteressi } from '../../utils/interessi';
+import { CHIAVE_INTERESSI, leggiConfigInteressi, tassiBCERecenti, calcolaInteressi, stimaInteressiMese } from '../../utils/interessi';
 
 const percento = v => `${Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
-export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, notify }) {
+export function SezioneInteressi({ conti, categorie, transazioni, speseRicorrenti = [], onRefresh, notify }) {
   const [config, setConfig] = useState(leggiConfigInteressi);
   const [tassi, setTassi] = useState(null); // null = in arrivo, [] = BCE non raggiungibile
   const [creazione, setCreazione] = useState(false);
@@ -24,7 +24,7 @@ export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, not
 
   useEffect(() => {
     let attivo = true;
-    scaricaTassiBCE().then(t => attivo && setTassi(t), () => attivo && setTassi([]));
+    tassiBCERecenti().then(t => attivo && setTassi(t), () => attivo && setTassi([]));
     return () => { attivo = false; };
   }, []);
 
@@ -63,6 +63,7 @@ export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, not
   }
 
   const tassoBCE = tassi?.length ? tassi.filter(t => t.dal <= giornoISO(oggi)).at(-1)?.tasso : null;
+  const nomeMese = oggi.toLocaleDateString('it-IT', { month: 'long' });
   const accredito = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 1).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
 
   return (
@@ -88,6 +89,10 @@ export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, not
               ym: meseCorrenteYM(oggi), tassi: tassi || [], finoA: giornoISO(oggi)
             })
             : null;
+          const stima = maturato && stimaInteressiMese({
+            voce, contoId: conto.id, saldoAttuale: conto.saldo_iniziale, transazioni,
+            ricorrenti: speseRicorrenti, tassi: tassi || [], oggi
+          });
           return (
             <div key={conto.id} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-3">
               <label className="flex items-center gap-3 min-h-[40px] cursor-pointer">
@@ -153,6 +158,12 @@ export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, not
                   />
                   {maturato ? (
                     <p className="text-xs text-zinc-400">
+                      {stima && (
+                        <span className="block text-sm text-zinc-200 mb-1">
+                          Stima di {nomeMese}: <span className="text-emerald-400 font-semibold">{formatCurrency(stima.netto)}</span>
+                          {stima.ritenuta > 0 && ` netti (${formatCurrency(stima.lordo)} lordi)`}
+                        </span>
+                      )}
                       Maturato finora questo mese: <span className="text-emerald-400 font-semibold">{formatCurrency(maturato.netto)}</span>
                       {maturato.ritenuta > 0 && ` netti (${formatCurrency(maturato.lordo)} lordi)`}, su una giacenza media di {formatCurrency(maturato.giacenzaMedia)}. Accredito il {accredito}.
                     </p>
@@ -169,7 +180,7 @@ export function SezioneInteressi({ conti, categorie, transazioni, onRefresh, not
       </div>
 
       <p className="text-[11px] text-zinc-500">
-        L'importo può differire di qualche centesimo da quello della banca: in quel caso tocca il movimento e correggilo. Se modifichi il saldo di un conto a mano, i giorni passati del mese usano il saldo corretto.
+        La stima del mese usa il saldo di oggi, le automazioni ancora previste e il tasso attuale: cambia se fai altri movimenti. L'importo può differire di qualche centesimo da quello della banca: in quel caso tocca il movimento e correggilo. Se modifichi il saldo di un conto a mano, i giorni passati del mese usano il saldo corretto.
         {contiPersonali.length < conti.length && ' I conti cointestati sono esclusi.'}
       </p>
     </div>
