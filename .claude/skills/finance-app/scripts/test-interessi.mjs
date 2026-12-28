@@ -2,7 +2,7 @@
 // Uso: node --import ./register.mjs test-interessi.mjs file:///C:/Progetti/finance-app/src/utils
 const base = process.argv[2];
 const {
-  leggiTassiCSV, mesiDaAccreditare, calcolaInteressi, idAccredito, accreditaInteressi, contiConInteressiDovuti
+  leggiTassiCSV, mesiDaAccreditare, calcolaInteressi, idAccredito, accreditaInteressi, contiConInteressiDovuti, stimaInteressiMese
 } = await import(`${base}/interessi.js`);
 
 let ok = 0;
@@ -48,6 +48,22 @@ verifica('saldo negativo: nessun interesse', calc({ saldoAttuale: -500 }).lordo 
 verifica('tasso mancante → null', calc({ ym: '2026-08' }) === null && calc({ tassi: [] }) === null);
 verifica('tasso fisso senza BCE', vicino(calc({ voce: { ...voce, tipo: 'fisso', tasso: 3 }, tassi: [] }).lordo, 90));
 verifica('stima fino a oggi', calc({ finoA: '2026-11-10' }).giorni === 10 && vicino(calc({ finoA: '2026-11-10' }).lordo, 25));
+
+console.log('Stima del mese in corso');
+const stima = extra => stimaInteressiMese({ voce, contoId: 'A', saldoAttuale: 36000, tassi, oggi: new Date(2026, 10, 10, 9), ...extra });
+const auto = extra => ({ importo: 18000, conto_id: 'X', conto_destinazione_id: null, data_prossima_scadenza: iso(2026, 11, 16), ...extra });
+verifica('saldo fermo: tutto il mese', stima().giorni === 30 && vicino(stima().lordo, 75), JSON.stringify(stima()));
+verifica('giroconto in arrivo il 16', vicino(stima({ ricorrenti: [auto({ conto_destinazione_id: 'A' })] }).lordo, 93.75));
+verifica('addebito previsto il 16', vicino(stima({ ricorrenti: [auto({ conto_id: 'A' })] }).lordo, 56.25));
+verifica('scadenza del mese dopo, altro conto o senza data: ignorate', vicino(stima({ ricorrenti: [
+  auto({ conto_id: 'A', data_prossima_scadenza: iso(2026, 12, 1) }), auto({}), auto({ conto_id: 'A', data_prossima_scadenza: null })
+] }).lordo, 75));
+verifica('scaduta non ancora registrata: conta da oggi', stima({ ricorrenti: [auto({ conto_id: 'A', data_prossima_scadenza: iso(2026, 11, 5) })] }).giacenzaMedia === 23400);
+verifica('movimento reale e previsto insieme', stima({
+  transazioni: [{ conto_id: 'A', importo: 18000, data: iso(2026, 11, 7) }], ricorrenti: [auto({ conto_id: 'A' })]
+}).giacenzaMedia === 23400);
+verifica('primo del mese: addebito di oggi', stima({ oggi: new Date(2026, 10, 1, 9), ricorrenti: [auto({ conto_id: 'A', data_prossima_scadenza: iso(2026, 11, 1) })] }).giacenzaMedia === 18000);
+verifica('ritenuta e tasso mancante', stima({ voce: { ...voce, ritenuta: true } }).netto === 55.5 && stima({ tassi: [] }) === null);
 
 console.log('Accredito');
 const id = await idAccredito('A', '2026-11');

@@ -5,13 +5,14 @@ import { formatCurrency } from '../../utils/format';
 import { avanzaScadenza } from '../../utils/date';
 import { mappaColoriConti, scurisci } from '../../utils/aspetto';
 import Importo from '../Importo';
+import { StimaInteressi } from './StimaInteressi';
 import { ModificaContoModal } from './ModificaContoModal';
 
 export function VistaSaldi({
   aggiungiConto, cointestati, coloriScelti, conti, contoSelezionatoId,
   editingId, eliminaConto, nascondiDati, nome, orizzonteGiorni, saldo, salvaModifica, scegliColore,
   setContoSelezionatoId, setEditingId, setNome, setOrizzonteGiorni,
-  setSaldo, speseRicorrenti
+  setSaldo, speseRicorrenti, transazioni
 }) {
   const coloriConti = useMemo(() => mappaColoriConti(conti, coloriScelti), [conti, coloriScelti]);
   const inModifica = conti.find(c => c.id === editingId);
@@ -145,11 +146,16 @@ export function VistaSaldi({
                 </button>
               </div>
             </div>
-            <Importo
-              valore={conto.saldo_iniziale}
-              nascosto={nascondiDati}
-              className="relative cifra font-medium text-[26px] whitespace-nowrap leading-tight"
-            />
+            <div className="relative">
+              <Importo
+                valore={conto.saldo_iniziale}
+                nascosto={nascondiDati}
+                className="cifra font-medium text-[26px] whitespace-nowrap leading-tight"
+              />
+              {!cointestati?.[conto.id] && (
+                <StimaInteressi conto={conto} transazioni={transazioni} speseRicorrenti={speseRicorrenti} nascondiDati={nascondiDati} />
+              )}
+            </div>
           </div>
         ))}
       </div>

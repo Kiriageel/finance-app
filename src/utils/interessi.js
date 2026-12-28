@@ -73,6 +73,20 @@ export async function scaricaTassiBCE() {
   return tassi;
 }
 
+// Tassi tenuti in memoria per le stime a schermo: l'accredito vero li rilegge sempre dalla BCE
+const DURATA_TASSI = 6 * 60 * 60 * 1000;
+let tassiInMemoria = null; // { quando, richiesta }
+
+/** Come scaricaTassiBCE, ma riusa la risposta delle ultime 6 ore. Un errore non resta in memoria. */
+export function tassiBCERecenti() {
+  if (!tassiInMemoria || Date.now() - tassiInMemoria.quando > DURATA_TASSI) {
+    const voce = { quando: Date.now(), richiesta: scaricaTassiBCE() };
+    tassiInMemoria = voce;
+    voce.richiesta.catch(() => { if (tassiInMemoria === voce) tassiInMemoria = null; });
+  }
+  return tassiInMemoria.richiesta;
+}
+
 function tassoDelGiorno(voce, tassi, giorno) {
   if (voce.tipo === 'fisso') {
     const t = Number(voce.tasso);
@@ -130,6 +144,31 @@ export function calcolaInteressi({ voce, contoId, saldoAttuale, transazioni = []
     lordo, ritenuta, netto: arrotonda(lordo - ritenuta),
     giacenzaMedia: arrotonda(sommaSaldi / giorni), tassoMedio: arrotonda(sommaTassi / giorni), giorni
   };
+}
+
+/**
+ * Stima degli interessi dell'intero mese in corso: giorni passati con il saldo reale, giorni restanti con il
+ * saldo di oggi più le automazioni ancora previste sul conto (addebiti e giroconti) e il tasso attuale.
+ * @returns come calcolaInteressi; null se manca il tasso
+ */
+export function stimaInteressiMese({ voce, contoId, saldoAttuale, transazioni = [], ricorrenti = [], tassi = [], oggi = new Date() }) {
+  const ym = meseCorrenteYM(oggi);
+  const fineMese = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 0, 23, 59, 59, 999);
+  const previsti = [];
+  for (const s of ricorrenti) {
+    const importo = Math.abs(Number(s.importo)) || 0;
+    const scadenza = new Date(s.data_prossima_scadenza || NaN);
+    if (!importo || !(scadenza <= fineMese)) continue;
+    // Scaduta ma non ancora registrata: conta da oggi
+    const data = scadenza < oggi ? oggi : scadenza;
+    if (s.conto_id === contoId) previsti.push({ conto_id: contoId, importo: -importo, data });
+    if (s.conto_destinazione_id === contoId) previsti.push({ conto_id: contoId, importo, data });
+  }
+  return calcolaInteressi({
+    voce, contoId, ym, tassi,
+    saldoAttuale: previsti.reduce((s, p) => s + p.importo, Number(saldoAttuale) || 0),
+    transazioni: [...transazioni, ...previsti]
+  });
 }
 
 /** Id fisso (UUID) dell'accredito di un conto in un mese. */
