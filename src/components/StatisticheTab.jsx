@@ -414,6 +414,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           healthScore={healthScore}
           loadingAI={loadingAI}
           nascondiDati={nascondiDati}
+          notify={notify}
           onApriReport={onApriReport}
           patrimonioNetto={patrimonioNetto}
           punteggio={punteggio}

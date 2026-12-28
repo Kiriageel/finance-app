@@ -5,6 +5,7 @@
 // non sono né entrate né uscite; i mesi si confrontano sul prefisso 'YYYY-MM' di t.data.
 
 import { chiamaGeminiJSON } from './aiAdvisor';
+import { normalizzaCommento } from './commentoReport';
 import { analisiBollette, testoBollette } from './bollette';
 
 const CHIAVE_REPORT = 'finance_app_report_mensili'; // { 'YYYY-MM': { data, impronta, commento } }
@@ -184,15 +185,7 @@ Rispondi SOLO con questo JSON:
   "consigli": ["2-3 azioni concrete per il mese prossimo"]
 }`;
 
-  const r = await chiamaGeminiJSON(prompt, undefined, { temperature: 0.4 });
-  const lista = v => (Array.isArray(v) ? v.map(String).filter(Boolean).slice(0, 4) : []);
-  const commento = {
-    titolo: String(r.titolo || '').slice(0, 120),
-    sintesi: String(r.sintesi || ''),
-    bene: lista(r.bene),
-    attenzione: lista(r.attenzione),
-    consigli: lista(r.consigli)
-  };
+  const commento = normalizzaCommento(await chiamaGeminiJSON(prompt, undefined, { temperature: 0.4 }));
   const archivio = leggiArchivio();
   archivio[report.mese] = { data: new Date().toISOString(), impronta: improntaReport(report), commento };
   const mesi = Object.keys(archivio).sort().slice(-12);
