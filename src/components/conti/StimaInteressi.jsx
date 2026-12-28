@@ -1,20 +1,14 @@
 // Riga sulla carta di un conto remunerato: interessi netti stimati per il mese in corso (utils/interessi.js)
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatCurrency } from '../../utils/format';
-import { leggiConfigInteressi, stimaInteressiMese, tassiBCERecenti } from '../../utils/interessi';
+import { leggiConfigInteressi, stimaInteressiMese } from '../../utils/interessi';
+import { useTassiBCE } from '../../utils/useTassiBCE';
 
 export function StimaInteressi({ conto, transazioni, speseRicorrenti, nascondiDati }) {
   const [voce] = useState(() => leggiConfigInteressi()[conto.id]);
-  const [tassi, setTassi] = useState(null); // null = in arrivo, [] = BCE non raggiungibile
   const attivo = Boolean(voce?.attivo);
   const serveBCE = attivo && voce.tipo !== 'fisso';
-
-  useEffect(() => {
-    if (!serveBCE) return undefined;
-    let montato = true;
-    tassiBCERecenti().then(t => montato && setTassi(t), () => montato && setTassi([]));
-    return () => { montato = false; };
-  }, [serveBCE]);
+  const tassi = useTassiBCE(serveBCE);
 
   const stima = useMemo(() => (attivo && (!serveBCE || tassi?.length)
     ? stimaInteressiMese({

@@ -956,6 +956,7 @@ export default function App() {
                       onPatch={onPatch}
                       onAnticipa={anticipaAutomazione}
                       bollette={bollette}
+                      bustePaga={bustePaga}
                       statoBollette={statoBollette}
                       onRicaricaBollette={ricaricaBollette}
                       isOnline={isOnline}

@@ -18,7 +18,7 @@ import { VistaSaldi } from './conti/VistaSaldi';
 export default function ContiTab({
   conti, speseRicorrenti = [], transazioni = [], categorie = [], cointestati = {}, onCambiaCointestati,
   nascondiDati, onRefresh, onPatch, onAnticipa, isOnline = true, notify,
-  bollette = [], statoBollette, onRicaricaBollette, vistaIniziale = 'saldi'
+  bollette = [], bustePaga = [], statoBollette, onRicaricaBollette, vistaIniziale = 'saldi'
 }) {
   // Colore di ogni conto (sincronizzato tra dispositivi): usato anche nella lista movimenti
   const [coloriScelti, setColoriScelti] = useState(leggiColoriConti);
@@ -296,6 +296,9 @@ export default function ContiTab({
       {sezioneConti === 'saldi' && (
         <VistaSaldi
           aggiungiConto={aggiungiConto}
+          bollette={bollette}
+          bustePaga={bustePaga}
+          categorie={categorie}
           cointestati={cointestati}
           coloriScelti={coloriScelti}
           conti={conti}
@@ -305,6 +308,7 @@ export default function ContiTab({
           nascondiDati={nascondiDati}
           nome={nome}
           orizzonteGiorni={orizzonteGiorni}
+          pianiIrregolari={pianiIrregolari}
           saldo={saldo}
           salvaModifica={salvaModifica}
           scegliColore={scegliColore}

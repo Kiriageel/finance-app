@@ -31,7 +31,10 @@ const TEST = [
   ['test-aspetto.mjs', url('src/utils')],
   ['test-cruscotto.mjs', url('src/utils')],
   ['test-quote.mjs', url('.')],
-  ['test-interessi.mjs', url('src/utils')]
+  ['test-interessi.mjs', url('src/utils')],
+  ['test-previsione.mjs', url('src/utils')],
+  ['test-abbonamenti.mjs', url('src/utils')],
+  ['test-report-annuale.mjs', url('src/utils')]
 ];
 
 let falliti = 0;
