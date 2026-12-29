@@ -1,8 +1,8 @@
 // Conti → Saldi: interessi ricevuti nell'anno e guadagno possibile sui soldi fermi (utils/resaLiquidita.js)
 import { useMemo, useState } from 'react';
-import { Percent } from 'lucide-react';
+import { ChevronDown, Percent } from 'lucide-react';
 import { formatCurrency } from '../../utils/format';
-import { parseDecimal } from '../../utils/db';
+import { leggiEuro } from '../../utils/acquisto';
 import { salvaImpostazione } from '../../utils/impostazioni';
 import { leggiConfigInteressi } from '../../utils/interessi';
 import { useTassiBCE } from '../../utils/useTassiBCE';
@@ -30,23 +30,28 @@ export function ResaLiquidita({ categorie, cointestati, conti, nascondiDati, tra
   const fc = v => formatCurrency(v, nascondiDati);
   function salvaCuscinetto(testo) {
     if (!testo.trim()) return;
-    const v = Math.max(0, parseDecimal(testo, cuscinetto));
-    if (v === cuscinetto) return;
+    const v = leggiEuro(testo);
+    if (!Number.isFinite(v) || v === cuscinetto) return;
     setScelto(v);
     salvaImpostazione(CHIAVE_CUSCINETTO, String(v));
   }
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
-      <div className="flex items-start justify-between gap-3">
+    <details className="group bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 shadow-xl">
+      <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <div>
           <h3 className="font-bold text-base text-white flex items-center gap-2">
             <Percent className="w-5 h-5 text-emerald-400 shrink-0" /> Quanto rende la liquidità
           </h3>
-          <p className="text-xs text-zinc-400 mt-0.5">Interessi ricevuti nel {new Date().getFullYear()}</p>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            {resa.guadagno > 0 ? <>Potresti avere circa {fc(resa.guadagno)} in più all'anno</> : `Interessi ricevuti nel ${new Date().getFullYear()}`}
+          </p>
         </div>
-        <span className="cifra text-lg font-bold text-emerald-400 whitespace-nowrap">{fc(resa.ricevutiAnno)}</span>
-      </div>
+        <span className="ml-auto cifra text-lg font-bold text-emerald-400 whitespace-nowrap">{fc(resa.ricevutiAnno)}</span>
+        <ChevronDown className="w-5 h-5 text-zinc-500 shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 mt-4">
+      <p className="text-xs text-zinc-400">Interessi ricevuti nel {new Date().getFullYear()}, conto per conto</p>
 
       <ul className="text-xs divide-y divide-zinc-800/60">
         {resa.righe.map(r => (
@@ -93,6 +98,7 @@ export function ResaLiquidita({ categorie, cointestati, conti, nascondiDati, tra
         Stima con il tasso di oggi. Prima di spostare soldi controlla le scadenze in arrivo e le condizioni della banca.
         {Object.keys(cointestati || {}).length > 0 && ' I conti cointestati sono esclusi.'}
       </p>
-    </div>
+      </div>
+    </details>
   );
 }

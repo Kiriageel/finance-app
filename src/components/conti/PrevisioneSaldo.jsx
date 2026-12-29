@@ -1,12 +1,16 @@
 // Conti → Saldi: previsione del saldo a 30/60 giorni con entrate e uscite attese (utils/previsione.js)
-import { useMemo, useState } from 'react';
-import { TrendingUp, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { TrendingUp, AlertTriangle, ChevronDown, ShoppingBag } from 'lucide-react';
 import { formatCurrency } from '../../utils/format';
 import { prevediSaldo, stipendioAbituale, stipendiPrevisti, spesaQuotidiana, interessiPrevisti } from '../../utils/previsione';
 import { leggiConfigBollette } from '../../utils/bollette';
 import { configStipendio } from '../../utils/bustaPaga';
 import { leggiConfigInteressi } from '../../utils/interessi';
 import { useTassiBCE } from '../../utils/useTassiBCE';
+import { GIORNI_SERIE } from '../../utils/acquisto';
+import { CHIAVE_CUSCINETTO, cuscinettoSuggerito } from '../../utils/resaLiquidita';
+
+const AcquistoModal = lazy(() => import('./AcquistoModal'));
 
 const COLORI_VOCI = {
   stipendio: '#45DE9C', interessi: '#4FC7AC', giroconti: '#6AA2FF', automazioni: '#ABA9FF',
@@ -43,30 +47,35 @@ export function PrevisioneSaldo({
 }) {
   const [configInteressi] = useState(leggiConfigInteressi);
   const [configBollette] = useState(leggiConfigBollette);
+  const [prova, setProva] = useState(false); // "Me lo posso permettere?"
   const serveBCE = Object.values(configInteressi).some(v => v?.attivo && v.tipo !== 'fisso');
   const tassi = useTassiBCE(serveBCE);
-
-  // Parti che non dipendono dal conto scelto: si ricalcolano solo se cambiano i dati
-  const entrate = useMemo(() => {
-    const oggi = new Date();
-    const stipendio = stipendioAbituale({ transazioni, categoriaId: configStipendio(configBollette, conti, categorie).categoria_id, oggi });
-    return {
-      stipendi: stipendiPrevisti({ stipendio, buste: bustePaga, oggi, giorni: orizzonteGiorni }),
-      interessi: interessiPrevisti({
-        config: configInteressi, conti, cointestati, transazioni, ricorrenti: speseRicorrenti, tassi: tassi || [], oggi, giorni: orizzonteGiorni
-      })
-    };
-  }, [transazioni, configBollette, conti, categorie, bustePaga, orizzonteGiorni, configInteressi, cointestati, speseRicorrenti, tassi]);
 
   const spesaGiornaliera = useMemo(
     () => spesaQuotidiana({ transazioni, contoId: contoSelezionatoId === 'tutti' ? null : contoSelezionatoId, cointestati }),
     [transazioni, contoSelezionatoId, cointestati]
   );
 
-  const p = useMemo(() => prevediSaldo({
-    conti, contoId: contoSelezionatoId, ricorrenti: speseRicorrenti, piani: pianiIrregolari, bollette,
-    contoBollette: configBollette.conto_id, ...entrate, spesaGiornaliera, giorni: orizzonteGiorni
-  }), [conti, contoSelezionatoId, speseRicorrenti, pianiIrregolari, bollette, configBollette, entrate, spesaGiornaliera, orizzonteGiorni]);
+  // Stessa previsione per il riquadro (30/60 giorni) e, solo quando si apre la prova di una spesa, per otto mesi
+  const calcola = useCallback(giorni => {
+    const oggi = new Date();
+    const stipendio = stipendioAbituale({ transazioni, categoriaId: configStipendio(configBollette, conti, categorie).categoria_id, oggi });
+    return prevediSaldo({
+      conti, contoId: contoSelezionatoId, ricorrenti: speseRicorrenti, piani: pianiIrregolari, bollette,
+      contoBollette: configBollette.conto_id, spesaGiornaliera, giorni, oggi,
+      stipendi: stipendiPrevisti({ stipendio, buste: bustePaga, oggi, giorni }),
+      interessi: interessiPrevisti({
+        config: configInteressi, conti, cointestati, transazioni, ricorrenti: speseRicorrenti, tassi: tassi || [], oggi, giorni
+      })
+    });
+  }, [bollette, bustePaga, categorie, cointestati, configBollette, configInteressi, conti, contoSelezionatoId, pianiIrregolari, spesaGiornaliera, speseRicorrenti, tassi, transazioni]);
+  const p = useMemo(() => calcola(orizzonteGiorni), [calcola, orizzonteGiorni]);
+  const seriePerProva = useMemo(() => (prova ? calcola(GIORNI_SERIE).serie : null), [prova, calcola]);
+  const cuscinetto = useMemo(() => {
+    const v = localStorage.getItem(CHIAVE_CUSCINETTO);
+    return prova && v !== null && Number(v) >= 0 ? Number(v) : prova ? cuscinettoSuggerito(transazioni) : 0;
+  }, [prova, transazioni]);
+  const chiudiProva = useCallback(() => setProva(false), []);
 
   const fc = v => formatCurrency(v, nascondiDati);
   const segno = v => (v > 0 && !nascondiDati ? '+' : '');
@@ -75,13 +84,12 @@ export function PrevisioneSaldo({
   return (
     <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
       <div className="space-y-3">
-        <div className="flex justify-between items-start gap-2">
+        <div className="flex justify-between items-center gap-2">
           <div>
             <h3 className="font-bold text-base text-white flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-blue-400 shrink-0" />
               Previsione saldo
             </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">Entrate e uscite attese, più le spese di tutti i giorni</p>
           </div>
           <div className="flex bg-zinc-950 border border-zinc-800 p-0.5 rounded-xl text-xs font-semibold shrink-0">
             {[30, 60].map(g => (
@@ -110,11 +118,7 @@ export function PrevisioneSaldo({
 
       {!nascondiDati && <CurvaSaldo serie={p.serie} giornoMinimo={p.giornoMinimo} rischio={p.rischioScoperto} />}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="col-span-2 sm:col-span-1 p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80">
-          <span className="text-[11px] text-zinc-400">Saldo di oggi</span>
-          <p className="text-lg font-bold text-white mt-0.5">{fc(p.saldoPartenza)}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3">
         <div className="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800/80 min-w-0">
           <span className="text-[11px] text-zinc-400">Tra {orizzonteGiorni} giorni</span>
           <p className={`text-lg font-bold mt-0.5 ${p.deltaNetto >= 0 ? 'text-emerald-400' : 'text-zinc-100'}`}>{fc(p.saldoFinale)}</p>
@@ -127,8 +131,37 @@ export function PrevisioneSaldo({
         </div>
       </div>
 
-      {p.voci.length > 0 && (
-        <ul className="text-xs divide-y divide-zinc-800/60">
+      {p.rischioScoperto && (
+        <p className="p-3 rounded-xl border bg-red-500/10 border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          Il {giornoBasso} il saldo potrebbe scendere a {fc(p.saldoMinimo)}.
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setProva(true)}
+        className="w-full h-11 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors"
+      >
+        <ShoppingBag className="w-4 h-4 text-blue-400" /> Me lo posso permettere?
+      </button>
+      {prova && (
+        <Suspense fallback={null}>
+          <AcquistoModal
+            serie={seriePerProva}
+            cuscinetto={cuscinetto}
+            nomeConto={contoSelezionatoId === 'tutti' ? 'Su tutti i conti' : conti.find(c => c.id === contoSelezionatoId)?.nome}
+            nascondiDati={nascondiDati}
+            onClose={chiudiProva}
+          />
+        </Suspense>
+      )}
+
+      <details className="text-xs">
+        <summary className="text-zinc-400 cursor-pointer min-h-[32px] flex items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="w-4 h-4" /> Cosa c'è nella previsione
+        </summary>
+        <ul className="divide-y divide-zinc-800/60">
           {p.voci.map(v => (
             <li key={v.chiave} className="flex items-center justify-between gap-3 py-2">
               <span className="flex items-center gap-2 text-zinc-300 min-w-0">
@@ -139,22 +172,16 @@ export function PrevisioneSaldo({
             </li>
           ))}
         </ul>
+        <p className="text-[11px] text-zinc-500 mt-2">
+          Le spese di tutti i giorni sono una stima dagli ultimi 90 giorni. Tredicesima e spese fuori dal comune non sono comprese.
+          {!p.voci.some(v => v.chiave === 'stipendio') && ' Nessuno stipendio atteso nel periodo.'}
+        </p>
+      </details>
+      {p.daDefinire > 0 && (
+        <p className="text-[11px] text-zinc-500">
+          {p.daDefinire === 1 ? 'Una scadenza è senza importo e non è contata.' : `${p.daDefinire} scadenze sono senza importo e non sono contate.`}
+        </p>
       )}
-
-      <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${p.rischioScoperto ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}`}>
-        {p.rischioScoperto ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <ShieldCheck className="w-4 h-4 shrink-0" />}
-        <span>
-          {p.rischioScoperto
-            ? `Attenzione: il ${giornoBasso} il saldo potrebbe scendere a ${fc(p.saldoMinimo)}.`
-            : `Il saldo dovrebbe restare positivo per i prossimi ${orizzonteGiorni} giorni.`}
-        </span>
-      </div>
-
-      <p className="text-[11px] text-zinc-500">
-        Le spese di tutti i giorni sono una stima dagli ultimi 90 giorni. Tredicesima e spese fuori dal comune non sono comprese.
-        {entrate.stipendi.length === 0 && ' Nessuno stipendio atteso nel periodo.'}
-        {p.daDefinire > 0 && ` ${p.daDefinire === 1 ? 'Una scadenza è senza importo e non è contata' : `${p.daDefinire} scadenze sono senza importo e non sono contate`}.`}
-      </p>
     </div>
   );
 }

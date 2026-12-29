@@ -1,6 +1,6 @@
 // Conti → Saldi: carte dei conti, nuovo conto, previsione a 30/60 giorni, resa della liquidità
-import { useCallback, useMemo } from 'react';
-import { Landmark, Trash2, Pencil } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { Landmark, Trash2, Pencil, Plus } from 'lucide-react';
 import { mappaColoriConti, scurisci } from '../../utils/aspetto';
 import Importo from '../Importo';
 import { StimaInteressi } from './StimaInteressi';
@@ -15,6 +15,7 @@ export function VistaSaldi({
   setSaldo, speseRicorrenti, transazioni
 }) {
   const coloriConti = useMemo(() => mappaColoriConti(conti, coloriScelti), [conti, coloriScelti]);
+  const [nuovoConto, setNuovoConto] = useState(false);
   const inModifica = conti.find(c => c.id === editingId);
   const chiudiModifica = useCallback(() => setEditingId(null), [setEditingId]);
 
@@ -84,26 +85,33 @@ export function VistaSaldi({
       />
     )}
 
-    <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
-      <input
-        type="text"
-        placeholder="Nome conto (es. Intesa, Revolut)"
-        value={nome}
-        onChange={e => setNome(e.target.value)}
-        className="col-span-2 md:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
-      />
-      <input
-        type="text"
-        inputMode="decimal"
-        placeholder="Saldo attuale (€)"
-        value={saldo}
-        onChange={e => setSaldo(e.target.value)}
-        className="min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
-      />
-      <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm whitespace-nowrap">
-        + Aggiungi conto
+    {/* Si crea un conto di rado: il modulo compare solo quando serve */}
+    {!nuovoConto && conti.length > 0 ? (
+      <button type="button" onClick={() => setNuovoConto(true)} className="!mt-3 min-h-[40px] text-sm font-semibold text-blue-400 flex items-center gap-1.5">
+        <Plus className="w-4 h-4" /> Nuovo conto
       </button>
-    </form>
+    ) : (
+      <form onSubmit={aggiungiConto} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+        <input
+          type="text"
+          placeholder="Nome conto (es. Intesa, Revolut)"
+          value={nome}
+          onChange={e => setNome(e.target.value)}
+          className="col-span-2 md:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder="Saldo attuale (€)"
+          value={saldo}
+          onChange={e => setSaldo(e.target.value)}
+          className="min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+        />
+        <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-2.5 text-sm whitespace-nowrap">
+          + Aggiungi conto
+        </button>
+      </form>
+    )}
 
     <PrevisioneSaldo
       bollette={bollette}
