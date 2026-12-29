@@ -124,6 +124,15 @@ input[type="date"] {
   min-width: 0 !important;
   display: block !important;
 }
+/* Safari su iPhone mette la data in alto e al centro del campo: qui sta a sinistra e a metà altezza come
+   negli altri campi (l'altezza minima evita anche che il campo vuoto si schiacci). Mai un'altezza fissa (h-11, h-12) su questi
+   campi: Safari lascia la data in alto, serve il riempimento (py-…) */
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  min-height: 1.5em;
+  line-height: 1.5em;
+  text-align: left;
+}
 /* Decimali in grigio negli importi grandi (dal mockup "Balance"): vedi components/Importo.jsx */
 .decimali { opacity: 0.5; }
 
