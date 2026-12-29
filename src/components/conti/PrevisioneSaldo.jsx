@@ -2,7 +2,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { TrendingUp, AlertTriangle, ChevronDown, ShoppingBag } from 'lucide-react';
 import { formatCurrency } from '../../utils/format';
-import { prevediSaldo, stipendioAbituale, stipendiPrevisti, spesaQuotidiana, interessiPrevisti } from '../../utils/previsione';
+import { prevediSaldo, stipendioAbituale, stipendiPrevisti, spesaQuotidiana, versamentiPartner, interessiPrevisti } from '../../utils/previsione';
 import { leggiConfigBollette } from '../../utils/bollette';
 import { configStipendio } from '../../utils/bustaPaga';
 import { leggiConfigInteressi } from '../../utils/interessi';
@@ -13,7 +13,7 @@ import { CHIAVE_CUSCINETTO, cuscinettoSuggerito } from '../../utils/resaLiquidit
 const AcquistoModal = lazy(() => import('./AcquistoModal'));
 
 const COLORI_VOCI = {
-  stipendio: '#45DE9C', interessi: '#4FC7AC', giroconti: '#6AA2FF', automazioni: '#ABA9FF',
+  partner: '#8FE3B0', stipendio: '#45DE9C', interessi: '#4FC7AC', giroconti: '#6AA2FF', automazioni: '#ABA9FF',
   bollette: '#F5D565', scadenze: '#D08CF7', quotidiane: '#FFB06B'
 };
 
@@ -52,7 +52,11 @@ export function PrevisioneSaldo({
   const tassi = useTassiBCE(serveBCE);
 
   const spesaGiornaliera = useMemo(
-    () => spesaQuotidiana({ transazioni, contoId: contoSelezionatoId === 'tutti' ? null : contoSelezionatoId, cointestati }),
+    () => spesaQuotidiana({ transazioni, contoId: contoSelezionatoId === 'tutti' ? null : contoSelezionatoId }),
+    [transazioni, contoSelezionatoId]
+  );
+  const partnerGiornaliero = useMemo(
+    () => versamentiPartner({ transazioni, contoId: contoSelezionatoId === 'tutti' ? null : contoSelezionatoId, cointestati }),
     [transazioni, contoSelezionatoId, cointestati]
   );
 
@@ -62,13 +66,13 @@ export function PrevisioneSaldo({
     const stipendio = stipendioAbituale({ transazioni, categoriaId: configStipendio(configBollette, conti, categorie).categoria_id, oggi });
     return prevediSaldo({
       conti, contoId: contoSelezionatoId, ricorrenti: speseRicorrenti, piani: pianiIrregolari, bollette,
-      contoBollette: configBollette.conto_id, spesaGiornaliera, giorni, oggi,
+      contoBollette: configBollette.conto_id, spesaGiornaliera, partnerGiornaliero, giorni, oggi,
       stipendi: stipendiPrevisti({ stipendio, buste: bustePaga, oggi, giorni }),
       interessi: interessiPrevisti({
         config: configInteressi, conti, cointestati, transazioni, ricorrenti: speseRicorrenti, tassi: tassi || [], oggi, giorni
       })
     });
-  }, [bollette, bustePaga, categorie, cointestati, configBollette, configInteressi, conti, contoSelezionatoId, pianiIrregolari, spesaGiornaliera, speseRicorrenti, tassi, transazioni]);
+  }, [bollette, bustePaga, categorie, cointestati, configBollette, configInteressi, conti, contoSelezionatoId, partnerGiornaliero, pianiIrregolari, spesaGiornaliera, speseRicorrenti, tassi, transazioni]);
   const p = useMemo(() => calcola(orizzonteGiorni), [calcola, orizzonteGiorni]);
   const seriePerProva = useMemo(() => (prova ? calcola(GIORNI_SERIE).serie : null), [prova, calcola]);
   const cuscinetto = useMemo(() => {
@@ -149,6 +153,7 @@ export function PrevisioneSaldo({
         <Suspense fallback={null}>
           <AcquistoModal
             serie={seriePerProva}
+            prevedi={calcola}
             cuscinetto={cuscinetto}
             nomeConto={contoSelezionatoId === 'tutti' ? 'Su tutti i conti' : conti.find(c => c.id === contoSelezionatoId)?.nome}
             nascondiDati={nascondiDati}

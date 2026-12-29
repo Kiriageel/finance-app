@@ -72,10 +72,25 @@ export function stipendiPrevisti({ stipendio, buste = [], oggi = new Date(), gio
 /**
  * Spesa quotidiana media di un conto (o di tutti, contoId = null): mediana degli ultimi blocchi da 30 giorni,
  * così un mese fuori dal comune non la sposta. Restano fuori le voci già previste a parte (automazioni,
- * bollette e scadenze registrate dall'app) e le spese eccezionali. Sui conti cointestati i versamenti
- * del/della partner coprono parte delle spese.
+ * bollette e scadenze registrate dall'app) e le spese eccezionali.
  */
-export function spesaQuotidiana({ transazioni = [], contoId = null, cointestati = {}, oggi = new Date(), blocchi = 3 }) {
+export function spesaQuotidiana(opzioni) {
+  return mediaGiornaliera(opzioni, t => {
+    const imp = Number(t.importo) || 0;
+    if (imp >= 0 || !t.categoria_id || -imp >= SOGLIE.spesaEccezionale) return 0;
+    return isAddebitoAutomatico(t) || /^(Scadenza: |Bolletta )/.test(t.nota || '') ? 0 : -imp;
+  });
+}
+
+/**
+ * Versamenti medi al giorno del/della partner sui conti cointestati, a parte dalle spese: possono superarle
+ * (es. coprono anche metà del mutuo) e sottratti da lì la differenza andrebbe persa.
+ */
+export function versamentiPartner({ cointestati = {}, ...opzioni }) {
+  return mediaGiornaliera(opzioni, t => (cointestati[t.conto_id] && isEntrataPartner(t) ? Number(t.importo) : 0));
+}
+
+function mediaGiornaliera({ transazioni = [], contoId = null, oggi = new Date(), blocchi = 3 }, quanto) {
   const oggiN = numeroGiorno(giornoISO(oggi));
   let primo = oggiN;
   const totali = Array(blocchi).fill(0);
@@ -85,18 +100,11 @@ export function spesaQuotidiana({ transazioni = [], contoId = null, cointestati 
     if (n < primo) primo = n;
     const blocco = Math.floor((oggiN - n) / 30);
     if (n > oggiN || blocco >= blocchi || (contoId && t.conto_id !== contoId)) continue;
-    const imp = Number(t.importo) || 0;
-    if (imp > 0) {
-      if (cointestati[t.conto_id] && isEntrataPartner(t)) totali[blocco] -= imp;
-      continue;
-    }
-    if (!t.categoria_id || -imp >= SOGLIE.spesaEccezionale) continue;
-    if (isAddebitoAutomatico(t) || /^(Scadenza: |Bolletta )/.test(t.nota || '')) continue;
-    totali[blocco] -= imp;
+    totali[blocco] += quanto(t);
   }
   const completi = Math.min(blocchi, Math.floor((oggiN - primo + 1) / 30));
   if (completi < 1) return 0;
-  return arrotonda(Math.max(0, mediana(totali.slice(0, completi))) / 30);
+  return arrotonda(mediana(totali.slice(0, completi)) / 30);
 }
 
 /** Interessi netti attesi: la stima del mese in corso il primo del mese dopo, poi lo stesso importo ogni mese. */
@@ -122,6 +130,7 @@ export function interessiPrevisti({ config = {}, conti = [], cointestati = {}, t
 export const VOCI_PREVISIONE = {
   stipendio: 'Stipendio',
   interessi: 'Interessi',
+  partner: 'Versamenti partner (stima)',
   giroconti: 'Giroconti',
   automazioni: 'Spese fisse e PAC',
   bollette: 'Bollette',
@@ -137,7 +146,7 @@ export const VOCI_PREVISIONE = {
  */
 export function prevediSaldo({
   conti = [], contoId = 'tutti', ricorrenti = [], piani = [], bollette = [], contoBollette = '',
-  stipendi = [], interessi = [], spesaGiornaliera = 0, giorni = 30, oggi = new Date()
+  stipendi = [], interessi = [], spesaGiornaliera = 0, partnerGiornaliero = 0, giorni = 30, oggi = new Date()
 }) {
   const tutti = contoId === 'tutti';
   const riguarda = id => tutti || id === contoId;
@@ -186,12 +195,13 @@ export function prevediSaldo({
   let saldoMinimo = saldoPartenza;
   let giornoMinimo = 0;
   const serie = perGiorno.map((delta, g) => {
-    saldo += delta - (g > 0 ? spesaGiornaliera : 0);
+    saldo += delta - (g > 0 ? spesaGiornaliera - partnerGiornaliero : 0);
     const v = arrotonda(saldo);
     if (v < saldoMinimo) { saldoMinimo = v; giornoMinimo = g; }
     return v;
   });
   totali.quotidiane = -spesaGiornaliera * giorni;
+  totali.partner = partnerGiornaliero * giorni;
   return {
     saldoPartenza,
     saldoFinale: serie[giorni],

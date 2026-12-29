@@ -1,6 +1,6 @@
 // Previsione del saldo (src/utils/previsione.js).
 const base = process.argv[2];
-const { stipendioAbituale, stipendiPrevisti, spesaQuotidiana, interessiPrevisti, prevediSaldo } = await import(`${base}/previsione.js`);
+const { stipendioAbituale, stipendiPrevisti, spesaQuotidiana, versamentiPartner, interessiPrevisti, prevediSaldo } = await import(`${base}/previsione.js`);
 
 let ok = 0, ko = 0;
 function verifica(nome, cond, dettaglio = '') {
@@ -39,7 +39,12 @@ verifica('un mese anomalo, automazioni, bollette e giroconti non contano', spesa
 verifica('altro conto → 0', spesaQuotidiana({ transazioni: spese, contoId: 'B', oggi }) === 0);
 verifica('storico sotto 30 giorni → 0', spesaQuotidiana({ transazioni: spese.slice(0, 20), oggi }) === 0);
 const partner = [0, 30, 60].map(k => ({ categoria_id: 'V', conto_id: 'A', importo: 150, data: new Date(2026, 10, 10 - k, 12).toISOString() }));
-verifica('cointestato: i versamenti del partner coprono parte', spesaQuotidiana({ transazioni: [...spese, ...partner], cointestati: { A: { quota: 50 } }, oggi }) === 5);
+const conPartner = { transazioni: [...spese, ...partner], cointestati: { A: { quota: 50 } }, oggi };
+verifica('cointestato: versamenti del partner a parte, spese intere', versamentiPartner(conPartner) === 5 && spesaQuotidiana(conPartner) === spesaQuotidiana({ transazioni: spese, oggi }));
+const generoso = partner.map(t => ({ ...t, importo: 900 }));
+verifica('versamenti oltre le spese: l\'eccedenza resta (30 al giorno)', versamentiPartner({ ...conPartner, transazioni: generoso }) === 30
+  && prevediSaldo({ conti: [{ id: 'A', saldo_iniziale: 100 }], oggi, giorni: 30, spesaGiornaliera: 10, partnerGiornaliero: 30 }).saldoFinale === 700);
+verifica('conto non cointestato: nessun versamento', versamentiPartner({ ...conPartner, cointestati: {} }) === 0);
 
 console.log('Interessi');
 const config = { A: { attivo: true, tipo: 'fisso', tasso: 3, ritenuta: false } };

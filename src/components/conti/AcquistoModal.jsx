@@ -15,12 +15,22 @@ const fra = n => { const d = new Date(); return new Date(d.getFullYear(), d.getM
 const data = n => fra(n).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
 const giorniDaOggi = iso => { const [a, m, g] = iso.split('-').map(Number); const o = fra(0); return Math.round((Date.UTC(a, m - 1, g) - Date.UTC(o.getFullYear(), o.getMonth(), o.getDate())) / 86400000); };
 
-export default function AcquistoModal({ serie, cuscinetto, nomeConto, nascondiDati, onClose }) {
+export default function AcquistoModal({ serie, prevedi, cuscinetto, nomeConto, nascondiDati, onClose }) {
   const [testo, setTesto] = useState('');
   const [quando, setQuando] = useState(() => giornoISO(new Date()));
   const importo = leggiEuro(testo);
   const tra = quando ? giorniDaOggi(quando) : 0;
   const r = useMemo(() => valutaAcquisto({ serie, importo, tra, cuscinetto }), [serie, importo, tra, cuscinetto]);
+
+  // La somma che porta al punto più basso: saldo di oggi + entrate − uscite − spesa
+  const conto = useMemo(() => {
+    if (!r) return null;
+    const { saldoPartenza, voci } = prevedi(r.giornoMinimo);
+    const parte = segno => voci.filter(v => v.totale * segno > 0);
+    const nomi = elenco => elenco.map(v => v.nome.replace(' (stima)', '').toLowerCase().replace('pac', 'PAC')).join(', ');
+    const entrate = parte(1).reduce((s, v) => s + v.totale, 0);
+    return { oggi: saldoPartenza, entrate, uscite: r.senzaSpesa - saldoPartenza - entrate, nomiEntrate: nomi(parte(1)), nomiUscite: nomi(parte(-1)) };
+  }, [r, prevedi]);
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose(); };
@@ -79,20 +89,27 @@ export default function AcquistoModal({ serie, cuscinetto, nomeConto, nascondiDa
             </div>
             <dl className="text-sm divide-y divide-zinc-800/60">
               {[
-                ['Punto più basso senza la spesa', r.senzaSpesa],
-                [`Punto più basso con la spesa, ${data(r.giornoMinimo)}`, r.minimo],
-                ['Cuscinetto da non toccare', cuscinetto]
-              ].map(([nome, valore]) => (
+                ['Oggi hai', conto.oggi],
+                conto.entrate > 0 && [`Entrate fino al ${data(r.giornoMinimo)}`, conto.entrate, conto.nomiEntrate],
+                conto.uscite < 0 && [`Uscite fino al ${data(r.giornoMinimo)}`, conto.uscite, conto.nomiUscite],
+                ['Questa spesa', -importo],
+                [`Punto più basso, ${data(r.giornoMinimo)}`, r.minimo, `cuscinetto da non toccare: ${fc(cuscinetto)}`, true]
+              ].filter(Boolean).map(([nome, valore, nota, totale]) => (
                 <div key={nome} className="flex items-baseline justify-between gap-3 py-2.5">
-                  <dt className="text-zinc-400">{nome}</dt>
-                  <dd className="font-semibold text-white tabular-nums whitespace-nowrap">{fc(valore)}</dd>
+                  <dt className={totale ? 'font-semibold text-white' : 'text-zinc-300'}>
+                    {nome}
+                    {nota && <span className="block text-[11px] font-normal text-zinc-500 first-letter:uppercase">{nota}</span>}
+                  </dt>
+                  <dd className={`font-semibold tabular-nums whitespace-nowrap ${valore === conto.entrate ? 'text-emerald-400' : 'text-white'}`}>
+                    {valore === conto.entrate && !nascondiDati ? '+' : ''}{fc(valore)}
+                  </dd>
                 </div>
               ))}
             </dl>
             {r.giaSotto && <p className="text-xs text-amber-300">In quel periodo saresti sotto il cuscinetto anche senza questa spesa.</p>}
           </div>
         )}
-        <p className="text-[11px] text-zinc-500">Stima basata su stipendio, addebiti previsti e spese degli ultimi 90 giorni. Più la data è lontana, meno è precisa.</p>
+        <p className="text-[11px] text-zinc-500">Guarda i due mesi dopo la spesa. Tredicesima ed entrate occasionali non sono comprese. Più la data è lontana, meno è precisa.</p>
       </div>
     </div>
   );

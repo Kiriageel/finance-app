@@ -3,16 +3,18 @@
 // gestione: il suo costo è la svalutazione.
 import { giornoISO } from './cruscotto.js';
 
-export const CHIAVE_AUTO = 'finance_app_auto'; // { prezzo, data, valore, km, categorie } (solo ciò che l'utente ha scelto)
+export const CHIAVE_AUTO = 'finance_app_auto'; // solo ciò che l'utente ha scritto (modello, anno, data, prezzo, kmAcquisto, kmAttuali, valore, categorie) + stima di Gemini
 export const SVALUTAZIONE_ANNUA = 0.15; // stima usata finché non si indica il valore di oggi
+
+export const ANNI_PROIEZIONE = [1, 3, 5];
 
 const RE_CATEGORIA = /\bauto\b|macchina|veicol|carburant|benzin/i;
 const RE_ACQUISTO = /\b(acquisto|anticipo|caparra|acconto|saldo)\b.*\b(auto|macchina)\b/i;
 const RE_ANNUALI = /assicuraz|\brca\b|polizza|\bbollo\b/i;
-const RE_CARBURANTE = /benzin|carburant|gasolio|diesel|\bgpl\b|metano|riforniment|colonnina/i;
+const RE_CARBURANTE = /benzin|carburant|gasolio|diesel|\bgpl\b|metano|riforniment|colonnina|ricarica auto/i;
 const RE_MANUTENZIONE = /tagliando|gomm[ae]|pneumatic|officina|revisione|meccanic|riparaz|carrozz/i;
 // Spese di un'auto riconoscibili dalla nota anche in una categoria generica (es. Trasporti)
-const RE_NOTA = /\b(benzina|carburante|gasolio|diesel|rca|bollo auto|assicurazione auto|tagliando|gomme|pneumatici|officina|revisione auto|autolavaggio)\b/i;
+const RE_NOTA = /\b(benzina|carburante|gasolio|diesel|rifornimento|ricarica auto|rca|bollo auto|assicurazione auto|tagliando|gomme|pneumatici|officina|revisione auto|autolavaggio)\b/i;
 
 const MESE = 30.44;
 const giornoTx = t => String(t.data || '').slice(0, 10);
@@ -30,6 +32,25 @@ export function leggiConfigAuto(testo) {
 
 export function categorieAuto(categorie = []) {
   return categorie.filter(c => !c.is_entrata && RE_CATEGORIA.test(c.nome || '')).map(c => c.id);
+}
+
+/** Chilometri: all'acquisto, di oggi e percorsi. `km` (percorsi, scritti a mano) è il formato della prima versione. */
+export function kmAuto(config = {}) {
+  const acquisto = Number(config.kmAcquisto) >= 0 && config.kmAcquisto !== undefined ? Number(config.kmAcquisto) : null;
+  const vecchi = Number(config.km) || 0;
+  const attuali = Number(config.kmAttuali) || (acquisto !== null && vecchi ? acquisto + vecchi : 0);
+  return { acquisto, attuali, percorsi: acquisto !== null && attuali > acquisto ? attuali - acquisto : acquisto === null ? vecchi : 0 };
+}
+
+/** Valore stimato dopo `mesi` dalla stima, lungo la proiezione; oltre l'ultimo punto scende della quota annua. */
+export function valoreStimato(stima, mesi) {
+  let da = { mesi: 0, valore: stima.valore };
+  for (const p of stima.proiezione) {
+    const a = { mesi: p.anni * 12, valore: p.valore };
+    if (mesi <= a.mesi) return da.valore + (a.valore - da.valore) * (Math.max(0, mesi - da.mesi) / (a.mesi - da.mesi));
+    da = a;
+  }
+  return da.valore * (1 - SVALUTAZIONE_ANNUA) ** ((mesi - da.mesi) / 12);
 }
 
 /** Movimenti d'acquisto dell'auto più recente (anticipo e saldo a meno di 4 mesi l'uno dall'altro). */
@@ -77,22 +98,34 @@ export function calcolaCostoAuto({ transazioni = [], categorie = [], config = {}
   // Una rata sola copre l'anno: dividerla per i pochi mesi di possesso gonfierebbe il costo
   const divisoreAnnuali = mesiAnnuali.size >= 3 ? periodo : 12;
   const valoreNoto = config.valore !== undefined && config.valore !== null && config.valore !== '' && Number(config.valore) >= 0;
-  const valore = valoreNoto ? Number(config.valore) : prezzo * (1 - SVALUTAZIONE_ANNUA) ** (mesi / 12);
-  const perdita = Math.max(0, prezzo - valore);
+  const stima = !valoreNoto && config.stima?.valore > 0 && Array.isArray(config.stima.proiezione) ? config.stima : null;
+  let valore, perditaMese;
+  if (stima) {
+    // Appena comprata un'auto perde di colpo il margine del rivenditore: diviso per pochi mesi gonfierebbe il
+    // costo, quindi la perdita è la media dall'acquisto fino a un anno da oggi
+    const trascorsi = Math.max(0, (oggi.getTime() - Date.parse(stima.data)) / (86400000 * MESE)) || 0;
+    valore = valoreStimato(stima, trascorsi);
+    perditaMese = Math.max(0, prezzo - valoreStimato(stima, trascorsi + 12)) / (mesi + 12);
+  } else {
+    valore = valoreNoto ? Number(config.valore) : prezzo * (1 - SVALUTAZIONE_ANNUA) ** (mesi / 12);
+    perditaMese = Math.max(0, prezzo - valore) / mesi;
+  }
 
   const voci = [
-    { chiave: 'svalutazione', nome: valoreNoto ? 'Perdita di valore' : 'Perdita di valore (stima)', mese: perdita / mesi },
+    { chiave: 'svalutazione', nome: valoreNoto ? 'Perdita di valore' : 'Perdita di valore (stima)', mese: perditaMese },
     { chiave: 'carburante', nome: 'Carburante', mese: somme.carburante / periodo },
     { chiave: 'annuali', nome: 'Assicurazione e bollo', mese: somme.annuali / divisoreAnnuali },
     { chiave: 'manutenzione', nome: 'Manutenzione', mese: somme.manutenzione / periodo },
     { chiave: 'altro', nome: 'Altro', mese: somme.altro / periodo }
   ].filter(v => v.mese >= 0.5).map(v => ({ ...v, mese: arrotonda(v.mese) })).sort((a, b) => b.mese - a.mese);
   const totaleMese = arrotonda(voci.reduce((s, v) => s + v.mese, 0));
-  const km = Number(config.km) || 0;
+  const km = kmAuto(config).percorsi;
   return {
     data, prezzo, valore: arrotonda(valore), valoreNoto, mesi, voci, totaleMese,
     alKm: km > 0 ? arrotonda((totaleMese * mesi) / km) : null,
     senzaAssicurazione: somme.annuali === 0,
+    senzaCarburante: somme.carburante === 0,
+    daStima: Boolean(stima),
     pocoStorico: mesi < 6,
     categorie: [...scelte]
   };

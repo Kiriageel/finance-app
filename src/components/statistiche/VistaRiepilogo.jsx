@@ -59,7 +59,7 @@ export function VistaRiepilogo({
     </div>
     {autoAperta && (
       <Suspense fallback={null}>
-        <CostoAutoModal categorie={categorie} nascondiDati={nascondiDati} onClose={() => setAutoAperta(false)} transazioni={transazioni} />
+        <CostoAutoModal categorie={categorie} nascondiDati={nascondiDati} notify={notify} onClose={() => setAutoAperta(false)} transazioni={transazioni} />
       </Suspense>
     )}
     {annoAperto && (
