@@ -21,6 +21,7 @@ import { VistaBudget } from './statistiche/VistaBudget';
 import { Vista503020 } from './statistiche/Vista503020';
 import { VistaRiepilogo } from './statistiche/VistaRiepilogo';
 import { VistaAbbonamenti } from './statistiche/VistaAbbonamenti';
+import Pannello from './Pannello';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
@@ -435,7 +436,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
       {/* MODALE DETTAGLIO CATEGORIA (TORTA) */}
       {dettaglioCat && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+        <Pannello>
           <div className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-t-3xl md:rounded-3xl p-6 space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
             <ManigliaFoglio onClose={() => setDettaglioCat(null)} />
             <div className="flex justify-between items-center">
@@ -461,7 +462,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               </div>
               <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 flex justify-between items-center">
                 <div>
-                  <p className="text-xs text-zinc-400">{periodoFiltro === 1 ? 'Totale Annualizzato' : 'Run-Rate Annuo'}</p>
+                  <p className="text-xs text-zinc-400">{periodoFiltro === 1 ? 'Totale su un anno' : 'In un anno, a questo ritmo'}</p>
                   <p className="text-lg font-bold">{formatCurrency(dettaglioCat.proiezioneAnnua, nascondiDati)} / anno</p>
                 </div>
                 <TrendingUp className="w-6 h-6 text-purple-400" />
@@ -473,12 +474,12 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 : `Calcolo basato su un periodo analizzato di ${dettaglioCat.mesiAnalizzati.toFixed(1).replace('.', ',')} mesi.`}
             </p>
           </div>
-        </div>
+        </Pannello>
       )}
 
       {/* MODALE POP-UP TESTO COMPLETO PILASTRO AI */}
       {pilastroDettaglio && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-150">
+        <Pannello>
           <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
             <ManigliaFoglio onClose={() => setPilastroDettaglio(null)} />
             <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
@@ -504,7 +505,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
             <div className="p-4 bg-zinc-950 rounded-2xl border border-zinc-800/80 space-y-2">
               <span className="text-[11px] font-bold text-blue-400 block">
-                Analisi Completa dell'Analista:
+                Analisi
               </span>
               <p className="text-sm leading-relaxed text-zinc-200 whitespace-pre-wrap">
                 {pilastroDettaglio.dettaglio || pilastroDettaglio.desc}
@@ -519,7 +520,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
               Chiudi
             </button>
           </div>
-        </div>
+        </Pannello>
       )}
 
       {/* PANNELLO PROPONI BUDGET */}

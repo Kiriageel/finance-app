@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { ChevronDown, Search, X, LayoutGrid } from 'lucide-react';
 import ManigliaFoglio from './ManigliaFoglio';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
+import Pannello from './Pannello';
 
 function Riquadro({ icona: Icona, colore, nome, attivo, onClick }) {
   return (
@@ -110,7 +111,7 @@ export default function SelettoreCategoria({
 
       {/* Fuori dal pannello che lo contiene: un antenato con transform romperebbe il position: fixed */}
       {aperto && createPortal(
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={e => { e.stopPropagation(); chiudi(); }}>
+        <Pannello onSfondo={chiudi} sopra>
           <div
             className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl w-full max-w-lg p-6 space-y-4 max-h-[85vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom"
             onClick={e => e.stopPropagation()}
@@ -153,7 +154,7 @@ export default function SelettoreCategoria({
               <p className="text-sm text-zinc-500 text-center py-6">Nessuna categoria contiene «{cerca.trim()}»</p>
             )}
           </div>
-        </div>,
+        </Pannello>,
         document.body
       )}
     </>

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { X, Target } from 'lucide-react';
 import { parseDecimal } from '../../utils/db';
 import ManigliaFoglio from '../ManigliaFoglio';
+import Pannello from '../Pannello';
 
 export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
   const [valore, setValore] = useState(categoria.budgetAttuale > 0 ? String(categoria.budgetAttuale) : '');
@@ -18,7 +19,7 @@ export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati })
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-t-3xl md:rounded-3xl p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -74,6 +75,6 @@ export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati })
           </div>
         </form>
       </div>
-    </div>
+    </Pannello>
   );
 }

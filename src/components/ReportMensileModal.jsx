@@ -14,6 +14,7 @@ import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { NOMI_FORNITURA } from '../utils/bollette';
 import CommentoGemini from './CommentoGemini';
 import TendenzaBolletta from './TendenzaBolletta';
+import Pannello from './Pannello';
 
 /** Bollette luce e gas del mese: confronto con lo stesso mese dell'anno prima e tra finestre di 12 mesi. */
 function SezioneBollette({ analisi, fc, nascondiDati }) {
@@ -89,10 +90,10 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
   const fc = v => formatCurrency(v, nascondiDati);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <div
         ref={foglioRef}
-        className="bg-zinc-950 border border-zinc-800 w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl shadow-2xl animate-in slide-in-from-bottom"
+        className="bg-zinc-950 border border-zinc-800 w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl md:rounded-3xl shadow-2xl animate-in slide-in-from-bottom"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={e => e.stopPropagation()}
         role="dialog"
@@ -100,7 +101,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
         aria-label="Report mensile"
       >
         {/* Intestazione con selettore del mese */}
-        <div {...maniglia} className="sticky top-0 z-10 bg-zinc-950/95 backdrop-blur border-b border-zinc-800/70 px-5 pt-2 pb-4">
+        <div {...maniglia} className="sticky top-0 z-10 bg-zinc-950 border-b border-zinc-800/70 px-5 pt-2 pb-4">
           <div className="w-10 h-1.5 rounded-full bg-zinc-600 mx-auto mb-2 sm:hidden" />
           <div className="flex items-center justify-between gap-2">
           <button onClick={() => setMese(m => spostaMese(m, -1))} className="p-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Mese precedente">
@@ -229,6 +230,6 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
           )}
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }

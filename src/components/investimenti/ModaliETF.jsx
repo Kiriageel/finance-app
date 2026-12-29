@@ -7,6 +7,9 @@ import { assertOk, parseDecimal } from '../../utils/db';
 import { registraMovimenti } from '../../utils/operazioni';
 import { simulaVendita, quotePerNetto, confrontaVenditaPerNetto } from '../../utils/etf';
 import ManigliaFoglio from '../ManigliaFoglio';
+import Pannello from '../Pannello';
+
+const quoteIt = v => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
 // Grafico storico: carica Recharts solo quando si apre il dettaglio di un ETF
 const GraficoStoricoETF = lazy(() => import('../GraficoStoricoETF'));
@@ -52,7 +55,7 @@ export function AddETFModal({ onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -70,7 +73,7 @@ export function AddETFModal({ onClose, onSaved, notify }) {
           {saving ? 'Salvataggio...' : 'Salva ETF'}
         </button>
       </form>
-    </div>
+    </Pannello>
   );
 }
 
@@ -138,7 +141,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
     const qVendute = parseDecimal(quoteVendita, 0);
     const prz = parseDecimal(prezzoVendita, 0);
     if (qVendute <= 0 || qVendute > quoteTotali) {
-      return notify(`Quote non valide (disponibili: ${quoteTotali.toFixed(4)})`, 'error');
+      return notify(`Quote non valide (disponibili: ${quoteIt(quoteTotali)})`, 'error');
     }
     if (prz <= 0) return notify('Inserisci un prezzo di vendita valido', 'error');
 
@@ -179,7 +182,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-lg space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -221,7 +224,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
         <div className="grid grid-cols-2 gap-3 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-sm">
           <div>
             <p className="text-zinc-400 text-xs">Quote nette accumulate</p>
-            <p className="font-bold text-lg">{nascondiDati ? '****' : quoteTotali.toFixed(4)}</p>
+            <p className="font-bold text-lg">{nascondiDati ? '****' : quoteIt(quoteTotali)}</p>
           </div>
           <div className="text-right">
             <p className="text-zinc-400 text-xs">Capitale versato netto</p>
@@ -271,7 +274,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
             <p className="text-xs font-bold text-red-400">Registra disinvestimento / vendita</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-zinc-400 block mb-0.5">Quote da vendere (Max: {quoteTotali.toFixed(4)})</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Quote da vendere (Max: {quoteIt(quoteTotali)})</label>
                 <input
                   required
                   inputMode="decimal"
@@ -391,7 +394,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <p className={`font-bold ${isVendita ? 'text-red-400' : 'text-emerald-400'}`}>
-                        {nascondiDati ? '****' : `${isVendita ? '' : '+'}${Number(lotto.quantita_comprata).toFixed(4)}`}
+                        {nascondiDati ? '****' : `${isVendita ? '' : '+'}${quoteIt(lotto.quantita_comprata)}`}
                       </p>
                       <p className="text-zinc-400">
                         {formatCurrency(
@@ -424,7 +427,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
           </div>
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }
 
@@ -442,7 +445,7 @@ export function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nas
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -461,7 +464,7 @@ export function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nas
             const d = calcola(anni);
             return (
               <div key={anni} className="p-4 space-y-1 text-xs">
-                <p className={`font-bold text-sm ${color}`}>Tra {anni} Anni</p>
+                <p className={`font-bold text-sm ${color}`}>Tra {anni} anni</p>
                 <div className="flex justify-between text-zinc-400">
                   <span>Capitale versato</span>
                   <span>{formatCurrency(d.versato, nascondiDati)}</span>
@@ -479,7 +482,7 @@ export function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nas
           })}
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }
 
@@ -499,7 +502,7 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
   const netto = lordo - tasse;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -537,7 +540,7 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span>Orizzonte temporale</span>
-              <span className="font-bold text-purple-400">{anni} Anni</span>
+              <span className="font-bold text-purple-400">{anni} anni</span>
             </div>
             <input type="range" min={5} max={40} step={1} value={anni} onChange={e => setAnni(Number(e.target.value))} className="w-full accent-purple-500" />
           </div>
@@ -551,6 +554,6 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
           </div>
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }

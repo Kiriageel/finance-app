@@ -11,6 +11,7 @@ import BadgeCategoria from './BadgeCategoria';
 import CommentoGemini from './CommentoGemini';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { CurvaPatrimonio } from './dashboard/GraficiHome';
+import Pannello from './Pannello';
 
 const nomeMese = ym => new Date(`${ym}-15T12:00:00`).toLocaleDateString('it-IT', { month: 'long' });
 
@@ -73,7 +74,7 @@ export default function ReportAnnualeModal({ transazioni, categorie, patrimonioN
   const confronti = [['Hai speso di più', r.cresciute, 'text-amber-400'], ['Hai speso di meno', r.calate, 'text-emerald-400']].filter(([, l]) => l.length);
 
   return (
-    <div className="!mt-0 fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <div
         ref={foglioRef}
         className="bg-zinc-950 border border-zinc-800 w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl md:rounded-3xl shadow-2xl animate-in slide-in-from-bottom pb-[env(safe-area-inset-bottom)]"
@@ -217,6 +218,6 @@ export default function ReportAnnualeModal({ transazioni, categorie, patrimonioN
           )}
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }

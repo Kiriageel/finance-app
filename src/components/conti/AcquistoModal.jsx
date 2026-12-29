@@ -5,6 +5,7 @@ import ManigliaFoglio from '../ManigliaFoglio';
 import { formatCurrency } from '../../utils/format';
 import { giornoISO } from '../../utils/cruscotto';
 import { leggiEuro, MAX_ATTESA, valutaAcquisto } from '../../utils/acquisto';
+import Pannello from '../Pannello';
 
 const ESITI = {
   si: { titolo: 'Sì, ci stai dentro', Icona: CheckCircle2, colore: 'text-emerald-400', riquadro: 'bg-emerald-500/10 border-emerald-500/25' },
@@ -42,7 +43,7 @@ export default function AcquistoModal({ serie, prevedi, cuscinetto, nomeConto, n
   const e = r && ESITI[r.esito];
 
   return (
-    <div className="!mt-0 fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <div
         className="bg-zinc-900 border border-zinc-800 w-full md:max-w-md max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl md:rounded-3xl p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 space-y-5 animate-in slide-in-from-bottom"
         onClick={ev => ev.stopPropagation()}
@@ -111,6 +112,6 @@ export default function AcquistoModal({ serie, prevedi, cuscinetto, nomeConto, n
         )}
         <p className="text-[11px] text-zinc-500">Guarda i due mesi dopo la spesa. Tredicesima ed entrate occasionali non sono comprese. Più la data è lontana, meno è precisa.</p>
       </div>
-    </div>
+    </Pannello>
   );
 }

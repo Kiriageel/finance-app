@@ -16,6 +16,7 @@ import ManigliaFoglio from './ManigliaFoglio';
 import PrelieviFondoCard from './PrelieviFondoCard';
 import { leggiEstrattoConto, applicaEstratto, storicoAnni, serieValoreQuota } from '../utils/estrattoFondo';
 import Importo from './Importo';
+import Pannello from './Pannello';
 
 const COLORI = { tfr: '#6AA2FF', aderente: '#4FC7AC', azienda: '#ABA9FF', rendimento: '#F5D565' };
 const ETICHETTE = { tfr: 'TFR', aderente: 'Tuoi contributi', azienda: 'Contributi azienda', rendimento: 'Rendimento' };
@@ -376,11 +377,11 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <form
         onSubmit={conferma}
         onClick={e => e.stopPropagation()}
-        className="w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain bg-zinc-900 border border-white/[0.08] rounded-t-3xl md:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom md:zoom-in-95"
+        className="w-full md:max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain bg-zinc-900 border border-white/[0.08] rounded-t-3xl md:rounded-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom md:zoom-in-95"
       >
         <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between">
@@ -437,7 +438,7 @@ function AggiornaFondoModal({ config, onClose, onSalva }) {
           Salva
         </button>
       </form>
-    </div>
+    </Pannello>
   );
 }
 

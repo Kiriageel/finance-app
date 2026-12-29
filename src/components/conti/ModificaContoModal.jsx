@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import ManigliaFoglio from '../ManigliaFoglio';
 import { PALETTE } from '../../utils/aspetto';
+import Pannello from '../Pannello';
 
 export function ModificaContoModal({ conto, colore, onScegliColore, onSalva, onClose }) {
   const [nome, setNome] = useState(conto.nome);
@@ -24,7 +25,7 @@ export function ModificaContoModal({ conto, colore, onScegliColore, onSalva, onC
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <Pannello onSfondo={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Modifica conto" className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -80,6 +81,6 @@ export function ModificaContoModal({ conto, colore, onScegliColore, onSalva, onC
           </button>
         </form>
       </div>
-    </div>
+    </Pannello>
   );
 }
