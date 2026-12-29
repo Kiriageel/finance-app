@@ -55,7 +55,7 @@ export default class ErrorBoundary extends React.Component {
                       {this.state.showDetails ? 'Nascondi stack traccia' : 'Mostra dettagli tecnici'}
                     </button>
                     {this.state.showDetails && (
-                      <pre className="mt-2 text-[10px] text-zinc-500 font-mono overflow-x-auto max-h-36 whitespace-pre-wrap">
+                      <pre className="mt-2 text-[11px] text-zinc-500 font-mono overflow-x-auto max-h-36 whitespace-pre-wrap">
                         {this.state.errorInfo.componentStack}
                       </pre>
                     )}

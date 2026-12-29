@@ -67,7 +67,7 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
 
       setNome('');
       setImporto('');
-      notify('Automazione salvata!');
+      notify('Automazione salvata');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -85,7 +85,7 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
         data_prossima_scadenza: new Date(editScadenza).toISOString()
       }).eq('id', id));
       setEditingId(null);
-      notify('Automazione aggiornata!');
+      notify('Automazione aggiornata');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -99,7 +99,7 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
 
       {impegniReali.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
-          <p className="text-xs text-zinc-400">Impegni totali (uscite + PAC + Risparmi)</p>
+          <p className="text-xs text-zinc-400">Impegni totali (uscite, PAC e risparmi)</p>
           <p className="cifra text-3xl font-bold">{formatCurrency(totaleMensile)} / mese</p>
           <div className="h-36">
             <ResponsiveContainer width="100%" height="100%">
@@ -107,7 +107,7 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="conto" width={100} stroke="#A3A9B8" fontSize={12} />
                 <RechartsTooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: '#13141F', borderColor: '#1C1E2C', borderRadius: '10px' }} itemStyle={{ color: '#EEF0F5' }} labelStyle={{ color: '#A3A9B8' }} />
-                <Bar dataKey="totale" fill="#7B78FF" radius={[0, 4, 4, 0]} maxBarSize={24} />
+                <Bar dataKey="totale" fill="#7B78FF" isAnimationActive={false} radius={[0, 4, 4, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -175,7 +175,7 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
         </div>
 
         <button type="submit" className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm">
-          + Salva Automazione
+          Salva automazione
         </button>
       </form>
 
@@ -199,11 +199,11 @@ export function GestioneAutomazioniView({ spese, conti, categorie, etfList, obie
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-sm">{s.nome}</p>
-                  <p className="text-xs text-blue-400">
-                    {s.conto_destinazione_id ? '🔄 Giroconto Automatico' : s.etf_collegato_id ? '📈 Investimento PAC' : s.obiettivo_collegato_id ? '🎯 Risparmio Obiettivo' : '💳 Spesa Fissa'}
-                    {' • '}Prossima: {formatDateIT(s.data_prossima_scadenza)}
+                  <p className="text-xs text-zinc-400">
+                    {s.conto_destinazione_id ? 'Giroconto' : s.etf_collegato_id ? 'PAC' : s.obiettivo_collegato_id ? 'Obiettivo' : 'Spesa fissa'}
+                    {' · '}prossima {formatDateIT(s.data_prossima_scadenza)}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

@@ -82,7 +82,7 @@ export function RicercaFiltri({
             <Filter className="w-4 h-4" />
             <span className="hidden sm:inline">Filtri</span>
             {filtriAttiviCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center">
                 {filtriAttiviCount}
               </span>
             )}
@@ -146,7 +146,7 @@ export function RicercaFiltri({
                   }`}
                 >
                   <span>{tag}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-blue-700 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
+                  <span className={`text-[11px] px-1.5 py-0.2 rounded-full ${active ? 'bg-blue-700 text-white' : 'bg-zinc-800 text-zinc-500'}`}>
                     {count}
                   </span>
                 </button>

@@ -394,7 +394,7 @@ export default function InvestimentiTab({
                         <div className="flex items-center gap-2">
                           <p className="font-semibold text-sm truncate">{item.nome}</p>
                           {item.is_venduto && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
                               Venduto
                             </span>
                           )}
@@ -418,7 +418,7 @@ export default function InvestimentiTab({
                           <>
                             <p className="font-bold text-sm">{formatCurrency(item.valore_stimato, nascondiDati)}</p>
                             <p className={`text-xs font-semibold ${crescita >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                              {nascondiDati ? '****' : `${crescita >= 0 ? '+' : ''}${crescita.toFixed(1)}%`}
+                              {nascondiDati ? '****' : `${crescita >= 0 ? '+' : ''}${crescita.toFixed(1).replace('.', ',')}%`}
                             </p>
                           </>
                         ) : (
@@ -463,7 +463,6 @@ export default function InvestimentiTab({
             onClick={() => setShowProjETF(true)}
             className="cursor-pointer relative overflow-hidden bg-zinc-900 hover:bg-zinc-900/80 border border-white/[0.08] rounded-[28px] p-6 transition"
           >
-            <span className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-teal-500/10" aria-hidden="true" />
             <div className="relative flex justify-between items-center mb-2">
               <span className="text-sm text-zinc-400 font-semibold">Valore portafoglio ETF</span>
               <span className="px-2.5 py-1 rounded-full bg-blue-400/15 text-blue-400 text-xs font-bold flex items-center gap-1">
@@ -484,14 +483,14 @@ export default function InvestimentiTab({
               <div className="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs">
                 <span className="text-zinc-400 flex items-center gap-1 text-[11px]" title="Imposta stimata al 26% sulle plusvalenze in caso di vendita">
                   <Percent className="w-3.5 h-3.5 text-blue-400" />
-                  Netto se vendi tutto (dopo le tasse):
+                  Netto se vendi tutto
                 </span>
                 <div className="text-right">
                   <span className="font-bold text-emerald-300">
                     {formatCurrency(stimaFiscaleETF.nettoLiquidabile, nascondiDati)}
                   </span>
-                  <span className="text-[10px] text-zinc-500 block">
-                    (Imposta: -{formatCurrency(stimaFiscaleETF.imposta, nascondiDati)})
+                  <span className="text-[11px] text-zinc-500 block">
+                    (imposta -{formatCurrency(stimaFiscaleETF.imposta, nascondiDati)})
                   </span>
                 </div>
               </div>
@@ -551,7 +550,7 @@ export default function InvestimentiTab({
                 <div className="min-w-0">
                   <h4 className="font-bold text-sm text-white flex items-center gap-2">
                     <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
-                    Smart Rebalancing del PAC
+                    Ribilanciamento del PAC
                   </h4>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
                     Parte da come dividi oggi il PAC tra gli ETF e propone come dividerlo per raggiungere i pesi target,
@@ -601,8 +600,8 @@ export default function InvestimentiTab({
                   <div key={item.id} className="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
                       <p className="font-bold text-white truncate">{item.simbolo}</p>
-                      <p className="text-[10px] text-zinc-400 mt-0.5">
-                        Peso oggi <strong className="text-zinc-200">{item.pesoAttuale.toFixed(1)}%</strong> · PAC attuale <strong className="text-zinc-200">{formatCurrency(item.pacAttuale)}</strong>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Peso oggi <strong className="text-zinc-200">{item.pesoAttuale.toFixed(1).replace('.', ',')}%</strong> · PAC attuale <strong className="text-zinc-200">{formatCurrency(item.pacAttuale)}</strong>
                       </p>
                     </div>
 
@@ -627,7 +626,7 @@ export default function InvestimentiTab({
                           {formatCurrency(proposta)}
                         </span>
                         {Math.abs(delta) >= 1 && (
-                          <span className={`block text-[10px] font-semibold ${delta > 0 ? 'text-emerald-500' : 'text-amber-400'}`}>
+                          <span className={`block text-[11px] font-semibold ${delta > 0 ? 'text-emerald-500' : 'text-amber-400'}`}>
                             {delta > 0 ? '+' : ''}{formatCurrency(delta)} vs oggi
                           </span>
                         )}
@@ -664,7 +663,7 @@ export default function InvestimentiTab({
                           <span className="font-bold text-violet-300 flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5" /> Valutazione AI{v.giudizio ? `: ${v.giudizio}` : ''}
                           </span>
-                          <span className="text-[10px] text-zinc-500 shrink-0">{new Date(v.data).toLocaleDateString('it-IT')}</span>
+                          <span className="text-[11px] text-zinc-500 shrink-0">{new Date(v.data).toLocaleDateString('it-IT')}</span>
                         </div>
                         {superata && (
                           <p className="text-[11px] text-amber-300">Pesi o PAC sono cambiati dopo questa valutazione: aggiornala.</p>
@@ -685,7 +684,7 @@ export default function InvestimentiTab({
                                   <div className="text-right shrink-0">
                                     <p className="font-black text-violet-300">{formatCurrency(x.importo)}</p>
                                     {attuale !== undefined && (
-                                      <p className="text-[10px] text-zinc-500">oggi: {formatCurrency(attuale)}</p>
+                                      <p className="text-[11px] text-zinc-500">oggi: {formatCurrency(attuale)}</p>
                                     )}
                                   </div>
                                 </div>
@@ -708,7 +707,7 @@ export default function InvestimentiTab({
                             ))}
                           </ul>
                         )}
-                        <p className="text-[10px] text-zinc-500 leading-snug">
+                        <p className="text-[11px] text-zinc-500 leading-snug">
                           Analisi generata da {v.modelloUsato || 'Gemini'} a scopo informativo, non è consulenza finanziaria.
                           Le automazioni non vengono modificate: se vuoi seguirla, aggiorna tu gli importi dei PAC.
                         </p>
@@ -737,11 +736,10 @@ export default function InvestimentiTab({
               const perc = ob.importo_target > 0 ? Math.min(100, (ob.importo_attuale / ob.importo_target) * 100) : 0;
               return (
                 <div key={ob.id} className="relative overflow-hidden rounded-2xl p-5 space-y-3 text-inchiostro" style={{ backgroundColor: colore }}>
-                  <span className="pointer-events-none absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/25" aria-hidden="true" />
                   <div className="relative flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Target className="w-5 h-5 shrink-0" />
-                      <span className="font-extrabold truncate">{ob.nome}</span>
+                      <span className="font-extrabold leading-tight line-clamp-2">{ob.nome}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -756,7 +754,7 @@ export default function InvestimentiTab({
                         }}
                         className="px-3 py-1.5 rounded-full bg-inchiostro text-white text-xs font-bold hover:bg-inchiostro/80 whitespace-nowrap"
                       >
-                        + 50€
+                        {'+50\u00a0€'}
                       </button>
                       <button
                         onClick={() => setEditObiettivo(ob)}
@@ -804,7 +802,7 @@ export default function InvestimentiTab({
         <AddFisicoModal
           categorieInv={categorieInv}
           onClose={() => setShowAddFisico(false)}
-          onSaved={() => { setShowAddFisico(false); onRefresh(); notify('Asset aggiunto alla collezione!'); }}
+          onSaved={() => { setShowAddFisico(false); onRefresh(); notify('Asset aggiunto alla collezione'); }}
           notify={notify}
         />
       )}
@@ -841,7 +839,7 @@ export default function InvestimentiTab({
       {showAddETF && (
         <AddETFModal
           onClose={() => setShowAddETF(false)}
-          onSaved={() => { setShowAddETF(false); onRefresh(); notify('ETF aggiunto!'); }}
+          onSaved={() => { setShowAddETF(false); onRefresh(); notify('ETF aggiunto'); }}
           notify={notify}
         />
       )}
@@ -883,7 +881,7 @@ export default function InvestimentiTab({
       {showAddObiettivo && (
         <AddObiettivoModal
           onClose={() => setShowAddObiettivo(false)}
-          onSaved={() => { setShowAddObiettivo(false); onRefresh(); notify('Obiettivo creato!'); }}
+          onSaved={() => { setShowAddObiettivo(false); onRefresh(); notify('Obiettivo creato'); }}
           notify={notify}
         />
       )}
@@ -891,7 +889,7 @@ export default function InvestimentiTab({
         <EditObiettivoModal
           ob={editObiettivo}
           onClose={() => setEditObiettivo(null)}
-          onSaved={() => { setEditObiettivo(null); onRefresh(); notify('Obiettivo modificato!'); }}
+          onSaved={() => { setEditObiettivo(null); onRefresh(); notify('Obiettivo modificato'); }}
           notify={notify}
         />
       )}

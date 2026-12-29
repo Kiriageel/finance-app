@@ -77,9 +77,9 @@ function Copertura({ c, nascondiDati }) {
       : { testo: `${-anticipo === 1 ? 'manca 1 mese' : `mancano ${-anticipo} mesi`}`, colore: 'text-amber-400' };
   return (
     <div className="mt-1.5 pt-1.5 border-t border-zinc-800/80 space-y-0.5">
-      <p className="text-[10px] text-zinc-400">Coperto fino a <span className="text-white font-semibold capitalize">{nomeMeseYM(c.ultimoMese)}</span></p>
-      <p className={`text-[10px] font-semibold ${stato.colore}`}>{stato.testo}</p>
-      {c.resto > 0 && <p className="text-[10px] text-zinc-500">+{formatCurrency(c.resto, nascondiDati)} verso il mese dopo</p>}
+      <p className="text-[11px] text-zinc-400">Coperto fino a <span className="text-white font-semibold capitalize">{nomeMeseYM(c.ultimoMese)}</span></p>
+      <p className={`text-[11px] font-semibold ${stato.colore}`}>{stato.testo}</p>
+      {c.resto > 0 && <p className="text-[11px] text-zinc-500">+{formatCurrency(c.resto, nascondiDati)} verso il mese dopo</p>}
     </div>
   );
 }
@@ -202,7 +202,7 @@ export default function ContoCointestatoSezione({
                         valore={v.dalMese}
                         onChange={val => aggiorna(c.id, 'dalMese', val)}
                       />
-                      <p className="col-span-2 text-[10px] text-zinc-500">
+                      <p className="col-span-2 text-[11px] text-zinc-500">
                         Servono a calcolare fino a quale mese ognuno ha già versato. Senza primo mese si parte da quello del primo versamento.
                       </p>
                     </div>
@@ -306,19 +306,19 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
           <span className="text-[11px] text-zinc-500 font-bold">Versato da te</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoMio, nascondiDati)}</p>
-          <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoMioMese, nascondiDati)}</span>
+          <span className="text-[11px] text-zinc-500">Questo mese: {formatCurrency(r.versatoMioMese, nascondiDati)}</span>
           <Copertura c={coperturaMia} nascondiDati={nascondiDati} />
         </div>
         <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
           <span className="text-[11px] text-zinc-500 font-bold">Versato da {partner}</span>
           <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(r.versatoPartner, nascondiDati)}</p>
-          <span className="text-[10px] text-zinc-500">Questo mese: {formatCurrency(r.versatoPartnerMese, nascondiDati)}</span>
+          <span className="text-[11px] text-zinc-500">Questo mese: {formatCurrency(r.versatoPartnerMese, nascondiDati)}</span>
           <Copertura c={coperturaPartner} nascondiDati={nascondiDati} />
         </div>
       </div>
 
       {dalMese && (
-        <p className="text-[10px] text-zinc-500 -mt-1">
+        <p className="text-[11px] text-zinc-500 -mt-1">
           Mensilità da {formatCurrency(mensile, nascondiDati)} contate da <span className="text-zinc-300 font-semibold">{nomeMeseYM(dalMese)}</span>
           {impostazione.dalMese
             ? ' (primo mese dovuto impostato).'
@@ -359,7 +359,7 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
               </div>
             );
           })}
-          <p className="text-[10px] text-zinc-500">Questo mese finora: {formatCurrency(r.usciteMese, nascondiDati)} di uscite.</p>
+          <p className="text-[11px] text-zinc-500">Questo mese finora: {formatCurrency(r.usciteMese, nascondiDati)} di uscite.</p>
         </div>
       )}
 
@@ -388,7 +388,7 @@ function RiepilogoConto({ conto, impostazione, transazioni, categorie, nascondiD
             <Plus className="w-4 h-4" /> Aggiungi
           </button>
         </div>
-        <p className="text-[10px] text-zinc-500 flex items-start gap-1">
+        <p className="text-[11px] text-zinc-500 flex items-start gap-1">
           <Info className="w-3 h-3 shrink-0 mt-px" />
           Sul conto cointestato i giroconti dai tuoi conti sono i tuoi versamenti; ogni altra entrata (anche con categoria,
           es. "Versamento {partner}") è contata come versamento di {partner} e non finisce nelle tue entrate.

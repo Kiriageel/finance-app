@@ -88,7 +88,7 @@ export default function DiagnosticaCard({ notify }) {
                 onClick={() => setAperto(aperto === e.id ? null : e.id)}
                 className="w-full text-left px-3 py-2.5 bg-zinc-950/40 hover:bg-zinc-800/40 transition"
               >
-                <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                   <span>
                     {new Date(e.creato_il).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     {' · '}{e.dispositivo || '?'}{' · '}{ETICHETTE[e.origine] || e.origine}
@@ -98,7 +98,7 @@ export default function DiagnosticaCard({ notify }) {
                 <p className={`text-xs text-zinc-200 font-mono mt-0.5 break-words ${aperto === e.id ? '' : 'line-clamp-2'}`}>{e.messaggio}</p>
               </button>
               {aperto === e.id && (
-                <pre className="px-3 pb-3 bg-zinc-950/40 text-[10px] text-zinc-500 font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                <pre className="px-3 pb-3 bg-zinc-950/40 text-[11px] text-zinc-500 font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                   {[e.pagina && `Pagina: ${e.pagina}`, `Versione: ${e.versione || '?'}`, e.dettagli].filter(Boolean).join('\n')}
                 </pre>
               )}

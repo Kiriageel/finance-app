@@ -89,7 +89,7 @@ export function VistaBudget({
 
       {/* CARD TOTALE BUDGET */}
       {budgetTotali.budgetTot > 0 && (
-        <div className="bg-gradient-to-br from-zinc-900 to-zinc-900/70 border border-zinc-800 rounded-2xl p-6 shadow-xl space-y-3">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-xl space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
               <Target className="w-4 h-4 text-blue-400" />
@@ -102,7 +102,7 @@ export function VistaBudget({
                 ? 'bg-amber-500/20 text-amber-400'
                 : 'bg-emerald-500/20 text-emerald-400'
             }`}>
-              {budgetTotali.percTot.toFixed(0)}% Utilizzato
+              {budgetTotali.percTot.toFixed(0)}% usato
             </span>
           </div>
 
@@ -154,12 +154,12 @@ export function VistaBudget({
                   <BadgeCategoria categoria={mappaCat[cat.id]} dimensione="piccolo" />
                   <span className="font-semibold text-sm truncate">{cat.nome}</span>
                   {cat.isSuperato && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-bold flex items-center gap-1">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-bold flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" /> Superato
                     </span>
                   )}
                   {cat.isInAllerta && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center gap-1">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" /> In esaurimento
                     </span>
                   )}
@@ -202,7 +202,7 @@ export function VistaBudget({
               ) : (
                 <div className="flex justify-between items-center text-xs text-zinc-500">
                   <span>Spesa attuale: {formatCurrency(cat.spesa, nascondiDati)}</span>
-                  <span className="text-[11px] italic">Nessun limite impostato</span>
+                  <span className="text-[11px]">Nessun limite impostato</span>
                 </div>
               )}
             </div>

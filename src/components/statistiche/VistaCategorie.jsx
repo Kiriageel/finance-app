@@ -140,7 +140,7 @@ export function VistaCategorie({
                   </div>
                   <div className="text-right shrink-0 pl-3">
                     <p className="font-bold text-sm whitespace-nowrap">{formatCurrency(item.value, nascondiDati)}</p>
-                    <p className="text-xs text-zinc-400">{perc.toFixed(1)}%</p>
+                    <p className="text-xs text-zinc-400">{perc.toFixed(1).replace('.', ',')}%</p>
                   </div>
                 </button>
               );

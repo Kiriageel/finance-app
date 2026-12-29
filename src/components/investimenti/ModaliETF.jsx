@@ -126,7 +126,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
       }));
       setImporto('');
       setPrezzo('');
-      notify('Lotto PAC registrato!');
+      notify('Lotto PAC registrato');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -171,7 +171,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
 
       setQuoteVendita('');
       setNettoDesiderato('');
-      notify('Vendita ETF registrata!');
+      notify('Vendita ETF registrata');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -271,7 +271,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
             <p className="text-xs font-bold text-red-400">Registra disinvestimento / vendita</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Quote da Vendere (Max: {quoteTotali.toFixed(4)})</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Quote da vendere (Max: {quoteTotali.toFixed(4)})</label>
                 <input
                   required
                   inputMode="decimal"
@@ -282,7 +282,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                 />
               </div>
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Prezzo eseguito (€)</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Prezzo eseguito (€)</label>
                 <input
                   required
                   inputMode="decimal"
@@ -296,20 +296,20 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Accredita ricavo su conto</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Accredita ricavo su conto</label>
                 <select value={contoAccredito} onChange={e => setContoAccredito(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs">
                   <option value="">Nessun accredito conto</option>
                   {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Data esecuzione</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Data esecuzione</label>
                 <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-xs" />
               </div>
             </div>
 
             <div>
-              <label className="text-[10px] text-zinc-400 block mb-0.5">Oppure: voglio incassare netti (€)</label>
+              <label className="text-[11px] text-zinc-400 block mb-0.5">Oppure: voglio incassare netti (€)</label>
               <input
                 inputMode="decimal"
                 placeholder="Calcola le quote da vendere"
@@ -318,7 +318,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs"
               />
               {nettoRichiesto > 0 && prezzoSim > 0 && !quoteBastano && (
-                <p className="text-[10px] text-amber-400 mt-1">
+                <p className="text-[11px] text-amber-400 mt-1">
                   Le quote di {etf.simbolo} non bastano: vendendole tutte incassi {formatCurrency(simulaVendita(posizione, quoteTotali).netto, nascondiDati)} netti.
                 </p>
               )}
@@ -335,7 +335,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                 <div className="flex justify-between"><span className="text-zinc-400">Tasse stimate (26%)</span><span className="text-red-400">{formatCurrency(-simVendita.tasse, nascondiDati)}</span></div>
                 <div className="flex justify-between pt-1 border-t border-zinc-800 font-bold"><span>Netto stimato</span><span className="text-white">{formatCurrency(simVendita.netto, nascondiDati)}</span></div>
                 {simVendita.plusvalenza < 0 && (
-                  <p className="text-[10px] text-zinc-500 pt-1">
+                  <p className="text-[11px] text-zinc-500 pt-1">
                     Niente tasse. La minusvalenza di un ETF non si compensa con i guadagni di altri ETF, solo con plusvalenze su azioni, ETC o certificati entro 4 anni.
                   </p>
                 )}
@@ -353,7 +353,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                     <span className={r.tasse > 0 ? 'text-red-400' : 'text-emerald-400'}>tasse {formatCurrency(r.tasse, nascondiDati)}</span>
                   </div>
                 ))}
-                <p className="text-[10px] text-zinc-500">★ = meno tasse. Vendere da un ETF cambia i pesi del portafoglio: controlla il ribilanciamento.</p>
+                <p className="text-[11px] text-zinc-500">★ = meno tasse. Vendere da un ETF cambia i pesi del portafoglio: controlla il ribilanciamento.</p>
               </div>
             )}
 
@@ -365,7 +365,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
             </label>
 
             <button type="submit" className="w-full py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition">
-              - Registra Vendita
+              Registra vendita
             </button>
           </form>
         )}
@@ -380,7 +380,7 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
                   <div>
                     <div className="flex items-center gap-1.5">
                       <p className="font-semibold">{formatDateIT(lotto.data)}</p>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                      <span className={`text-[11px] px-1.5 py-0.2 rounded font-bold ${
                         isVendita ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'
                       }`}>
                         {isVendita ? 'Vendita' : 'Acquisto'}
@@ -450,7 +450,7 @@ export function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nas
           <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-xs text-zinc-400">
-          Versando <strong className="text-white">{nascondiDati ? '****' : pacAttuale.toFixed(0)} € / mese</strong> con il tuo storico del <strong className="text-white">{cagrReale.toFixed(1)}%</strong> annuo (al netto del 26% di tasse):
+          Versando <strong className="text-white">{nascondiDati ? '****' : pacAttuale.toFixed(0)} € / mese</strong> con il tuo storico del <strong className="text-white">{cagrReale.toFixed(1).replace('.', ',')}%</strong> annuo (al netto del 26% di tasse):
         </p>
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
           {[
@@ -503,7 +503,7 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-5 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-xl">Simulatore libero 🔮</h3>
+          <h3 className="font-bold text-xl">Simulatore libero</h3>
           <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
 
@@ -524,7 +524,7 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
 
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm">PAC Mensile (€)</span>
+            <span className="text-sm">PAC mensile (€)</span>
             <input
               type="text"
               inputMode="decimal"
@@ -545,7 +545,7 @@ export function SimulatoreFIREModal({ capitaleAttuale, pacAttuale, rendimentoIni
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span>Rendimento annuo atteso</span>
-              <span className="font-bold text-blue-400">{rendimento.toFixed(1)} %</span>
+              <span className="font-bold text-blue-400">{rendimento.toFixed(1).replace('.', ',')} %</span>
             </div>
             <input type="range" min={1} max={15} step={0.1} value={rendimento} onChange={e => setRendimento(Number(e.target.value))} className="w-full accent-blue-500" />
           </div>

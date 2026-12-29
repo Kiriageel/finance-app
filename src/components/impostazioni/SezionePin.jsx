@@ -12,7 +12,7 @@ export function SezionePin({
         const ok = await registerBiometrics(userEmail || 'utente@finance.local');
         if (ok) {
           setHasBiometrics(true);
-          notify('Face ID / Biometria attivato!');
+          notify('Face ID / Biometria attivato');
         }
       } catch (err) {
         console.error(err);
@@ -41,11 +41,11 @@ export function SezionePin({
   return (
     <>
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-bold flex items-center gap-2 text-base">
-              <Lock className="w-5 h-5 text-amber-400" />
-              Sicurezza & blocco PIN
+              <Lock className="w-5 h-5 shrink-0 text-amber-400" />
+              Blocco con PIN
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
               Proteggi l'applicazione su smartphone con un PIN numerico a 4 cifre per impedire accessi indesiderati.
@@ -60,9 +60,9 @@ export function SezionePin({
           {!hasPin ? (
             <button
               onClick={() => setShowPinModal(true)}
-              className="py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
+              className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition"
             >
-              <ShieldCheck className="w-4 h-4" /> Imposta PIN di Sicurezza
+              <ShieldCheck className="w-4 h-4" /> Imposta PIN
             </button>
           ) : (
             <>
@@ -83,7 +83,7 @@ export function SezionePin({
                   onClick={onLockNow}
                   className="py-2 px-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 text-xs font-bold ml-auto transition"
                 >
-                  🔒 Blocca Subito
+                  Blocca subito
                 </button>
               )}
             </>
@@ -103,14 +103,14 @@ export function SezionePin({
         )}
 
         {/* TOGGLE FACE ID / TOUCH ID */}
-        <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+        <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
               <ScanFace className="w-4 h-4" />
             </div>
             <div>
               <p className="text-xs font-semibold text-zinc-200">Sblocco con Face ID / Touch ID</p>
-              <p className="text-[10px] text-zinc-500">{biometricsAvailable === false && !hasBiometrics ? 'Non disponibile su questo dispositivo' : 'Accedi subito con scansione biometrica nativa'}</p>
+              <p className="text-[11px] text-zinc-500">{biometricsAvailable === false && !hasBiometrics ? 'Non disponibile su questo dispositivo' : 'Accedi subito con scansione biometrica nativa'}</p>
             </div>
           </div>
           <label className="relative inline-flex items-center cursor-pointer has-[:disabled]:opacity-40 has-[:disabled]:cursor-not-allowed">

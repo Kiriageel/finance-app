@@ -213,7 +213,7 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
         inserite += chunk.length;
       }
 
-      notify(`Importate ${inserite} transazioni${duplicati > 0 ? ` (${duplicati} già presenti, saltate)` : ''}!`);
+      notify(`Importate ${inserite} transazioni${duplicati > 0 ? ` (${duplicati} già presenti, saltate)` : ''}`);
       onImported();
       onClose();
     } catch (err) {
@@ -319,8 +319,8 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
               <div>
                 <p className="text-xs text-zinc-400 font-medium">Rilevate con successo</p>
                 <p className="text-base font-bold text-white">{righeDaImportare.length} Transazioni</p>
-                {duplicati > 0 && <p className="text-[10px] text-amber-400 mt-0.5">{duplicati} già presenti sul conto: verranno saltate</p>}
-                {senzaCategoria > 0 && <p className="text-[10px] text-zinc-500 mt-0.5">{senzaCategoria} senza categoria riconosciuta (modificabili dopo)</p>}
+                {duplicati > 0 && <p className="text-[11px] text-amber-400 mt-0.5">{duplicati} già presenti sul conto: verranno saltate</p>}
+                {senzaCategoria > 0 && <p className="text-[11px] text-zinc-500 mt-0.5">{senzaCategoria} senza categoria riconosciuta (modificabili dopo)</p>}
               </div>
               <div className="text-right">
                 <p className="text-xs text-zinc-400 font-medium">Delta totale</p>
@@ -340,12 +340,12 @@ export default function ImportCSVModal({ conti = [], categorie = [], transazioni
                       <div className="flex items-center gap-1.5">
                         <p className="font-medium text-zinc-200 truncate">{r.nota}</p>
                         {r.categoria_nome && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold shrink-0 flex items-center gap-0.5">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold shrink-0 flex items-center gap-0.5">
                             <Sparkles className="w-2.5 h-2.5" /> {r.categoria_nome}
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-zinc-500">{formatDateIT(r.data)}</p>
+                      <p className="text-[11px] text-zinc-500">{formatDateIT(r.data)}</p>
                     </div>
                     <span className={`font-bold shrink-0 ${r.importo >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                       {r.importo >= 0 ? '+' : ''}{formatCurrency(r.importo)}

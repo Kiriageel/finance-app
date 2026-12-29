@@ -64,7 +64,7 @@ export default function GraficoRisparmio({ serie, meseSelezionato, onSelezionaMe
                 title={`${new Date(y, mm - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}: ${formatCurrency(m.risparmio, nascondiDati)}`}
                 aria-label={`Apri il report di ${new Date(y, mm - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}`}
               >
-                <span className={`text-[10px] uppercase leading-none ${selezionato ? 'text-white font-bold' : 'text-zinc-500'}`}>{etichetta}</span>
+                <span className={`text-[11px] uppercase leading-none ${selezionato ? 'text-white font-bold' : 'text-zinc-500'}`}>{etichetta}</span>
               </button>
             );
           })}

@@ -24,9 +24,9 @@ export function SezioneBackup({
   async function salvaBackupSuDrive() {
     const esito = await salvaBackup(datiBackup);
     setUltimoBackupFatto(ultimoBackup());
-    if (esito === 'condiviso') notify('Backup condiviso con successo!');
-    else if (esito === 'salvato') notify('File salvato nella cartella scelta!');
-    else if (esito === 'scaricato') notify('Backup JSON esportato!');
+    if (esito === 'condiviso') notify('Backup condiviso');
+    else if (esito === 'salvato') notify('File salvato nella cartella scelta');
+    else if (esito === 'scaricato') notify('Backup JSON esportato');
   }
 
   const riepilogoCopia = useMemo(() => {

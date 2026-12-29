@@ -23,20 +23,20 @@ export function SezioneGemini({
   return (
     <>
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-lg">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <Sparkles className="w-5 h-5 text-blue-400" />
-              Google Gemini AI (Consulente Finanziario)
+              <Sparkles className="w-5 h-5 shrink-0 text-blue-400" />
+              Google Gemini
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
-              Collega la tua chiave API gratuita di Google AI Studio per attivare l'analisi intelligente della Knowledge Base e i consigli personalizzati.
+              Collega la tua chiave API gratuita di Google AI Studio per attivare i commenti ai report, il checkup e le valutazioni sul portafoglio.
             </p>
           </div>
           <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 whitespace-nowrap ${
             geminiApiKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
           }`}>
-            {geminiApiKey ? 'Collegata ✓' : 'Non configurata'}
+            {geminiApiKey ? 'Collegata' : 'Non configurata'}
           </span>
         </div>
 
@@ -46,7 +46,7 @@ export function SezioneGemini({
             <div className="relative">
               <input
                 type={showGeminiKey ? 'text' : 'password'}
-                placeholder="Incolla qui la tua API key..."
+                placeholder="Incolla qui la chiave"
                 value={geminiApiKey}
                 onChange={e => setGeminiApiKey(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white pr-20 font-mono focus:outline-none focus:border-blue-500"
@@ -54,7 +54,7 @@ export function SezioneGemini({
               <button
                 type="button"
                 onClick={() => setShowGeminiKey(!showGeminiKey)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400 hover:text-white px-2 py-1 rounded-md bg-zinc-900"
               >
                 {showGeminiKey ? 'Nascondi' : 'Mostra'}
               </button>
@@ -68,7 +68,7 @@ export function SezioneGemini({
               rel="noopener noreferrer"
               className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
             >
-              🔑 Ottieni chiave gratuita su Google AI Studio ↗
+              Ottieni la chiave gratuita su Google AI Studio
             </a>
             <button
               type="submit"

@@ -36,7 +36,7 @@ export function AddObiettivoModal({ onClose, onSaved, notify }) {
         <input required placeholder="Nome (es. Fondo emergenza, viaggio)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <input required inputMode="decimal" placeholder="Importo target (€)" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
-          {saving ? 'Creazione...' : 'Crea Obiettivo'}
+          {saving ? 'Creazione...' : 'Crea obiettivo'}
         </button>
       </form>
     </div>

@@ -24,7 +24,7 @@ export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati })
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h3 className="font-bold text-base flex items-center gap-2">
             <Target className="w-4 h-4 text-blue-500" />
-            Budget Mensile: {categoria.nome}
+            Budget mensile: {categoria.nome}
           </h3>
           <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi">
             <X className="w-5 h-5" />

@@ -22,7 +22,7 @@ export function VistaSaldi({
     <>
     <>
     {conti.length === 0 ? (
-      <p className="text-center text-zinc-500 py-10 text-sm">Nessun conto presente. Creane uno qui sotto!</p>
+      <p className="text-center text-zinc-500 py-10 text-sm">Nessun conto presente. Creane uno qui sotto.</p>
     ) : (
       // Conti come "carte" colorate nel colore scelto (redesign); si modificano in un pannello
       <div className="flex sm:grid sm:grid-cols-2 gap-3 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">

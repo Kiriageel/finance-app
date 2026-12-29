@@ -39,7 +39,7 @@ function SezioneBollette({ analisi, fc, nascondiDati }) {
           <TendenzaBolletta dati={d} fc={fc} nascondiDati={nascondiDati} />
         </div>
       ))}
-      <p className="text-[10px] text-zinc-500">Importi interi delle fatture per mese di emissione. Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
+      <p className="text-[11px] text-zinc-500">Importi interi delle fatture per mese di emissione. Il gas va confrontato con lo stesso mese dell'anno prima (stagionalità).</p>
     </div>
   );
 }
@@ -186,7 +186,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                       </div>
                     );
                   })}
-                  <p className="text-[10px] text-zinc-500">Percentuale accanto: confronto con la media dei 3 mesi precedenti.</p>
+                  <p className="text-[11px] text-zinc-500">Percentuale accanto: confronto con la media dei 3 mesi precedenti.</p>
                 </div>
               )}
 
@@ -208,7 +208,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
                     <div key={s.id} className="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-zinc-800/60 last:border-0">
                       <div className="min-w-0">
                         <p className="text-zinc-200 font-semibold truncate">{s.nota || s.categoria}</p>
-                        <p className="text-[10px] text-zinc-500">{formatDateIT(s.data)}{s.nota ? ` · ${s.categoria}` : ''}</p>
+                        <p className="text-[11px] text-zinc-500">{formatDateIT(s.data)}{s.nota ? ` · ${s.categoria}` : ''}</p>
                       </div>
                       <strong className="text-white shrink-0 tabular-nums">{fc(s.importo)}</strong>
                     </div>

@@ -163,7 +163,7 @@ export default function ContiTab({
       assertOk(await supabase.from('conti').insert({ nome: nome.trim(), saldo_iniziale: s }));
       setNome('');
       setSaldo('');
-      notify('Conto aggiunto!');
+      notify('Conto aggiunto');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -180,7 +180,7 @@ export default function ContiTab({
         saldo_iniziale: s
       }).eq('id', id));
       setEditingId(null);
-      notify('Conto aggiornato!');
+      notify('Conto aggiornato');
       onRefresh();
     } catch (err) {
       notify(err.message, 'error');

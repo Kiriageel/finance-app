@@ -174,10 +174,10 @@ RISPONDI ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo, se
   "giudizio": "Eccellente (A+)",
   "sintesi": "Breve commento narrativo chiaro e autorevole da private banker (massimo 3 frasi) sulla solidità complessiva.",
   "pilastri": [
-    { "label": "Sostenibilità Mutuo (DTI)", "status": "Ottimo", "ok": true, "dettaglio": "Descrizione chiara del rapporto rata/reddito..." },
-    { "label": "Cuscinetto Fondo Emergenza", "status": "Eccellente", "ok": true, "dettaglio": "Descrizione dell'autonomia garantita..." },
-    { "label": "Tasso di Risparmio & PAC", "status": "Superiore al Target", "ok": true, "dettaglio": "Descrizione della capacità di accumulazione..." },
-    { "label": "Diversificazione Patrimonio", "status": "Bilanciato", "ok": true, "dettaglio": "Descrizione dell'asset allocation..." }
+    { "label": "Sostenibilità del mutuo", "status": "Ottimo", "ok": true, "dettaglio": "Descrizione chiara del rapporto rata/reddito..." },
+    { "label": "Fondo di emergenza", "status": "Eccellente", "ok": true, "dettaglio": "Descrizione dell'autonomia garantita..." },
+    { "label": "Tasso di risparmio", "status": "Sopra l'obiettivo", "ok": true, "dettaglio": "Descrizione della capacità di accumulazione..." },
+    { "label": "Diversificazione del patrimonio", "status": "Bilanciato", "ok": true, "dettaglio": "Descrizione dell'asset allocation..." }
   ],
   "consigliPratici": [
     "Primo consiglio strategico e concreto su misura...",

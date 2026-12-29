@@ -131,7 +131,7 @@ export function VistaFlusso({
                   <span className={`inline-block text-[11px] font-semibold mt-0.5 px-2 py-0.5 rounded-full ${
                     m.savingRate >= 20 ? 'bg-emerald-500/15 text-emerald-400' : m.savingRate >= 0 ? 'bg-blue-500/15 text-blue-400' : 'bg-red-500/15 text-red-400'
                   }`}>
-                    {m.savingRate >= 0 ? '+' : ''}{m.savingRate.toFixed(1)}% Saving
+                    {m.savingRate >= 0 ? '+' : ''}{m.savingRate.toFixed(1).replace('.', ',')}% risparmio
                   </span>
                 )}
               </div>

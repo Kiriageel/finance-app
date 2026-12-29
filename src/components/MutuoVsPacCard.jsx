@@ -78,7 +78,7 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
 
       <div className="grid grid-cols-2 gap-3">
         <label className="min-w-0">
-          <span className="text-[10px] text-zinc-400 block mb-1 font-medium">PAC mensile (€){pac === null && pacReale > 0 ? ' · dalle automazioni' : ''}</span>
+          <span className="text-[11px] text-zinc-400 block mb-1 font-medium">PAC mensile (€){pac === null && pacReale > 0 ? ' · dalle automazioni' : ''}</span>
           <input
             type="text"
             inputMode="decimal"
@@ -89,7 +89,7 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
           />
         </label>
         <label className="min-w-0">
-          <span className="text-[10px] text-zinc-400 block mb-1 font-medium">Rendimento ETF atteso (% annuo)</span>
+          <span className="text-[11px] text-zinc-400 block mb-1 font-medium">Rendimento ETF atteso (% annuo)</span>
           <input
             type="text"
             inputMode="decimal"
@@ -116,9 +116,9 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
               <div key={chiave} className={`p-3 rounded-2xl border ${risultato.conviene === chiave ? 'bg-purple-500/10 border-purple-500/40' : 'bg-zinc-900 border-zinc-800'}`}>
                 <span className="text-[11px] font-bold text-zinc-400">{titolo}</span>
                 <p className="text-lg font-black text-white mt-0.5">{formatCurrency(s.netto, nascondiDati)}</p>
-                <p className="text-[10px] text-zinc-500">investiti a {meseAnno(risultato.mesi)}, al netto delle tasse</p>
-                <p className="text-[10px] text-zinc-400 mt-1.5">Interessi alla banca: {formatCurrency(s.interessi, nascondiDati)}</p>
-                <p className="text-[10px] text-zinc-500 mt-0.5">{nota}</p>
+                <p className="text-[11px] text-zinc-500">investiti a {meseAnno(risultato.mesi)}, al netto delle tasse</p>
+                <p className="text-[11px] text-zinc-400 mt-1.5">Interessi alla banca: {formatCurrency(s.interessi, nascondiDati)}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">{nota}</p>
               </div>
             ))}
           </div>
@@ -130,11 +130,11 @@ export default function MutuoVsPacCard({ calcoloMutuo, mutuoConfig, divisioneMut
           </p>
           {risultato.pareggio !== null && (
             <p className="text-[11px] text-zinc-400">
-              Punto di pareggio: il PAC conviene se l'ETF rende in media più del <strong className="text-white">{risultato.pareggio.toFixed(2)}%</strong> l'anno.
-              Anticipare il mutuo invece "rende" un {tanNetto.toFixed(2)}% certo{conDetrazione ? ' (il TAN al netto della detrazione)' : ''}.
+              Punto di pareggio: il PAC conviene se l'ETF rende in media più del <strong className="text-white">{risultato.pareggio.toFixed(2).replace('.', ',')}%</strong> l'anno.
+              Anticipare il mutuo invece "rende" un {tanNetto.toFixed(2).replace('.', ',')}% certo{conDetrazione ? ' (il TAN al netto della detrazione)' : ''}.
             </p>
           )}
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             Stima: il rendimento degli ETF non è garantito e varia di anno in anno, mentre anticipare il mutuo è un risparmio certo e riduce il rischio.
             {parte.diviso && ' Con il mutuo diviso il calcolo usa le tue rate e il valore attuale della tua parte.'} Non è consulenza finanziaria.
           </p>

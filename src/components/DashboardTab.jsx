@@ -259,7 +259,7 @@ export default function DashboardTab({
         }]
       });
       onPatch(patch);
-      notify(inCoda ? 'Duplicata offline: verrà sincronizzata appena torna la rete.' : 'Transazione duplicata a oggi!');
+      notify(inCoda ? 'Duplicata offline: verrà sincronizzata appena torna la rete.' : 'Transazione duplicata a oggi');
     } catch (err) {
       notify(err.message || 'Errore durante la duplicazione', 'error');
     }
@@ -579,7 +579,7 @@ export default function DashboardTab({
           onSaved={(patch) => {
             setEditTx(null);
             onPatch(patch);
-            notify('Transazione aggiornata!');
+            notify('Transazione aggiornata');
           }}
           notify={notify}
         />

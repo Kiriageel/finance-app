@@ -2,10 +2,7 @@
 import React from 'react';
 
 // Importo arrotondato all'euro (tessere della composizione: lo spazio su iPhone è poco)
-export function formatEuroIntero(val, hidden = false) {
-  if (hidden) return '**** €';
-  return Math.round(Number(val) || 0).toLocaleString('it-IT') + ' €';
-}
+export { formatEuroIntero } from '../../utils/format';
 
 // Anello di avanzamento (obiettivi): SVG puro, percentuale al centro
 export function Anello({ perc, colore, size = 44, spessore = 5 }) {

@@ -160,7 +160,7 @@ export function VistaPatrimonio({
                 <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
                   <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Liquidità conti</span>
-                    <span className="font-bold text-blue-400">{percLiq.toFixed(1)}%</span>
+                    <span className="font-bold text-blue-400">{percLiq.toFixed(1).replace('.', ',')}%</span>
                   </div>
                   <p className="text-sm font-bold text-white">{formatCurrency(totLiquidita, nascondiDati)}</p>
                 </div>
@@ -168,7 +168,7 @@ export function VistaPatrimonio({
                 <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
                   <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Finanza (ETF)</span>
-                    <span className="font-bold text-emerald-400">{percETF.toFixed(1)}%</span>
+                    <span className="font-bold text-emerald-400">{percETF.toFixed(1).replace('.', ',')}%</span>
                   </div>
                   <p className="text-sm font-bold text-white">{formatCurrency(totETF, nascondiDati)}</p>
                 </div>
@@ -176,7 +176,7 @@ export function VistaPatrimonio({
                 <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
                   <div className="flex items-center justify-between text-zinc-400 text-[11px] mb-1">
                     <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-500"></span> Collezionismo</span>
-                    <span className="font-bold text-purple-400">{percFisici.toFixed(1)}%</span>
+                    <span className="font-bold text-purple-400">{percFisici.toFixed(1).replace('.', ',')}%</span>
                   </div>
                   <p className="text-sm font-bold text-white">{formatCurrency(totFisici, nascondiDati)}</p>
                 </div>

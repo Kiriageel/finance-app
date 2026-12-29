@@ -48,7 +48,7 @@ export function VistaMutuo({
 
     const debitoResiduoOggi = Math.max(0, debito);
     const rateRimanentiAttuali = Math.max(1, totRateIniziali - mesiTrascorsi);
-    const anniRimanentiAttuali = (rateRimanentiAttuali / 12).toFixed(1);
+    const anniRimanentiAttuali = (rateRimanentiAttuali / 12).toFixed(1).replace('.', ',');
     const interessiFuturiAttuali = Math.max(0, (rateRimanentiAttuali * R) - debitoResiduoOggi);
 
     if (E <= 0 || E >= debitoResiduoOggi) {
@@ -85,7 +85,7 @@ export function VistaMutuo({
     }
     const n_nuovo = -Math.log(1 - (i * D_nuovo) / R) / Math.log(1 + i);
     const rateRisparmiate = Math.max(0, Math.round(rateRimanentiAttuali - n_nuovo));
-    const anniRisparmiati = (rateRisparmiate / 12).toFixed(1);
+    const anniRisparmiati = (rateRisparmiate / 12).toFixed(1).replace('.', ',');
     const interessiFuturiNuoviDurata = Math.max(0, (n_nuovo * R) - D_nuovo);
     const interessiRisparmiatiDurata = Math.max(0, Math.round(interessiFuturiAttuali - interessiFuturiNuoviDurata));
 
@@ -120,7 +120,7 @@ export function VistaMutuo({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
         <div>
           <h3 className="font-bold text-lg text-white flex items-center gap-2">
-            <Home className="w-5 h-5 text-amber-400" />
+            <Home className="w-5 h-5 shrink-0 text-amber-400" />
             Calcolatore rimborso anticipato mutuo
           </h3>
           <p className="text-xs text-zinc-400 mt-0.5">
@@ -143,22 +143,22 @@ export function VistaMutuo({
           <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
             <span className="text-[11px] text-zinc-500 font-bold">Debito residuo oggi</span>
             <p className="text-base font-extrabold text-white mt-0.5">{formatCurrency(calcoloMutuo.debitoResiduoOggi, nascondiDati)}</p>
-            <span className="text-[10px] text-zinc-500">Iniziale: {formatCurrency(calcoloMutuo.capIniziale, nascondiDati)}</span>
+            <span className="text-[11px] text-zinc-500">Iniziale: {formatCurrency(calcoloMutuo.capIniziale, nascondiDati)}</span>
           </div>
           <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
             <span className="text-[11px] text-zinc-500 font-bold">Durata residua</span>
-            <p className="text-base font-extrabold text-amber-400 mt-0.5">~{calcoloMutuo.anniRimanentiAttuali} Anni</p>
-            <span className="text-[10px] text-zinc-500">{calcoloMutuo.rateRimanentiAttuali} rate rimaste</span>
+            <p className="text-base font-extrabold text-amber-400 mt-0.5">~{calcoloMutuo.anniRimanentiAttuali} anni</p>
+            <span className="text-[11px] text-zinc-500">{calcoloMutuo.rateRimanentiAttuali} rate rimaste</span>
           </div>
           <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
             <span className="text-[11px] text-zinc-500 font-bold">Capitale restituito</span>
             <p className="text-base font-extrabold text-emerald-400 mt-0.5">{formatCurrency(calcoloMutuo.capitaleGiaRimborsato, nascondiDati)}</p>
-            <span className="text-[10px] text-zinc-500">{calcoloMutuo.mesiTrascorsi} rate già pagate</span>
+            <span className="text-[11px] text-zinc-500">{calcoloMutuo.mesiTrascorsi} rate già pagate</span>
           </div>
           <div className="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80">
             <span className="text-[11px] text-zinc-500 font-bold">Interessi già versati</span>
             <p className="text-base font-extrabold text-zinc-300 mt-0.5">{formatCurrency(calcoloMutuo.interessiGiaPagati, nascondiDati)}</p>
-            <span className="text-[10px] text-zinc-500">Alla banca</span>
+            <span className="text-[11px] text-zinc-500">Alla banca</span>
           </div>
         </div>
       )}
@@ -175,14 +175,14 @@ export function VistaMutuo({
       <div className="p-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl space-y-3 overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-zinc-300 block">
-            Dati del Contratto di Mutuo (Configurabili)
+            Dati del contratto di mutuo
           </span>
-          <span className="text-[10px] text-zinc-500">I dati si aggiornano automaticamente</span>
+          <span className="text-[11px] text-zinc-500">I dati si aggiornano automaticamente</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 overflow-hidden">
           <div className="min-w-0 overflow-hidden">
-            <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Capitale iniziale finanziato (€)</label>
+            <label className="text-[11px] text-zinc-400 block mb-1 font-medium">Capitale iniziale finanziato (€)</label>
             <input
               type="text"
               value={mutuoConfig.capitaleIniziale || '140000'}
@@ -192,7 +192,7 @@ export function VistaMutuo({
           </div>
 
           <div className="min-w-0 overflow-hidden">
-            <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Data di stipula alla firma</label>
+            <label className="text-[11px] text-zinc-400 block mb-1 font-medium">Data di stipula alla firma</label>
             <input
               type="date"
               value={mutuoConfig.dataStipula || '2025-04-28'}
@@ -202,7 +202,7 @@ export function VistaMutuo({
           </div>
 
           <div className="min-w-0 overflow-hidden">
-            <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Rata mensile attuale (€)</label>
+            <label className="text-[11px] text-zinc-400 block mb-1 font-medium">Rata mensile attuale (€)</label>
             <input
               type="text"
               value={mutuoConfig.rataAttuale || '567.50'}
@@ -212,7 +212,7 @@ export function VistaMutuo({
           </div>
 
           <div className="min-w-0 overflow-hidden">
-            <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Durata iniziale alla firma (anni)</label>
+            <label className="text-[11px] text-zinc-400 block mb-1 font-medium">Durata iniziale alla firma (anni)</label>
             <input
               type="text"
               value={mutuoConfig.durataAnni || '30'}
@@ -222,7 +222,7 @@ export function VistaMutuo({
           </div>
 
           <div className="min-w-0 sm:col-span-2 md:col-span-1 overflow-hidden">
-            <label className="text-[10px] text-zinc-400 block mb-1 font-medium">Tasso di interesse (% TAN/TAEG)</label>
+            <label className="text-[11px] text-zinc-400 block mb-1 font-medium">Tasso di interesse (% TAN/TAEG)</label>
             <input
               type="text"
               value={mutuoConfig.tan || '2.83'}
@@ -276,7 +276,7 @@ export function VistaMutuo({
               onClick={() => setOpzioneRiduzione('durata')}
               className={`py-1.5 rounded-lg transition ${opzioneRiduzione === 'durata' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'}`}
             >
-              Riduci Anni (Durata)
+              Riduci gli anni
             </button>
             <button
               type="button"
@@ -304,16 +304,16 @@ export function VistaMutuo({
                   <p className="text-2xl font-black text-emerald-300 mt-0.5">
                     {formatCurrency(calcoloMutuo.interessiRisparmiatiDurata, nascondiDati)}
                   </p>
-                  <p className="text-[10px] text-zinc-400 mt-1">Interessi che non dovrai mai più pagare</p>
+                  <p className="text-[11px] text-zinc-400 mt-1">Interessi che non dovrai mai più pagare</p>
                 </div>
 
                 <div className="p-3.5 bg-blue-500/10 border border-blue-500/25 rounded-2xl">
                   <span className="text-[11px] font-bold text-blue-400">Tempo risparmiato</span>
                   <p className="text-2xl font-black text-blue-300 mt-0.5">
-                    {calcoloMutuo.anniRisparmiati} Anni
+                    {calcoloMutuo.anniRisparmiati} anni
                   </p>
-                  <p className="text-[10px] text-zinc-400 mt-1">
-                    Estinzione anticipata di ben {calcoloMutuo.rateRisparmiate} mesi di rate!
+                  <p className="text-[11px] text-zinc-400 mt-1">
+                    Finisci di pagare {calcoloMutuo.rateRisparmiate} mesi prima
                   </p>
                 </div>
               </div>
@@ -324,7 +324,7 @@ export function VistaMutuo({
                   <p className="text-2xl font-black text-emerald-300 mt-0.5">
                     {calcoloMutuo.R_nuova} € / mese
                   </p>
-                  <p className="text-[10px] text-emerald-400 font-semibold mt-1">
+                  <p className="text-[11px] text-emerald-400 font-semibold mt-1">
                     Risparmi {calcoloMutuo.risparmioRataMensile} € ogni singolo mese!
                   </p>
                 </div>
@@ -334,7 +334,7 @@ export function VistaMutuo({
                   <p className="text-2xl font-black text-blue-300 mt-0.5">
                     {formatCurrency(calcoloMutuo.interessiRisparmiatiRata, nascondiDati)}
                   </p>
-                  <p className="text-[10px] text-zinc-400 mt-1">Mantenendo la scadenza invariata</p>
+                  <p className="text-[11px] text-zinc-400 mt-1">Mantenendo la scadenza invariata</p>
                 </div>
               </div>
             )}

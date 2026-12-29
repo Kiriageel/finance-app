@@ -76,7 +76,7 @@ export function VistaRiepilogo({
     <BolletteStatisticheCard bollette={bollette} nascondiDati={nascondiDati} />
 
     {/* CARD FINANCIAL HEALTH SCORE (POWERED BY GEMINI AI WEALTH ADVISOR) */}
-    <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
@@ -89,7 +89,7 @@ export function VistaRiepilogo({
                 {aiCheckup ? aiCheckup.giudizio : healthScore.giudizio}
               </span>
               {aiCheckup && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-bold hidden sm:inline">
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-bold hidden sm:inline">
                   Gemini AI
                 </span>
               )}
@@ -144,7 +144,7 @@ export function VistaRiepilogo({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1 mb-1">
                   <p className="font-bold text-zinc-200 group-hover:text-blue-300 transition text-xs">{c.label}</p>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
                     c.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
                   }`}>
                     {c.status}

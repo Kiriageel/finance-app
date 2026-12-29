@@ -53,7 +53,7 @@ export default function BolletteStatisticheCard({ bollette = [], nascondiDati })
                 </div>
               ))}
             </div>
-            <div className="flex gap-1 text-[10px] text-zinc-500" aria-hidden="true">
+            <div className="flex gap-1 text-[11px] text-zinc-500" aria-hidden="true">
               {d.mesi.map(m => <span key={m.mese} className="flex-1 text-center uppercase">{iniziale(m.mese)}</span>)}
             </div>
             <TendenzaBolletta dati={d} fc={fc} nascondiDati={nascondiDati} />
@@ -61,7 +61,7 @@ export default function BolletteStatisticheCard({ bollette = [], nascondiDati })
         );
       })}
 
-      <p className="text-[10px] text-zinc-500">
+      <p className="text-[11px] text-zinc-500">
         Fatture per mese di emissione (importi interi). {analisi.totale.variazione12 === null
           ? 'Il confronto con i 12 mesi precedenti comparirà quando ci sarà abbastanza storico.'
           : 'Percentuale: confronto con i 12 mesi precedenti.'}

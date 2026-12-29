@@ -109,6 +109,7 @@ Le schede restano "guscio": stato (che sopravvive al cambio di vista) e azioni; 
 ## Preferenze dell'utente
 - **Costo zero**: nessun servizio a pagamento o con fatturazione attiva, neanche pochi centesimi. Se una funzione non ha un piano gratuito sufficiente, dillo subito e proponi solo alternative gratuite.
 - **Fluidità prima dell'estetica**: animazioni brevi come quelle esistenti, nessun effetto decorativo in più.
+- **Dettagli di stile**: importi solo con `formatCurrency`/`formatEuroIntero` (punto delle migliaia, € mai a capo), decimali con la virgola, solo iniziale maiuscola nelle etichette, niente emoji né punti esclamativi nell'interfaccia, testo mai sotto 11px, pulsante principale sempre indaco (`bg-blue-600`).
 - **Stile attuale confermato** (neutri quasi grigi + lavanda, colore con significato): interfacce colorate e "piene", non piatte. Solo ritocchi dentro questo stile; niente redesign se non lo chiede l'utente.
 - **Flusso**: branch → push → l'utente prova l'anteprima Vercel da iPhone → merge su `main` solo con un ok esplicito per quel branch → cancella il branch unito, in locale e sul remoto. Chiudi ogni consegna con il link di anteprima e le azioni manuali (SQL su Supabase, variabili su Vercel).
 
