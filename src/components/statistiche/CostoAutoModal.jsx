@@ -16,7 +16,7 @@ function Campo({ nome, valore, segnaposto, nascosto, onSalva }) {
       <input
         key={`${valore}${nascosto}`} type="text" inputMode="decimal" defaultValue={nascosto ? '' : valore} placeholder={nascosto ? 'Nascosto' : segnaposto} disabled={nascosto}
         onBlur={e => { if (e.target.value !== valore) onSalva(e.target.value); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-        className="w-full h-11 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 text-base text-white"
+        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
       />
     </label>
   );
@@ -97,7 +97,7 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
               <span className="block">Acquistata il</span>
               <input
                 type="date" value={config.data || r?.data || ''} onChange={e => salva('data', e.target.value || null)}
-                className="w-full h-11 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 text-base text-white"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
               />
             </label>
             <Campo nome="Valore di oggi (€)" valore={testo(config.valore)} segnaposto="Facoltativo" nascosto={nascondiDati} onSalva={v => salvaNumero('valore', v)} />

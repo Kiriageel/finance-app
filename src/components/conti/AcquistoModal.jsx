@@ -54,14 +54,14 @@ export default function AcquistoModal({ serie, cuscinetto, nomeConto, nascondiDa
             <span className="block">Quanto costa (€)</span>
             <input
               type="text" inputMode="decimal" autoFocus value={testo} onChange={ev => setTesto(ev.target.value)} placeholder="1.200"
-              className="w-full h-12 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 text-base text-white"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[11px] text-base text-white"
             />
           </label>
           <label className="text-xs text-zinc-400 space-y-1.5 min-w-0">
             <span className="block">Quando</span>
             <input
               type="date" value={quando} min={giornoISO(fra(0))} max={giornoISO(fra(MAX_ATTESA))} onChange={ev => setQuando(ev.target.value)}
-              className="w-full h-12 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 text-base text-white"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[11px] text-base text-white"
             />
           </label>
         </div>
