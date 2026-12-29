@@ -1,20 +1,21 @@
 // Costo dell'auto al mese e al chilometro (utils/costoAuto.js). Caricato con lazy da Analisi → Riepilogo.
 import { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { Loader2, Sparkles, X } from 'lucide-react';
 import ManigliaFoglio from '../ManigliaFoglio';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, formatEuroIntero } from '../../utils/format';
 import { leggiEuro } from '../../utils/acquisto';
 import { salvaImpostazione } from '../../utils/impostazioni';
-import { calcolaCostoAuto, CHIAVE_AUTO, leggiConfigAuto } from '../../utils/costoAuto';
+import { calcolaCostoAuto, CHIAVE_AUTO, kmAuto, leggiConfigAuto } from '../../utils/costoAuto';
+import { datiMancanti, linkAnnunci, stimaDaAggiornare, stimaValoreAuto } from '../../utils/valoreAuto';
 
 const COLORI = { svalutazione: '#ABA9FF', carburante: '#FFB06B', annuali: '#6AA2FF', manutenzione: '#4FC7AC', altro: '#8A91A5' };
 
-function Campo({ nome, valore, segnaposto, nascosto, onSalva }) {
+function Campo({ nome, valore, segnaposto, nascosto = false, testuale = false, onSalva }) {
   return (
     <label className="text-xs text-zinc-400 space-y-1.5 min-w-0">
       <span className="block">{nome}</span>
       <input
-        key={`${valore}${nascosto}`} type="text" inputMode="decimal" defaultValue={nascosto ? '' : valore} placeholder={nascosto ? 'Nascosto' : segnaposto} disabled={nascosto}
+        key={`${valore}${nascosto}`} type="text" inputMode={testuale ? 'text' : 'decimal'} defaultValue={nascosto ? '' : valore} placeholder={nascosto ? 'Nascosto' : segnaposto} disabled={nascosto}
         onBlur={e => { if (e.target.value !== valore) onSalva(e.target.value); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
       />
@@ -22,8 +23,10 @@ function Campo({ nome, valore, segnaposto, nascosto, onSalva }) {
   );
 }
 
-export default function CostoAutoModal({ transazioni, categorie, nascondiDati, onClose }) {
+export default function CostoAutoModal({ transazioni, categorie, nascondiDati, notify, onClose }) {
   const [config, setConfig] = useState(() => leggiConfigAuto(localStorage.getItem(CHIAVE_AUTO)));
+  const [caricamento, setCaricamento] = useState(false);
+  const [apriDati] = useState(() => !config.modello); // solo la prima volta, poi resta come la lascia l'utente
   const r = useMemo(() => calcolaCostoAuto({ transazioni, categorie, config }), [transazioni, categorie, config]);
 
   useEffect(() => {
@@ -33,9 +36,19 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
   }, [onClose]);
 
   const fc = v => formatCurrency(v, nascondiDati);
+  const km = kmAuto(config);
+  const stima = r?.daStima ? config.stima : null;
+  const mancanti = datiMancanti(config, r);
+  const haChiave = Boolean(localStorage.getItem('finance_app_gemini_api_key'));
+
   function salva(campo, valore) {
-    const next = { ...config };
-    if (valore === null) delete next[campo]; else next[campo] = valore;
+    aggiorna({ [campo]: valore });
+  }
+  // Riparte dai dati salvati: mentre Gemini risponde l'utente può aver cambiato altri campi
+  function aggiorna(modifiche) {
+    const config = leggiConfigAuto(localStorage.getItem(CHIAVE_AUTO));
+    const next = { ...config, ...modifiche };
+    for (const k of Object.keys(next)) if (next[k] === null) delete next[k];
     if (JSON.stringify(next) === JSON.stringify(config)) return;
     setConfig(next);
     salvaImpostazione(CHIAVE_AUTO, JSON.stringify(next));
@@ -45,7 +58,25 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
     const v = leggiEuro(testo);
     if (Number.isFinite(v)) salva(campo, v);
   }
-  const testo = v => (v === undefined || v === null ? '' : String(v).replace('.', ','));
+  function salvaAnno(testo) {
+    const v = Number(testo.trim());
+    if (!testo.trim()) salva('anno', null);
+    else if (Number.isInteger(v) && v >= 1950 && v <= new Date().getFullYear()) salva('anno', v);
+    else notify('Scrivi l\'anno con quattro cifre, per esempio 2021', 'error');
+  }
+  async function chiediStima() {
+    if (!navigator.onLine) return notify('Serve la connessione per la stima.', 'error');
+    setCaricamento(true);
+    try {
+      const nuova = await stimaValoreAuto(config, r);
+      aggiorna({ stima: nuova, valore: null });
+    } catch (err) {
+      notify(err.message || 'Stima non riuscita', 'error');
+    } finally {
+      setCaricamento(false);
+    }
+  }
+  const testo = v => (v === undefined || v === null ? '' : Number(v).toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 2 }));
   const uscite = categorie.filter(c => !c.is_entrata);
 
   return (
@@ -80,19 +111,68 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
                 </li>
               ))}
             </ul>
-            {(r.pocoStorico || r.senzaAssicurazione) && (
+            {(r.pocoStorico || r.senzaAssicurazione || r.senzaCarburante) && (
               <p className="text-xs text-zinc-400">
                 {r.pocoStorico && 'Hai l\'auto da meno di sei mesi: il costo si assesterà col tempo. '}
+                {r.senzaCarburante && 'Non trovo rifornimenti, quindi il costo reale è più alto: scrivi "Benzina" nella nota quando li registri. '}
                 {r.senzaAssicurazione && 'Non trovo assicurazione o bollo: scrivilo nella nota del pagamento, per esempio "Assicurazione auto".'}
               </p>
             )}
           </>
         )}
 
-        <details className="group border-t border-zinc-800 pt-4" open={!r}>
+        {r && (
+          <section className="border-t border-zinc-800 pt-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-white">Valore di oggi</h4>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  {r.valoreNoto ? 'Indicato da te' : stima
+                    ? `Stima di Gemini del ${new Date(stima.data).toLocaleDateString('it-IT')}`
+                    : 'Calcolato al 15% l\'anno in meno'}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="cifra text-xl font-bold text-white whitespace-nowrap">{formatEuroIntero(r.valore, nascondiDati)}</p>
+                {stima && <p className="text-[11px] text-zinc-500">tra {formatEuroIntero(stima.minimo, nascondiDati)} e {formatEuroIntero(stima.massimo, nascondiDati)}</p>}
+              </div>
+            </div>
+            {stima && (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {stima.proiezione.map(p => (
+                    <div key={p.anni} className="bg-zinc-950 rounded-xl px-2 py-2.5 text-center">
+                      <p className="text-[11px] text-zinc-400">Tra {p.anni} {p.anni === 1 ? 'anno' : 'anni'}</p>
+                      <p className="text-sm font-bold text-white mt-0.5">{formatEuroIntero(p.valore, nascondiDati)}</p>
+                    </div>
+                  ))}
+                </div>
+                {stima.commento && !nascondiDati && <p className="text-xs text-zinc-300">{stima.commento}</p>}
+                {stimaDaAggiornare(config, r) && <p className="text-xs text-amber-300">I dati sono cambiati o la stima ha più di sei mesi: conviene aggiornarla.</p>}
+              </>
+            )}
+            <button
+              type="button" onClick={chiediStima} disabled={caricamento || !haChiave || mancanti.length > 0}
+              className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors"
+            >
+              {caricamento ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {caricamento ? 'Gemini sta valutando…' : config.stima ? 'Aggiorna la stima' : 'Stima il valore con Gemini'}
+            </button>
+            <p className="text-[11px] text-zinc-500">
+              {!haChiave ? 'Configura la chiave Gemini in Altro per attivare la stima.'
+                : mancanti.length > 0 ? `Per la stima mancano: ${mancanti.join(', ')}.`
+                : <>Gemini riceve solo i dati dell'auto e non vede gli annunci del momento. <a href={linkAnnunci(config)} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-semibold">Confronta con gli annunci</a></>}
+            </p>
+          </section>
+        )}
+
+        <details className="group border-t border-zinc-800 pt-4" open={apriDati}>
           <summary className="text-sm font-semibold text-blue-400 cursor-pointer min-h-[32px]">Dati dell'auto</summary>
           <div className="grid grid-cols-2 gap-3 mt-3">
-            <Campo nome="Prezzo pagato (€)" valore={testo(config.prezzo ?? r?.prezzo)} segnaposto="Prezzo" nascosto={nascondiDati} onSalva={v => salvaNumero('prezzo', v)} />
+            <div className="col-span-2">
+              <Campo nome="Modello e versione" valore={config.modello || ''} segnaposto="Es. Fiat Panda 1.0 Hybrid" testuale onSalva={v => salva('modello', v.trim().slice(0, 80) || null)} />
+            </div>
+            <Campo nome="Immatricolata nel" valore={config.anno ? String(config.anno) : ''} segnaposto="Anno" onSalva={salvaAnno} />
             <label className="text-xs text-zinc-400 space-y-1.5 min-w-0">
               <span className="block">Acquistata il</span>
               <input
@@ -100,11 +180,18 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
               />
             </label>
-            <Campo nome="Valore di oggi (€)" valore={testo(config.valore)} segnaposto="Facoltativo" nascosto={nascondiDati} onSalva={v => salvaNumero('valore', v)} />
-            <Campo nome="Km fatti da allora" valore={testo(config.km)} segnaposto="Facoltativo" onSalva={v => salvaNumero('km', v)} />
+            <Campo nome="Km all'acquisto" valore={testo(config.kmAcquisto)} segnaposto="0 se nuova" onSalva={v => salvaNumero('kmAcquisto', v)} />
+            <Campo nome="Km di oggi" valore={testo(km.attuali || undefined)} segnaposto="Es. 45.000" onSalva={v => salvaNumero('kmAttuali', v)} />
+            <Campo nome="Prezzo pagato (€)" valore={testo(config.prezzo ?? r?.prezzo)} segnaposto="Prezzo" nascosto={nascondiDati} onSalva={v => salvaNumero('prezzo', v)} />
+            <Campo nome="Valore di oggi (€)" valore={testo(config.valore)} segnaposto={stima ? 'Usa la stima' : 'Facoltativo'} nascosto={nascondiDati} onSalva={v => salvaNumero('valore', v)} />
           </div>
-          <p className="text-xs text-zinc-400 mt-4 mb-2">Categorie da contare</p>
-          <div className="flex flex-wrap gap-2">
+          {km.acquisto !== null && km.attuali > 0 && km.attuali < km.acquisto && <p className="text-xs text-amber-300 mt-3">I km di oggi sono meno di quelli all'acquisto.</p>}
+          <p className="text-[11px] text-zinc-500 mt-3">Se scrivi tu il valore di oggi, vale al posto della stima.</p>
+        </details>
+
+        <details className="border-t border-zinc-800 pt-4">
+          <summary className="text-sm font-semibold text-blue-400 cursor-pointer min-h-[32px]">Categorie da contare</summary>
+          <div className="flex flex-wrap gap-2 mt-3">
             {uscite.map(c => {
               const attive = r?.categorie || config.categorie || [];
               const attiva = attive.includes(c.id);
@@ -117,9 +204,7 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, o
               );
             })}
           </div>
-          <p className="text-[11px] text-zinc-500 mt-4">
-            Benzina, tagliandi e assicurazione auto si riconoscono dalla nota anche nelle altre categorie. Senza il valore di oggi la perdita è stimata al 15% l'anno.
-          </p>
+          <p className="text-[11px] text-zinc-500 mt-4">Benzina, tagliandi e assicurazione auto si riconoscono dalla nota anche nelle altre categorie.</p>
         </details>
       </div>
     </div>
