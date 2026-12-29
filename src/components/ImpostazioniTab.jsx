@@ -88,7 +88,7 @@ export default function ImpostazioniTab({
     setShowPinModal(false);
     setPinValue('');
     setPinConfirm('');
-    notify('PIN di sicurezza attivato con successo!');
+    notify('PIN di sicurezza attivato');
   }
 
   // Backup: contenuto e salvataggio in utils/backup.js (condivisi con il promemoria mensile)
@@ -128,7 +128,7 @@ export default function ImpostazioniTab({
     a.download = `Transazioni_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('Transazioni esportate in CSV per Excel!');
+    notify('Transazioni esportate in CSV per Excel');
   }
 
   function esportaPortafoglioCSV() {
@@ -176,7 +176,7 @@ export default function ImpostazioniTab({
     a.download = `Portafoglio_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify('Portafoglio esportato in CSV per Excel!');
+    notify('Portafoglio esportato in CSV per Excel');
   }
 
   // Copia dei dati di prima dell'ultimo ripristino (salvata sul dispositivo) per poter tornare indietro
@@ -295,7 +295,7 @@ export default function ImpostazioniTab({
               <div>
                 <h3 className="font-bold flex items-center gap-2 text-base text-white">
                   <FileUp className="w-5 h-5 text-blue-400" />
-                  Importazione Estratto Conto (CSV)
+                  Importa estratto conto (CSV)
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
                   Importa in blocco le spese e gli accrediti dal file CSV della tua banca (Revolut, BPM, Fineco, Intesa).

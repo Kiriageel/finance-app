@@ -166,7 +166,7 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
                 <p className="text-[11px] text-zinc-400 mt-1">
                   Versati {euro(r.versato)} + rendimento {euro(r.rendimento)} · se lo riscattassi tutto: <strong className="text-zinc-200">{euro(r.nettoRiscatto)} netti</strong> (23%)
                 </p>
-                <p className="text-[10px] text-zinc-500">≈ {euro(r.valoreOggi)} in euro di oggi</p>
+                <p className="text-[11px] text-zinc-500">≈ {euro(r.valoreOggi)} in euro di oggi</p>
               </div>
             ))}
           </div>
@@ -183,15 +183,15 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
             <div className="p-2.5 rounded-xl bg-zinc-950/60">
               <p className="text-[11px] text-zinc-400">Subito, in capitale ({REGOLE.percCapitalePensione}%)</p>
               <p className="cifra text-lg font-extrabold text-emerald-400">{euro(pensione.capitaleNetto)}</p>
-              <p className="text-[10px] text-zinc-500">netti · ≈ {euro(pensione.capitaleNettoOggi)} di oggi</p>
+              <p className="text-[11px] text-zinc-500">netti · ≈ {euro(pensione.capitaleNettoOggi)} di oggi</p>
             </div>
             <div className="p-2.5 rounded-xl bg-zinc-950/60">
               <p className="text-[11px] text-zinc-400">Poi, ogni mese</p>
               <p className="cifra text-lg font-extrabold text-emerald-400">{euro(pensione.renditaMensileNetta)}</p>
-              <p className="text-[10px] text-zinc-500">netti {pensione.renditaVitalizia ? 'per tutta la vita' : `per ${pensione.durataRendita} anni`} · ≈ {euro(pensione.renditaMensileOggi)} di oggi</p>
+              <p className="text-[11px] text-zinc-500">netti {pensione.renditaVitalizia ? 'per tutta la vita' : `per ${pensione.durataRendita} anni`} · ≈ {euro(pensione.renditaMensileOggi)} di oggi</p>
             </div>
           </div>
-          <p className="text-[10px] text-zinc-500 mt-2">
+          <p className="text-[11px] text-zinc-500 mt-2">
             {pensione.renditaVitalizia ? (
               <>Se scegli tutto in rendita: circa {euro(pensione.renditaSoloMensileNetta)} netti al mese per tutta la vita.
                 Rendita vitalizia calcolata con il coefficiente del fondo ({perc(Math.round(coefficiente * 10000) / 100)} l'anno del capitale, dalla proiezione dell'estratto {estratto.anno}).</>
@@ -209,17 +209,17 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
             <div className="grid grid-cols-2 gap-2 mt-2">
               <div>
                 <p className="cifra text-base font-extrabold">{euro(estratto.covip.posizioneFinale)}</p>
-                <p className="text-[10px] text-zinc-500">alla pensione, in euro di oggi · la nostra: ≈ {euro(pensione.valoreOggi)}</p>
+                <p className="text-[11px] text-zinc-500">alla pensione, in euro di oggi · la nostra: ≈ {euro(pensione.valoreOggi)}</p>
               </div>
               <div>
                 <p className="cifra text-base font-extrabold">{euro(estratto.covip.renditaAnnua / 12)}<span className="text-xs font-semibold text-zinc-400"> /mese</span></p>
-                <p className="text-[10px] text-zinc-500">rendita lorda, tutta in rendita ({euro(estratto.covip.renditaAnnua)} l'anno)</p>
+                <p className="text-[11px] text-zinc-500">rendita lorda, tutta in rendita ({euro(estratto.covip.renditaAnnua)} l'anno)</p>
               </div>
             </div>
-            <p className="text-[10px] text-zinc-500 mt-2">Calcolata dal fondo con le ipotesi COVIP (rendimenti e crescita dei versamenti prudenziali, in termini reali, al lordo delle tasse).</p>
+            <p className="text-[11px] text-zinc-500 mt-2">Calcolata dal fondo con le ipotesi COVIP (rendimenti e crescita dei versamenti prudenziali, in termini reali, al lordo delle tasse).</p>
           </div>
         )}
-        <p className="text-[10px] text-zinc-500">"In euro di oggi": con un'inflazione ipotizzata del {INFLAZIONE_IPOTIZZATA}% l'anno.</p>
+        <p className="text-[11px] text-zinc-500">"In euro di oggi": con un'inflazione ipotizzata del {INFLAZIONE_IPOTIZZATA}% l'anno.</p>
       </div>
 
       {/* PRELIEVI POSSIBILI */}
@@ -254,11 +254,11 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
                 </div>
                 <div className="text-right shrink-0">
                   <p className="cifra text-base font-extrabold text-emerald-400">{euro(s.netto)}</p>
-                  <p className="text-[10px] text-zinc-500">netti</p>
+                  <p className="text-[11px] text-zinc-500">netti</p>
                 </div>
               </div>
               <p className="text-[11px] text-zinc-400 mt-1.5">Lordo {euro(s.lordo)} − tasse {euro(s.tasse)} ({perc(s.aliquota)} sulla parte versata)</p>
-              <p className="text-[10px] text-zinc-500 mt-1">{s.nota}</p>
+              <p className="text-[11px] text-zinc-500 mt-1">{s.nota}</p>
             </div>
           ))}
         </div>
@@ -271,9 +271,9 @@ export default function PrelieviFondoCard({ config, stato, versamenti, nascondiD
                 .map((x, i) => ({ ...x, etichetta: `${i === 0 ? 'Oggi' : dataIT(x.data)} · ${x.anni} anni` }))
             ].map(x => (
               <div key={x.etichetta} className="p-2.5 rounded-2xl bg-zinc-950/60">
-                <p className="text-[10px] text-zinc-500 capitalize">{x.etichetta}</p>
+                <p className="text-[11px] text-zinc-500 capitalize">{x.etichetta}</p>
                 <p className="cifra text-sm font-bold mt-0.5">{formatCurrency(x.nettoSu10000)}</p>
-                <p className="text-[10px] text-zinc-400">aliquota {perc(x.aliquota)}</p>
+                <p className="text-[11px] text-zinc-400">aliquota {perc(x.aliquota)}</p>
               </div>
             ))}
           </div>

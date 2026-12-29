@@ -76,7 +76,7 @@ export default function GraficoCollezione({ items, nascondiDati }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-[10px] text-zinc-500 flex flex-wrap gap-x-3">
+      <p className="text-[11px] text-zinc-500 flex flex-wrap gap-x-3">
         <span><span className="inline-block w-3 border-t-2 border-blue-500 mr-1 align-middle" />Valore stimato a fine mese</span>
         <span><span className="inline-block w-3 border-t border-dashed border-zinc-500 mr-1 align-middle" />Speso per gli oggetti posseduti</span>
       </p>

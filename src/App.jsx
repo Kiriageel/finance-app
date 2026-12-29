@@ -368,7 +368,7 @@ export default function App() {
     if (scartate.length) {
       notify(`${scartate.length} operazion${scartate.length === 1 ? 'e offline non valida è stata scartata' : 'i offline non valide sono state scartate'}: ${scartate[0].errore}`, 'error');
     } else if (inviate) {
-      notify(`${inviate} operazion${inviate === 1 ? 'e salvata' : 'i salvate'} offline sincronizzat${inviate === 1 ? 'a' : 'e'}!`);
+      notify(`${inviate} operazion${inviate === 1 ? 'e salvata' : 'i salvate'} offline sincronizzat${inviate === 1 ? 'a' : 'e'}`);
     }
     return inviate > 0 || scartate.length > 0;
   }, [notify]);
@@ -546,7 +546,7 @@ export default function App() {
       if (etfFallito) {
         notify(`Quotazione non disponibile per ${etfFallito}: PAC rimandato al prossimo accesso.`, 'error');
       } else if (haAggiornato) {
-        notify('Automazioni scadute registrate con successo!');
+        notify('Automazioni scadute registrate');
       }
     } catch (err) {
       console.error(err);
@@ -1072,7 +1072,7 @@ export default function App() {
                 setOperazioniInCoda(leggiCoda().length);
                 notify('Sei offline: operazione salvata sul dispositivo, verrà inviata appena torna la rete.');
               } else {
-                notify('Operazione salvata!');
+                notify('Operazione salvata');
               }
             }}
             notify={notify}

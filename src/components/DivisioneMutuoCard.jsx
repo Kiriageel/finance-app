@@ -81,7 +81,7 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
         <button
           type="button"
           onClick={() => aggiorna({ attiva: true })}
-          className="bg-pink-600 hover:bg-pink-500 text-white font-semibold rounded-xl px-4 py-2.5 text-sm shrink-0"
+          className="bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl px-4 py-2.5 text-sm shrink-0"
         >
           Dividi il mutuo
         </button>
@@ -130,8 +130,8 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
         <>
           <div>
             <div className="flex justify-between text-[11px] font-semibold mb-1">
-              <span className="text-blue-400">Tu {calcolo.percMia.toFixed(1)}%</span>
-              <span className="text-pink-400">{partner} {calcolo.percPartner.toFixed(1)}%</span>
+              <span className="text-blue-400">Tu {calcolo.percMia.toFixed(1).replace('.', ',')}%</span>
+              <span className="text-pink-400">{partner} {calcolo.percPartner.toFixed(1).replace('.', ',')}%</span>
             </div>
             <div className="h-2.5 rounded-full overflow-hidden flex bg-zinc-800">
               <div className="h-full bg-blue-500" style={{ width: `${calcolo.percMia}%` }} />
@@ -147,8 +147,8 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
               <div key={p.chi} className="p-3 bg-zinc-900 rounded-2xl border border-zinc-800/80 space-y-0.5">
                 <span className={`text-[11px] font-bold ${p.colore}`}>{p.chi}: da restituire</span>
                 <p className="text-base font-extrabold text-white">{formatCurrency(p.residuo, nascondiDati)}</p>
-                <p className="text-[10px] text-zinc-500">Pagato: {formatCurrency(p.pagato, nascondiDati)}</p>
-                <p className="text-[10px] text-zinc-500">{p.rate} rate · fine {meseAnno(p.fine)}</p>
+                <p className="text-[11px] text-zinc-500">Pagato: {formatCurrency(p.pagato, nascondiDati)}</p>
+                <p className="text-[11px] text-zinc-500">{p.rate} rate · fine {meseAnno(p.fine)}</p>
               </div>
             ))}
           </div>
@@ -163,7 +163,7 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
               </span>
             </div>
           )}
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             {calcolo.ratePagate} rate pagate dal {new Date(valori.dataPrimaRata).toLocaleDateString('it-IT')}.
             {calcolo.prossimaRata && ` Prossima: ${calcolo.prossimaRata.data.toLocaleDateString('it-IT')} (tu ${formatCurrency(calcolo.prossimaRata.mia, nascondiDati)}, ${partner} ${formatCurrency(calcolo.prossimaRata.partner, nascondiDati)}).`}
           </p>
@@ -200,7 +200,7 @@ export default function DivisioneMutuoCard({ mutuoConfig, nomePartnerSuggerito =
           {campo('extraMia', 'Tuoi versamenti extra (€)')}
           {campo('extraPartner', `Extra ${partner} (€)`)}
         </div>
-        <p className="text-[10px] text-zinc-500 mt-2">
+        <p className="text-[11px] text-zinc-500 mt-2">
           Le quote sono la parte del totale da restituire (rate × numero di rate, interessi compresi) a carico di ciascuno.
           Totale delle quote: {formatCurrency(totaleQuote, nascondiDati)}; rate del mutuo: {formatCurrency(totaleRate, nascondiDati)}.
           Gli extra sono somme già versate in più sulla propria quota (es. rate anticipate).

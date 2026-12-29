@@ -64,6 +64,9 @@ export function creaDatiAnteprima(oggi = new Date()) {
     if (r() < 0.4) aggiungi(giorno(1 + Math.floor(r() * giorniMese)), -tra(20, 90), C.Salute, 'Farmacia');
     if (r() < 0.3) aggiungi(giorno(1 + Math.floor(r() * giorniMese)), tra(20, 120), C.Rimborsi, 'Rimborso');
   }
+  // Auto comprata cinque mesi fa: serve al costo dell'auto (Analisi → Riepilogo)
+  aggiungi(new Date(oggi.getFullYear(), oggi.getMonth() - 5, 8), -4800, C.Trasporti, 'Acquisto auto');
+  aggiungi(new Date(oggi.getFullYear(), oggi.getMonth() - 5, 8), -420, C.Trasporti, 'Assicurazione auto');
   // Giroconto del mese: due righe senza categoria
   const g1 = new Date(oggi.getFullYear(), oggi.getMonth(), Math.max(1, oggi.getDate() - 2));
   transazioni.push({ id: id('t000', ++n), data: `${iso(g1)}T09:00:00.000Z`, importo: -200, nota: 'Giroconto', tags: [], conto_id: personale.id, categoria_id: null });

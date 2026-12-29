@@ -38,7 +38,7 @@ function BarreMesi({ mesi }) {
           </div>
         ))}
       </div>
-      <div className="flex gap-1.5 text-[10px] text-zinc-500" aria-hidden="true">
+      <div className="flex gap-1.5 text-[11px] text-zinc-500" aria-hidden="true">
         {mesi.map(m => <span key={m.mese} className="flex-1 max-w-[44px] text-center uppercase">{nomeMese(m.mese)[0]}</span>)}
       </div>
       <p className="text-[11px] text-zinc-500 flex gap-3">

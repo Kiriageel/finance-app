@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Calendar, TrendingUp, X, BarChart3, PieChart as PieIcon, Target, Printer, Compass,
   LineChart as LineIcon, HeartPulse, Repeat
@@ -28,6 +28,16 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   // Vista principale: 'categorie' | 'cashflow' | 'patrimonio' | 'budget' | '503020' | 'abbonamenti' | 'riepilogo'
   // (vistaIniziale serve all'anteprima per fotografare ogni vista; App non la passa)
   const [sezioneAttiva, setSezioneAttiva] = useState(vistaIniziale);
+  // La linguetta attiva resta sempre in vista: le ultime sono fuori schermo su iPhone
+  const barraViste = useRef(null);
+  useEffect(() => {
+    const barra = barraViste.current;
+    const attiva = barra?.querySelector('[aria-pressed="true"]');
+    if (!attiva) return;
+    const b = barra.getBoundingClientRect();
+    const a = attiva.getBoundingClientRect();
+    barra.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }, [sezioneAttiva]);
 
   // Filtri vista Categorie
   const [tipoStatistica, setTipoStatistica] = useState(0); // 0 = Uscite, 1 = Entrate
@@ -61,7 +71,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       });
 
       setAiCheckup(res);
-      if (notify) notify('Checkup AI completato con successo!');
+      if (notify) notify('Checkup AI completato');
     } catch (err) {
       console.error(err);
       if (notify) notify(err.message || 'Errore durante il checkup AI', 'error');
@@ -148,13 +158,13 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     const dti = (mutuoRata / redditoNetto) * 100;
     if (dti <= 30) {
       score += 25;
-      checks.push({ label: 'Sostenibilità Mutuo (DTI)', status: 'Ottimo', desc: `Rata al ${dti.toFixed(0)}% del reddito netto (${formatCurrency(mutuoRata)} / ${formatCurrency(redditoNetto)})`, ok: true });
+      checks.push({ label: 'Sostenibilità del mutuo', status: 'Ottimo', desc: `Rata al ${dti.toFixed(0)}% del reddito netto (${formatCurrency(mutuoRata)} / ${formatCurrency(redditoNetto)})`, ok: true });
     } else if (dti <= 40) {
       score += 15;
-      checks.push({ label: 'Sostenibilità Mutuo (DTI)', status: 'Sostenibile', desc: `Rata al ${dti.toFixed(0)}% del reddito (sotto controllo)`, ok: true });
+      checks.push({ label: 'Sostenibilità del mutuo', status: 'Sostenibile', desc: `Rata al ${dti.toFixed(0)}% del reddito (sotto controllo)`, ok: true });
     } else {
       score += 5;
-      checks.push({ label: 'Sostenibilità Mutuo (DTI)', status: 'Elevato', desc: `Rata al ${dti.toFixed(0)}% del reddito`, ok: false });
+      checks.push({ label: 'Sostenibilità del mutuo', status: 'Elevato', desc: `Rata al ${dti.toFixed(0)}% del reddito`, ok: false });
     }
 
     // 2. Fondo di Emergenza: Liquidità bancaria / Spesa mensile ordinaria stimata (~1.600 €)
@@ -176,13 +186,13 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     const mesiCuscinetto = Math.max(1, saldoLiquidoTotale / spesaMensileStimata);
     if (mesiCuscinetto >= 6) {
       score += 25;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Eccellente', desc: `Copertura per ${mesiCuscinetto.toFixed(1)} mesi (${formatCurrency(saldoLiquidoTotale)} su ~${formatCurrency(spesaMensileStimata)}/mese)`, ok: true });
+      checks.push({ label: 'Fondo di emergenza', status: 'Eccellente', desc: `Copertura per ${mesiCuscinetto.toFixed(1).replace('.', ',')} mesi (${formatCurrency(saldoLiquidoTotale)} su ~${formatCurrency(spesaMensileStimata)}/mese)`, ok: true });
     } else if (mesiCuscinetto >= 3) {
       score += 15;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Buono', desc: `Copertura per ${mesiCuscinetto.toFixed(1)} mesi di spese`, ok: true });
+      checks.push({ label: 'Fondo di emergenza', status: 'Buono', desc: `Copertura per ${mesiCuscinetto.toFixed(1).replace('.', ',')} mesi di spese`, ok: true });
     } else {
       score += 8;
-      checks.push({ label: 'Fondo di Emergenza', status: 'Da rafforzare', desc: `Copertura per ${mesiCuscinetto.toFixed(1)} mesi`, ok: false });
+      checks.push({ label: 'Fondo di emergenza', status: 'Da rafforzare', desc: `Copertura per ${mesiCuscinetto.toFixed(1).replace('.', ',')} mesi`, ok: false });
     }
 
     // 3. Tasso di Risparmio Strutturale: Quota PAC ETF mensile (425 €) + Risparmio medio
@@ -193,10 +203,10 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     const savingRateStrutturale = Math.round(((pacMensile + 100) / redditoNetto) * 100);
     if (savingRateStrutturale >= 20) {
       score += 25;
-      checks.push({ label: 'Tasso di Risparmio', status: 'Superiore al Target', desc: `Accantoni oltre il ${savingRateStrutturale}% del reddito (${formatCurrency(pacMensile)}/mese in PAC ETF)`, ok: true });
+      checks.push({ label: 'Tasso di risparmio', status: 'Superiore al Target', desc: `Accantoni oltre il ${savingRateStrutturale}% del reddito (${formatCurrency(pacMensile)}/mese in PAC ETF)`, ok: true });
     } else {
       score += 15;
-      checks.push({ label: 'Tasso di Risparmio', status: 'Soddisfacente', desc: `Accantoni circa il ${savingRateStrutturale}% del reddito`, ok: true });
+      checks.push({ label: 'Tasso di risparmio', status: 'Soddisfacente', desc: `Accantoni circa il ${savingRateStrutturale}% del reddito`, ok: true });
     }
 
     // 4. Diversificazione Patrimonio: Quota Investita (ETF + Collezione) vs Liquidità Conti
@@ -204,13 +214,13 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     const quotaInvestita = ((Number(valoreFisici || 0) + Number(valoreETF || 0)) / totPat) * 100;
     if (quotaInvestita >= 20 && quotaInvestita <= 75) {
       score += 25;
-      checks.push({ label: 'Diversificazione Patrimonio', status: 'Bilanciato', desc: `${quotaInvestita.toFixed(0)}% allocato in investimenti e collezioni (ottimo equilibrio)`, ok: true });
+      checks.push({ label: 'Diversificazione del patrimonio', status: 'Bilanciato', desc: `${quotaInvestita.toFixed(0)}% allocato in investimenti e collezioni (ottimo equilibrio)`, ok: true });
     } else if (quotaInvestita > 75) {
       score += 18;
-      checks.push({ label: 'Diversificazione Patrimonio', status: 'Molto Esposto', desc: `${quotaInvestita.toFixed(0)}% investito (alta esposizione)`, ok: true });
+      checks.push({ label: 'Diversificazione del patrimonio', status: 'Molto esposto', desc: `${quotaInvestita.toFixed(0)}% investito (alta esposizione)`, ok: true });
     } else {
       score += 12;
-      checks.push({ label: 'Diversificazione Patrimonio', status: 'Alta Liquidità', desc: `${quotaInvestita.toFixed(0)}% investito, molta liquidità ferma`, ok: false });
+      checks.push({ label: 'Diversificazione del patrimonio', status: 'Molta liquidità', desc: `${quotaInvestita.toFixed(0)}% investito, molta liquidità ferma`, ok: false });
     }
 
     const giudizio = score >= 85 ? 'Eccellente (A+)' : score >= 70 ? 'Molto Solido (A)' : score >= 55 ? 'Buono (B)' : 'Migliorabile (C)';
@@ -250,7 +260,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
 
       {/* SELETTORE VISTA PRINCIPALE */}
       {/* Cinque viste sempre su una riga: su iPhone icona sopra l'etichetta, niente pulsante orfano */}
-      <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 md:mx-0 md:px-0 text-xs sm:text-sm font-bold">
+      <div ref={barraViste} className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 md:mx-0 md:px-0 text-xs sm:text-sm font-bold">
         <button
           onClick={() => setSezioneAttiva('categorie')}
           aria-pressed={sezioneAttiva === 'categorie'}
@@ -439,7 +449,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             </div>
             <div className="text-center py-2">
               <p className="text-4xl font-extrabold">{formatCurrency(dettaglioCat.value, nascondiDati)}</p>
-              <p className="text-xs text-zinc-400 mt-1">Rappresenta il {dettaglioCat.perc.toFixed(1)}% del totale</p>
+              <p className="text-xs text-zinc-400 mt-1">Rappresenta il {dettaglioCat.perc.toFixed(1).replace('.', ',')}% del totale</p>
             </div>
             <div className="space-y-3">
               <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 flex justify-between items-center">
@@ -460,7 +470,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
             <p className="text-xs text-zinc-500 text-center">
               {periodoFiltro === 0
                 ? 'Stai visualizzando il filtro mensile riferito solo al mese corrente.'
-                : `Calcolo basato su un periodo analizzato di ${dettaglioCat.mesiAnalizzati.toFixed(1)} mesi.`}
+                : `Calcolo basato su un periodo analizzato di ${dettaglioCat.mesiAnalizzati.toFixed(1).replace('.', ',')} mesi.`}
             </p>
           </div>
         </div>
@@ -476,7 +486,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
                 <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${pilastroDettaglio.ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                 <div>
                   <h3 className="font-bold text-base text-white">{pilastroDettaglio.label}</h3>
-                  <span className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-0.5 ${
+                  <span className={`inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-full mt-0.5 ${
                     pilastroDettaglio.ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
                   }`}>
                     {pilastroDettaglio.status}

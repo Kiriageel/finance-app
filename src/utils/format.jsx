@@ -4,10 +4,21 @@ import { Watch, Car, Palette, Puzzle, Package, Layers, Sparkles } from 'lucide-r
 // Spostata in utils/date.js (serve anche al ripristino, che gira senza JSX nei test)
 export { parseAppleOrISODate } from './date';
 
+// Formattatori creati una volta sola (crearli a ogni cifra rallenta le liste lunghe). Punto delle migliaia
+// anche sotto 10.000 (l'italiano lo ometterebbe: "7440,00" accanto a "17.051,55") e spazio unificatore
+// prima di €: il simbolo non va mai a capo da solo.
+const EURO = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+const INTERO = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0, useGrouping: 'always' });
+const SIMBOLO = '\u00a0€';
+
 export function formatCurrency(val, hidden = false) {
-  if (hidden) return '**** €';
-  const num = Number(val) || 0;
-  return num.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  if (hidden) return `****${SIMBOLO}`;
+  return EURO.format(Number(val) || 0) + SIMBOLO;
+}
+
+export function formatEuroIntero(val, hidden = false) {
+  if (hidden) return `****${SIMBOLO}`;
+  return INTERO.format(Math.round(Number(val) || 0)) + SIMBOLO;
 }
 
 export function formatDateIT(isoStr) {

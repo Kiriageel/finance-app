@@ -118,7 +118,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 className="font-bold text-sm text-white flex items-center gap-2">
-            <Mail className="w-4 h-4 text-teal-400" />
+            <Mail className="w-4 h-4 shrink-0 text-teal-400" />
             Bollette e busta paga da email
           </h4>
           <p className="text-[11px] text-zinc-500 mt-0.5">
@@ -146,7 +146,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
       {mostraConfig && (
         <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
           <div>
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Conto su cui sono domiciliate</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Conto su cui sono domiciliate</label>
             <select
               value={config.conto_id}
               onChange={e => cambiaConfig({ ...config, conto_id: e.target.value })}
@@ -159,7 +159,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
           <div className="grid grid-cols-2 gap-2">
             {['gas', 'luce'].map(f => (
               <div key={f}>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Categoria {NOMI_FORNITURA[f]}</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Categoria {NOMI_FORNITURA[f]}</label>
                 <SelettoreCategoria
                   categorie={uscite}
                   valore={config.categorie[f] || ''}
@@ -174,7 +174,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
             <p className="text-xs font-semibold text-zinc-300">Stipendio dalla busta paga</p>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Conto di accredito</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Conto di accredito</label>
                 <select
                   value={stipendio.conto_id}
                   onChange={e => cambiaConfig({ ...config, stipendio: { ...config.stipendio, conto_id: e.target.value } })}
@@ -185,7 +185,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                 </select>
               </div>
               <div>
-                <label className="text-[10px] text-zinc-400 block mb-0.5">Categoria</label>
+                <label className="text-[11px] text-zinc-400 block mb-0.5">Categoria</label>
                 <SelettoreCategoria
                   categorie={entrate}
                   valore={stipendio.categoria_id}
@@ -194,7 +194,7 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                 />
               </div>
             </div>
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[11px] text-zinc-500">
               La busta compare in Dashboard e la registri tu con un tocco, alla data valuta. Per attivarla serve lo script nuovo
               (qui sotto) e la migrazione <code className="text-zinc-400">20261220_buste_paga_email.sql</code> su Supabase.
             </p>
@@ -226,14 +226,14 @@ export default function BolletteEmailCard({ bollette = [], stato, conti = [], ca
                   readOnly
                   value={script}
                   onFocus={e => e.target.select()}
-                  className="w-full h-28 bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-[10px] font-mono text-zinc-400"
+                  className="w-full h-28 bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-[11px] font-mono text-zinc-400"
                 />
                 <button type="button" onClick={copia} className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold flex items-center justify-center gap-1.5">
                   {copiato ? <><Check className="w-4 h-4" /> Copiato</> : <><Copy className="w-4 h-4" /> Copia script</>}
                 </button>
               </>
             )}
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[11px] text-zinc-500">
               Lo script gira nel tuo account Google e invia all'app solo le email di Illumia e, dei cedolini, solo mese, netto e data valuta
               (il PDF resta in Gmail). Nel database c'è solo l'impronta del codice.
               Le bollette scadute prima del collegamento vengono considerate già registrate.

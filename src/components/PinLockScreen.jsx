@@ -176,7 +176,7 @@ export default function PinLockScreen({ onUnlock, onSignOut }) {
               aria-label="Sblocca con Face ID"
             >
               <ScanFace className="w-6 h-6" />
-              <span className="text-[10px]">Face ID</span>
+              <span className="text-[11px]">Face ID</span>
             </button>
           ) : (
             <button

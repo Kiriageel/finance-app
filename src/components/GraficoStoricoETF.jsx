@@ -76,7 +76,7 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
           <p className="text-xs text-zinc-400 font-semibold">Andamento prezzo</p>
           {variazione !== null && (
             <p className={`text-sm font-bold ${variazione >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-              {variazione >= 0 ? '+' : ''}{variazione.toFixed(2)}% nel periodo
+              {variazione >= 0 ? '+' : ''}{variazione.toFixed(2).replace('.', ',')}% nel periodo
             </p>
           )}
         </div>
@@ -169,7 +169,7 @@ export default function GraficoStoricoETF({ simbolo, movimenti = [], pmc = 0, na
           </ResponsiveContainer>
         )}
       </div>
-      <p className="text-[10px] text-zinc-500 flex flex-wrap gap-x-3">
+      <p className="text-[11px] text-zinc-500 flex flex-wrap gap-x-3">
         <span><span className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />I tuoi acquisti</span>
         {pmc > 0 && <span><span className="inline-block w-3 border-t border-dashed border-amber-500 mr-1 align-middle" />Prezzo medio di carico</span>}
         <span>Valori in € al cambio attuale</span>

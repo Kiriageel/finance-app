@@ -2,7 +2,7 @@
 // più una valutazione facoltativa di Gemini. Calcoli in utils/indipendenza.js; grafico SVG leggero.
 import React, { useMemo, useState } from 'react';
 import { Flag, Info, Sparkles, RefreshCw, ChevronDown } from 'lucide-react';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, formatEuroIntero } from '../utils/format';
 import {
   flussoAnnuo, mutuoAnnuo, annoFineMutuo, simulaIndipendenza, scenari, PRELIEVO_PREDEFINITO, RENDIMENTO_REALE_PREDEFINITO,
   improntaIndipendenza, costruisciPromptIndipendenza, validaValutazioneIndipendenza
@@ -191,17 +191,17 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
       {/* NUMERI DI PARTENZA */}
       <div>
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl bg-zinc-950/60 p-3">
-            <p className="text-[10px] text-zinc-500">Entrate / anno</p>
-            <p className="cifra text-sm font-bold text-white">{euro(flusso.entrate)}</p>
+          <div className="rounded-2xl bg-zinc-950/60 px-1.5 py-3">
+            <p className="text-[11px] text-zinc-500">Entrate l'anno</p>
+            <p className="cifra text-sm font-bold text-white">{formatEuroIntero(flusso.entrate, nascondiDati)}</p>
           </div>
-          <div className="rounded-2xl bg-zinc-950/60 p-3">
-            <p className="text-[10px] text-zinc-500">Spese / anno</p>
-            <p className="cifra text-sm font-bold text-white">{euro(flusso.spese)}</p>
+          <div className="rounded-2xl bg-zinc-950/60 px-1.5 py-3">
+            <p className="text-[11px] text-zinc-500">Spese l'anno</p>
+            <p className="cifra text-sm font-bold text-white">{formatEuroIntero(flusso.spese, nascondiDati)}</p>
           </div>
-          <div className="rounded-2xl bg-zinc-950/60 p-3">
-            <p className="text-[10px] text-zinc-500">Risparmi / mese</p>
-            <p className={`cifra text-sm font-bold ${flusso.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{euro(Math.round(flusso.risparmio / 12))}</p>
+          <div className="rounded-2xl bg-zinc-950/60 px-1.5 py-3">
+            <p className="text-[11px] text-zinc-500">Risparmi al mese</p>
+            <p className={`cifra text-sm font-bold ${flusso.risparmio >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{formatEuroIntero(flusso.risparmio / 12, nascondiDati)}</p>
           </div>
         </div>
         <Straordinarie elenco={flusso.straordinarie} soglia={flusso.soglia} euro={euro} onScegli={scegli} gestisci={gestisci} setGestisci={setGestisci} />
@@ -215,7 +215,7 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
               <div key={`${c.tipo}-${c.nome}`} className="py-1.5 flex justify-between gap-3">
                 <span className="text-zinc-300 truncate">{c.nome}</span>
                 <span className="shrink-0 flex items-center gap-2">
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${c.tipo === 'risparmio' ? 'bg-emerald-500/15 text-emerald-400' : c.tipo === 'entrata' ? 'bg-sky-500/15 text-sky-300' : 'bg-zinc-800 text-zinc-400'}`}>{c.tipo}</span>
+                  <span className={`text-[11px] px-1.5 py-0.5 rounded-full ${c.tipo === 'risparmio' ? 'bg-emerald-500/15 text-emerald-400' : c.tipo === 'entrata' ? 'bg-sky-500/15 text-sky-300' : 'bg-zinc-800 text-zinc-400'}`}>{c.tipo}</span>
                   <span className="cifra text-white">{euro(c.totale)}</span>
                 </span>
               </div>
@@ -325,10 +325,10 @@ export default function IndipendenzaCard({ transazioni, categorie, speseRicorren
             )}
             {ai.valutazione.dubbi.length > 0 && (
               <div className="text-xs text-amber-200/90 space-y-1">
-                {ai.valutazione.dubbi.map((d, i) => <p key={i}>⚠︎ {d}</p>)}
+                {ai.valutazione.dubbi.map((d, i) => <p key={i}>{d}</p>)}
               </div>
             )}
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[11px] text-zinc-500">
               {new Date(ai.data).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })} · generato da AI, può sbagliare · non è consulenza finanziaria
             </p>
           </div>
@@ -359,7 +359,7 @@ function GraficoIndipendenza({ serie, anno }) {
         <path d={linea('patrimonio')} fill="none" stroke="#ABA9FF" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         {iArrivo >= 0 && <line x1={x(iArrivo)} x2={x(iArrivo)} y1="0" y2={H} stroke="#34d399" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />}
       </svg>
-      <div className="flex justify-between text-[10px] text-zinc-500 mt-1">
+      <div className="flex justify-between text-[11px] text-zinc-500 mt-1">
         <span>{primo}</span>
         <span className="flex items-center gap-3">
           <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-lavanda inline-block" /> patrimonio</span>
@@ -379,7 +379,7 @@ function Straordinarie({ elenco, soglia, euro, onScegli, gestisci, setGestisci }
     <div key={`${x.id}-${x.data}-${x.importo}`} className="py-1.5 flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="text-zinc-300 truncate">{x.nome}{x.nota ? ` · ${x.nota}` : ''}</p>
-        <p className="text-[10px] text-zinc-500">{x.data.split('-').reverse().join('/')} · <span className={x.importo < 0 ? 'text-zinc-300' : 'text-emerald-400'}>{x.importo > 0 ? '+' : ''}{euro(x.importo)}</span></p>
+        <p className="text-[11px] text-zinc-500">{x.data.split('-').reverse().join('/')} · <span className={x.importo < 0 ? 'text-zinc-300' : 'text-emerald-400'}>{x.importo > 0 ? '+' : ''}{euro(x.importo)}</span></p>
       </div>
       <div className="flex gap-1.5 shrink-0">{azioni}</div>
     </div>
@@ -408,7 +408,7 @@ function Straordinarie({ elenco, soglia, euro, onScegli, gestisci, setGestisci }
           {gestisci && (
             <div className="mt-2 rounded-2xl bg-zinc-950/60 px-3 py-1 divide-y divide-white/5">
               {decisi.map(x => riga(x, <>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full self-center ${x.stato === 'esclusa' ? 'bg-amber-500/15 text-amber-200' : 'bg-zinc-800 text-zinc-400'}`}>{x.stato === 'esclusa' ? 'escluso' : 'normale'}</span>
+                <span className={`text-[11px] px-1.5 py-0.5 rounded-full self-center ${x.stato === 'esclusa' ? 'bg-amber-500/15 text-amber-200' : 'bg-zinc-800 text-zinc-400'}`}>{x.stato === 'esclusa' ? 'escluso' : 'normale'}</span>
                 {btn(x.stato === 'esclusa' ? 'Conta' : 'Escludi', () => onScegli(x.id, x.stato === 'esclusa' ? 'inclusa' : 'esclusa'))}
               </>))}
             </div>

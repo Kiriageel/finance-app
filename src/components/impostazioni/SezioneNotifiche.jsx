@@ -42,7 +42,7 @@ export function SezioneNotifiche({
             </p>
           </div>
           {notifiche.stato === 'attive' && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-500/15 text-emerald-400">Attive ✓</span>
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-500/15 text-emerald-400">Attive</span>
           )}
         </div>
 

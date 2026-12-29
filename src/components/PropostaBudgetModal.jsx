@@ -174,7 +174,7 @@ export default function PropostaBudgetModal({ transazioni, categorie, speseRicor
               })}
             </div>
 
-            <p className="text-[10px] text-zinc-500 leading-snug">
+            <p className="text-[11px] text-zinc-500 leading-snug">
               I budget delle categorie non in elenco restano invariati. {conAI ? 'Proposta generata da Gemini e controllata dall\'app. ' : ''}È un aiuto a pianificare, non consulenza finanziaria.
             </p>
 

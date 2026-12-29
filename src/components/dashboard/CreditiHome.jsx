@@ -12,7 +12,7 @@ export function CreditiHome({
       const nuovaNota = (tx.nota || '').replace(/#rimborsabile/gi, '#rimborsato').trim();
       assertOk(await supabase.from('transazioni').update({ nota: nuovaNota }).eq('id', tx.id));
       onPatch({ transazioniModificate: [{ id: tx.id, nota: nuovaNota }] });
-      notify('Segnato come rimborsato!');
+      notify('Segnato come rimborsato');
     } catch (err) {
       notify(err.message, 'error');
     }

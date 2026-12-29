@@ -20,19 +20,19 @@ export function SezioneRiconciliazione({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
           <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Conti</p>
+            <p className="text-zinc-500 text-[11px]">Conti</p>
             <p className="font-bold text-sm text-white mt-0.5">{conti.length}</p>
           </div>
           <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Transazioni</p>
+            <p className="text-zinc-500 text-[11px]">Transazioni</p>
             <p className="font-bold text-sm text-white mt-0.5">{transazioni.length}</p>
           </div>
           <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">Collezione</p>
+            <p className="text-zinc-500 text-[11px]">Collezione</p>
             <p className="font-bold text-sm text-white mt-0.5">{invFisici.length}</p>
           </div>
           <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800/80">
-            <p className="text-zinc-500 text-[10px]">ETF & Titoli</p>
+            <p className="text-zinc-500 text-[11px]">ETF & Titoli</p>
             <p className="font-bold text-sm text-white mt-0.5">{invFinanziari.length}</p>
           </div>
         </div>
@@ -45,11 +45,11 @@ export function SezioneRiconciliazione({
               <div key={c.id} className="p-3 flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-zinc-200">{c.nome}</p>
-                  <p className="text-[10px] text-zinc-500">{movs.length} transazioni collegate</p>
+                  <p className="text-[11px] text-zinc-500">{movs.length} transazioni collegate</p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-white">Saldo: {formatCurrency(c.saldo_iniziale)}</p>
-                  <p className="text-[10px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
+                  <p className="text-[11px] text-zinc-400">Movimenti: {sommaMov >= 0 ? '+' : ''}{formatCurrency(sommaMov)}</p>
                 </div>
               </div>
             );

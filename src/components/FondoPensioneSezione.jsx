@@ -237,7 +237,7 @@ export default function FondoPensioneSezione({ nascondiDati, notify, apriModific
                   </div>
                   <div className="text-right shrink-0">
                     <p className="cifra font-bold">{euro(Number(v.tfr) + Number(v.contributi))}</p>
-                    <p className={`text-[10px] ${dopoFoto ? 'text-emerald-400' : 'text-zinc-500'}`}>{dopoFoto ? 'aggiunto alla stima' : 'già nel valore ufficiale'}</p>
+                    <p className={`text-[11px] ${dopoFoto ? 'text-emerald-400' : 'text-zinc-500'}`}>{dopoFoto ? 'aggiunto alla stima' : 'già nel valore ufficiale'}</p>
                   </div>
                 </div>
               );
@@ -551,7 +551,7 @@ function StoricoFondo({ config, euro, onImporta }) {
             {r.risultatoAnno !== null && r.risultatoAnno !== undefined && (
               <div className="text-right shrink-0">
                 <p className={`cifra font-bold ${r.risultatoAnno >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{r.risultatoAnno >= 0 ? '+' : ''}{euro(r.risultatoAnno)}</p>
-                <p className="text-[10px] text-zinc-500">risultato dell'anno</p>
+                <p className="text-[11px] text-zinc-500">risultato dell'anno</p>
               </div>
             )}
           </div>
@@ -593,7 +593,7 @@ function GraficoQuota({ serie }) {
         <path d={`${d} L${L} ${H} L0 ${H} Z`} fill="#ABA9FF" opacity="0.12" />
         <path d={d} fill="none" stroke="#ABA9FF" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="flex justify-between text-[10px] text-zinc-500">
+      <div className="flex justify-between text-[11px] text-zinc-500">
         <span>{dataBreve(primo[0])} · {String(primo[1]).replace('.', ',')} €</span>
         <span>{dataBreve(ultimo[0])} · {String(ultimo[1]).replace('.', ',')} €</span>
       </div>

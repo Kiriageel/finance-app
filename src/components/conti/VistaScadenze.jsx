@@ -16,13 +16,13 @@ export function VistaScadenze({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-bold text-base text-white flex items-center gap-2">
-            <CalendarDays className="w-5 h-5 text-blue-400" />
+            <CalendarDays className="w-5 h-5 shrink-0 text-blue-400" />
             Scadenzario pagamenti mensile
           </h3>
           <p className="text-xs text-zinc-400 mt-0.5 capitalize">{calendarioScadenze.nomeMese}</p>
         </div>
-        <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
-          {speseRicorrenti.length} addebiti censiti
+        <span className="shrink-0 whitespace-nowrap text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
+          {speseRicorrenti.length} addebiti
         </span>
       </div>
 
@@ -72,7 +72,7 @@ export function VistaScadenze({
                   {tuttiFatti ? (
                     <Check className="w-3.5 h-3.5 mx-auto text-emerald-400" aria-label="Già eseguito" />
                   ) : (
-                    <span className="block text-[10px] font-extrabold text-amber-400 truncate">
+                    <span className="block text-[11px] font-extrabold text-amber-400 truncate">
                       -{Math.round(totaleGiorno)}€
                     </span>
                   )}
@@ -108,7 +108,7 @@ export function VistaScadenze({
               <div key={a.id} className="py-2 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className={`font-semibold truncate ${a.fatta ? 'text-zinc-400' : 'text-zinc-200'}`}>{a.nome}</p>
-                  <p className="text-[10px] text-zinc-500">
+                  <p className="text-[11px] text-zinc-500">
                     {a.bolletta ? 'Bolletta da email' : a.irregolare ? 'Piano di scadenze' : a.conto_destinazione_id ? 'Giroconto interno' : 'Addebito ricorrente'} • {a.frequenza}
                     {a.fatta && <> • <span className="text-emerald-400">{a.irregolare || a.bolletta ? 'pagata' : 'già eseguito questo mese'}</span></>}
                   </p>

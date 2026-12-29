@@ -33,6 +33,7 @@ const TEST = [
   ['test-quote.mjs', url('.')],
   ['test-interessi.mjs', url('src/utils')],
   ['test-previsione.mjs', url('src/utils')],
+  ['test-acquisto-auto.mjs', url('src/utils')],
   ['test-abbonamenti.mjs', url('src/utils')],
   ['test-report-annuale.mjs', url('src/utils')]
 ];

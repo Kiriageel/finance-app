@@ -116,7 +116,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
           />
           {variazione !== null && Math.abs(variazione) >= 0.05 && (
             <p className={`text-[11px] mt-1 font-semibold ${variazione >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-              {variazione >= 0 ? '+' : ''}{variazione.toFixed(1)}% rispetto al valore attuale
+              {variazione >= 0 ? '+' : ''}{variazione.toFixed(1).replace('.', ',')}% rispetto al valore attuale
             </p>
           )}
         </div>
@@ -132,7 +132,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
             <Check className="w-3.5 h-3.5" /> Salva
           </button>
         </div>
-        <p className="text-[10px] text-zinc-500">
+        <p className="text-[11px] text-zinc-500">
           "Invariato" conferma il valore attuale come nuova valutazione. Su Cardmarket guarda il prezzo di tendenza nella lingua giusta; su eBay solo le vendite concluse.
         </p>
       </div>

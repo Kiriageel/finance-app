@@ -82,7 +82,7 @@ export default function VersamentoCapitaleDivisione({
       <div className="space-y-1.5">
         {[['Oggi', prima.residuoMio, totPrima], ['Dopo il versamento', dopo.residuoMio, totDopo]].map(([etichetta, mio, tot]) => (
           <div key={etichetta}>
-            <div className="flex justify-between text-[10px] text-zinc-400 mb-0.5">
+            <div className="flex justify-between text-[11px] text-zinc-400 mb-0.5">
               <span>{etichetta}: <span className="text-blue-400 font-semibold">tu {perc(mio, tot).toFixed(0)}%</span></span>
               <span><span className="text-pink-400 font-semibold">{partner} {perc(tot - mio, tot).toFixed(0)}%</span> · residuo {formatCurrency(tot, nascondiDati)}</span>
             </div>
@@ -103,7 +103,7 @@ export default function VersamentoCapitaleDivisione({
             <Riga etichetta="Fine" prima={meseAnno(p.fine[0])} dopo={meseAnno(p.fine[1])} />
             <Riga etichetta="Costo totale mutuo" prima={formatCurrency(p.costo[0], nascondiDati)} dopo={formatCurrency(p.costo[1], nascondiDati)} />
             {p.rata !== undefined && (
-              <p className="text-[10px] text-zinc-500">Prossima rata: <span className="text-zinc-300 font-semibold">{formatCurrency(p.rata, nascondiDati)}</span></p>
+              <p className="text-[11px] text-zinc-500">Prossima rata: <span className="text-zinc-300 font-semibold">{formatCurrency(p.rata, nascondiDati)}</span></p>
             )}
           </div>
         ))}
@@ -119,7 +119,7 @@ export default function VersamentoCapitaleDivisione({
         </div>
       )}
 
-      <p className="text-[10px] text-zinc-500">
+      <p className="text-[11px] text-zinc-500">
         Chi versa ({nomeVersa}) riduce la propria quota di {formatCurrency(sim.importo, nascondiDati)} più gli interessi che quel
         versamento fa risparmiare alla banca ({formatCurrency(sim.interessiRisparmiati, nascondiDati)}); la quota dell'altro non cambia.
         {opzione === 'rata'

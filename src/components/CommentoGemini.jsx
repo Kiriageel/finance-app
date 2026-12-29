@@ -23,7 +23,7 @@ export default function CommentoGemini({ salvato, superato, avvisoSuperato, invi
     <div className="rounded-2xl border border-violet-500/25 bg-zinc-900 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold text-violet-200 flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> Commento di Gemini</p>
-        {c && <span className="text-[10px] text-zinc-500">{new Date(salvato.data).toLocaleDateString('it-IT')}</span>}
+        {c && <span className="text-[11px] text-zinc-500">{new Date(salvato.data).toLocaleDateString('it-IT')}</span>}
       </div>
 
       {c ? (
@@ -65,7 +65,7 @@ export default function CommentoGemini({ salvato, superato, avvisoSuperato, invi
         {caricamento ? 'Gemini sta scrivendo…' : c ? 'Rigenera commento' : 'Genera commento AI'}
       </button>
       {!haChiave && <p className="text-[11px] text-zinc-500 text-center">Configura la chiave Gemini in impostazioni per il commento AI.</p>}
-      <p className="text-[10px] text-zinc-500 text-center">Generato da un'AI: non è consulenza finanziaria.</p>
+      <p className="text-[11px] text-zinc-500 text-center">Generato da un'AI: non è consulenza finanziaria.</p>
     </div>
   );
 }

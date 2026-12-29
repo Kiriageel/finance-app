@@ -66,7 +66,7 @@ export function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
         </div>
         <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm" />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
-          {saving ? 'Salvataggio...' : 'Salva in Collezione'}
+          {saving ? 'Salvataggio...' : 'Salva in collezione'}
         </button>
       </form>
     </div>
@@ -96,7 +96,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
           investimento_id: asset.id, data: new Date().toISOString(), valore: nuovoVal
         }));
       }
-      notify('Valore aggiornato nello storico!');
+      notify('Valore aggiornato nello storico');
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -137,7 +137,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
         });
       }
 
-      notify('Oggetto segnato come venduto e ricavo accreditato!');
+      notify('Oggetto segnato come venduto e ricavo accreditato');
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -154,7 +154,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
         is_venduto: false,
         valore_stimato: asset.prezzo_acquisto
       }).eq('id', asset.id));
-      notify('Oggetto ripristinato in collezione!');
+      notify('Oggetto ripristinato in collezione');
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -173,7 +173,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-lg">Dettaglio asset</h3>
             {asset.is_venduto && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">
                 Venduto
               </span>
             )}
@@ -186,7 +186,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
           <form onSubmit={handleConfermaVendita} className="space-y-4 bg-zinc-950 border border-zinc-800 p-4 rounded-2xl">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                <Tag className="w-4 h-4" /> Registra Vendita Oggetto
+                <Tag className="w-4 h-4" /> Registra vendita
               </span>
               <button type="button" onClick={() => setShowVendiForm(false)} className="text-xs text-zinc-500 hover:text-zinc-300">
                 Annulla
@@ -212,7 +212,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
             </div>
 
             <button type="submit" disabled={saving} className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition">
-              {saving ? 'Registrazione...' : 'Conferma Vendita'}
+              {saving ? 'Registrazione...' : 'Conferma vendita'}
             </button>
           </form>
         ) : (
@@ -311,10 +311,10 @@ export function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, 
           <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-xs text-zinc-400">
-          Lasciando maturare i tuoi asset fisici all'attuale tasso storico del <strong className="text-white">{cagrReale.toFixed(1)}%</strong> annuo:
+          Lasciando maturare i tuoi asset fisici all'attuale tasso storico del <strong className="text-white">{cagrReale.toFixed(1).replace('.', ',')}%</strong> annuo:
         </p>
         <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300">
-          💡 In Italia le plusvalenze da hobby collezionistico privato sono generalmente <strong>esentasse</strong>: rendimento netto!
+          In Italia le plusvalenze da hobby collezionistico privato sono generalmente <strong>esentasse</strong>: rendimento netto.
         </div>
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
           {[

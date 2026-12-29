@@ -24,7 +24,7 @@ export default function TendenzaBolletta({ dati, fc, nascondiDati }) {
           {nascondiDati ? '' : ` · ${v > 0 ? '+' : ''}${v}% l'anno in media su ${dati.tendenza.anni} ${dati.tendenza.anni === 1 ? 'anno' : 'anni'}`}
         </span>
       </p>
-      <p className="text-[10px] text-zinc-500 tabular-nums">
+      <p className="text-[11px] text-zinc-500 tabular-nums">
         {dati.periodi.map(p => `${etichettaPeriodo(p)}: ${fc(p.totale)}`).join(' · ')}
       </p>
     </div>

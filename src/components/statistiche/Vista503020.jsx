@@ -95,20 +95,20 @@ export function Vista503020({
     <>
     <div className="space-y-5 animate-in fade-in duration-200">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Compass className="w-5 h-5 text-blue-400" />
-              Ripartizione mensile 50 / 30 / 20
+              <Compass className="w-5 h-5 shrink-0 text-blue-400" />
+              Regola 50/30/20
             </h3>
-            <p className="text-xs text-zinc-400 mt-0.5 capitalize">Mese di {dati503020.meseNome}</p>
+            <p className="text-xs text-zinc-400 mt-0.5 first-letter:uppercase">{dati503020.meseNome}</p>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
-              Reddito Ordinario: {formatCurrency(dati503020.entrateTot, nascondiDati)}
+          <div className="flex flex-col sm:flex-row items-end gap-1.5 shrink-0">
+            <span className="whitespace-nowrap text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold">
+              Reddito: {formatCurrency(dati503020.entrateTot, nascondiDati)}
             </span>
             {dati503020.entrateStraordinarieCorrenti > 0 && (
-              <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
+              <span className="whitespace-nowrap text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
                 +{formatCurrency(dati503020.entrateStraordinarieCorrenti, nascondiDati)} straordinarie
               </span>
             )}
@@ -121,17 +121,17 @@ export function Vista503020({
             <div
               style={{ width: `${Math.min(dati503020.percBisogni, 100)}%` }}
               className="bg-blue-500 h-full transition duration-500"
-              title={`Bisogni: ${dati503020.percBisogni.toFixed(1)}%`}
+              title={`Bisogni: ${dati503020.percBisogni.toFixed(1).replace('.', ',')}%`}
             />
             <div
               style={{ width: `${Math.min(dati503020.percDesideri, 100)}%` }}
               className="bg-amber-500 h-full transition duration-500"
-              title={`Desideri: ${dati503020.percDesideri.toFixed(1)}%`}
+              title={`Desideri: ${dati503020.percDesideri.toFixed(1).replace('.', ',')}%`}
             />
             <div
               style={{ width: `${Math.min(dati503020.percRisparmio, 100)}%` }}
               className="bg-emerald-500 h-full transition duration-500"
-              title={`Risparmio: ${dati503020.percRisparmio.toFixed(1)}%`}
+              title={`Risparmio: ${dati503020.percRisparmio.toFixed(1).replace('.', ',')}%`}
             />
           </div>
           <div className="flex justify-between text-[11px] text-zinc-400 font-medium pt-0.5">
@@ -150,7 +150,7 @@ export function Vista503020({
                 <p className="text-xs text-blue-400 font-bold">50% Bisogni</p>
                 <p className="text-[11px] text-zinc-500">Spesa, casa, utenze, auto</p>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
                 dati503020.percBisogni <= 50 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
               }`}>
                 {dati503020.percBisogni <= 50 ? 'In target' : 'Sopra 50%'}
@@ -170,7 +170,7 @@ export function Vista503020({
                 <p className="text-xs text-amber-400 font-bold">30% Desideri</p>
                 <p className="text-[11px] text-zinc-500">Ristoranti, svago, shopping</p>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
                 dati503020.percDesideri <= 30 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
               }`}>
                 {dati503020.percDesideri <= 30 ? 'In target' : 'Sopra 30%'}
@@ -190,7 +190,7 @@ export function Vista503020({
                 <p className="text-xs text-emerald-400 font-bold">20% Risparmio</p>
                 <p className="text-[11px] text-zinc-500">Investimenti, PAC & fondo</p>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
                 dati503020.percRisparmio >= 20 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-800 text-zinc-400'
               }`}>
                 {dati503020.percRisparmio >= 20 ? 'Eccellente' : 'Migliorabile'}
@@ -209,7 +209,7 @@ export function Vista503020({
           <Sparkles className="w-5 h-5 shrink-0 text-blue-400" />
           <span>
             {dati503020.percRisparmio >= 20
-              ? `Ottimo lavoro! Stai destinando il ${dati503020.percRisparmio.toFixed(0)}% del tuo reddito al risparmio e agli investimenti, superando la soglia aurea del 20%.`
+              ? `Stai destinando il ${dati503020.percRisparmio.toFixed(0)}% del tuo reddito al risparmio e agli investimenti, superando la soglia aurea del 20%.`
               : `Suggerimento: riducendo le uscite voluttuarie nei desideri puoi avvicinare il tuo tasso di risparmio all'obiettivo ottimale del 20%.`}
           </span>
         </div>

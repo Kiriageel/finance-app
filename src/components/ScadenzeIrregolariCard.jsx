@@ -27,7 +27,7 @@ function ModificaRata({ rata, onSalva, onAnnulla }) {
       className="grid grid-cols-2 gap-2 pt-1"
     >
       <div>
-        <label className="text-[10px] text-zinc-400 block mb-0.5">Importo (€)</label>
+        <label className="text-[11px] text-zinc-400 block mb-0.5">Importo (€)</label>
         <input
           autoFocus
           inputMode="decimal"
@@ -38,7 +38,7 @@ function ModificaRata({ rata, onSalva, onAnnulla }) {
         />
       </div>
       <div>
-        <label className="text-[10px] text-zinc-400 block mb-0.5">Scadenza</label>
+        <label className="text-[11px] text-zinc-400 block mb-0.5">Scadenza</label>
         <input type="date" value={data} onChange={e => setData(e.target.value || data)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm" />
       </div>
       <button type="button" onClick={onAnnulla} className="py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold">Annulla</button>
@@ -89,7 +89,7 @@ export default function ScadenzeIrregolariCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 className="font-bold text-sm text-white flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-violet-400" />
+            <CalendarClock className="w-4 h-4 shrink-0 text-violet-400" />
             Scadenze irregolari
           </h4>
           <p className="text-[11px] text-zinc-500 mt-0.5">Condominio, bollette…: date e importi li decidi tu, il pagamento lo confermi tu.</p>
@@ -164,7 +164,7 @@ export default function ScadenzeIrregolariCard({
                           <div className="flex items-center justify-between gap-2">
                             <span className={r.pagata ? 'text-zinc-500' : 'text-zinc-300'}>{dataBreve(r.data)}</span>
                             <div className="flex items-center gap-1">
-                              <span className={r.pagata ? 'text-emerald-400' : r.importo ? 'text-zinc-200 font-semibold' : 'text-zinc-500 italic'}>
+                              <span className={r.pagata ? 'text-emerald-400' : r.importo ? 'text-zinc-200 font-semibold' : 'text-zinc-500'}>
                                 {r.pagata
                                   ? <>✓ {formatCurrency(r.pagata.importo, nascondiDati)}</>
                                   : r.importo ? formatCurrency(r.importo, nascondiDati) : 'da definire'}
@@ -279,11 +279,11 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModif
           <button
             type="button"
             onClick={onModifica}
-            className={`text-sm font-bold flex items-center gap-1 rounded-lg px-1.5 py-2 -my-1 ${rata.importo ? 'text-white' : 'text-zinc-500 italic text-xs'} ${inModifica ? 'bg-zinc-800' : ''}`}
+            className={`text-sm font-bold flex items-center gap-1 rounded-lg px-1.5 py-2 -my-1 ${rata.importo ? 'text-white' : 'text-zinc-500 text-xs'} ${inModifica ? 'bg-zinc-800' : ''}`}
             title="Modifica importo e data"
           >
             {rata.importo ? formatCurrency(rata.importo, nascondiDati) : 'importo da inserire'}
-            <Pencil className="w-3 h-3 text-zinc-500 not-italic" />
+            <Pencil className="w-3 h-3 text-zinc-500" />
           </button>
           <button
             type="button"
@@ -298,7 +298,7 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModif
       {aperta && (
         <form onSubmit={registra} className="grid grid-cols-2 gap-2 pt-1">
           <div className="col-span-2 sm:col-span-1">
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Importo pagato (€)</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Importo pagato (€)</label>
             <input
               autoFocus
               inputMode="decimal"
@@ -309,11 +309,11 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModif
             />
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Data del pagamento</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Data del pagamento</label>
             <input type="date" value={data} onChange={e => setData(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm" />
           </div>
           <div className="col-span-2">
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Dal conto</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Dal conto</label>
             <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm">
               {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
@@ -394,13 +394,13 @@ function EditorPiano({ piano, conti, categorie, onClose, onSalva }) {
         />
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Conto abituale</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Conto abituale</label>
             <select value={contoId} onChange={e => setContoId(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm">
               {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-[10px] text-zinc-400 block mb-0.5">Categoria</label>
+            <label className="text-[11px] text-zinc-400 block mb-0.5">Categoria</label>
             <SelettoreCategoria categorie={uscite} valore={categoriaId} onChange={setCategoriaId} compatto />
           </div>
         </div>
@@ -444,7 +444,7 @@ function EditorPiano({ piano, conti, categorie, onClose, onSalva }) {
           </button>
           <div className="flex items-end gap-2 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800">
             <div className="flex-1 min-w-0">
-              <label className="text-[10px] text-zinc-400 block mb-0.5">Genera per un anno dal</label>
+              <label className="text-[11px] text-zinc-400 block mb-0.5">Genera per un anno dal</label>
               <input type="date" value={generaDa} onChange={e => setGeneraDa(e.target.value || generaDa)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-2 text-sm" />
             </div>
             <select value={passo} onChange={e => setPasso(e.target.value)} className="bg-zinc-900 border border-zinc-800 rounded-xl px-2 py-2 text-sm">

@@ -22,7 +22,7 @@ export function SezioneSincronizzazione({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-bold flex items-center gap-2 text-base text-white">
-              <RefreshCw className="w-5 h-5 text-blue-400" />
+              <RefreshCw className="w-5 h-5 shrink-0 text-blue-400" />
               Sincronizzazione tra dispositivi
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
@@ -34,7 +34,7 @@ export function SezioneSincronizzazione({
               : statoSync.stato === 'sconosciuto' ? 'bg-zinc-800 text-zinc-400'
               : 'bg-amber-500/15 text-amber-300'
           }`}>
-            {statoSync.stato === 'attiva' ? 'Attiva ✓' : statoSync.stato === 'non-configurata' ? 'Non attiva' : statoSync.stato === 'errore' ? 'Errore' : 'In verifica…'}
+            {statoSync.stato === 'attiva' ? 'Attiva' : statoSync.stato === 'non-configurata' ? 'Non attiva' : statoSync.stato === 'errore' ? 'Errore' : 'In verifica…'}
           </span>
         </div>
 
