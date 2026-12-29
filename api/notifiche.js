@@ -81,12 +81,16 @@ export default async function handler(req, res) {
     const adesso = new Date();
     const da = new Date(adesso.getTime() - 24 * 3600e3).toISOString();
     const a = new Date(adesso.getTime() + 3 * 24 * 3600e3).toISOString();
-    const [{ data: spese, error: e1 }, { data: iscrizioni, error: e2 }] = await Promise.all([
+    const [{ data: spese, error: e1 }, { data: iscrizioni, error: e2 }, { data: piani, error: e3 }] = await Promise.all([
       db.from('spese_ricorrenti').select('user_id, nome, importo, data_prossima_scadenza').gte('data_prossima_scadenza', da).lte('data_prossima_scadenza', a),
-      db.from('push_iscrizioni').select('*')
+      db.from('push_iscrizioni').select('*'),
+      // Solo la voce dei piani: le altre preferenze (chiave Gemini compresa) non escono dal database
+      db.from('impostazioni_utente').select('user_id, piani:dati->finance_app_scadenze_irregolari->>v')
     ]);
     if (e1 || e2) throw e1 || e2;
-    const invii = pianificaNotifiche({ spese: spese || [], iscrizioni: iscrizioni || [], adesso });
+    // Migrazione 20261230 non ancora eseguita: le altre notifiche partono lo stesso
+    if (e3) console.warn('[notifiche] scadenze irregolari non lette:', e3.message);
+    const invii = pianificaNotifiche({ spese: spese || [], iscrizioni: iscrizioni || [], piani: piani || [], adesso });
     const esito = await invia(db, invii);
     return res.status(200).json({ pianificate: invii.length, ...esito });
   } catch (err) {

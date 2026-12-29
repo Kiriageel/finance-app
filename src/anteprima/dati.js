@@ -141,6 +141,7 @@ export function preferenzeAnteprima(dati, patrimonio, oggi = new Date()) {
     finance_app_budget_categorie: JSON.stringify({ [C.Spesa]: 450, [C.Ristoranti]: 150, [C.Trasporti]: 120, [C.Svago]: 100 }),
     finance_app_ultimo_backup: new Date(oggi.getFullYear(), oggi.getMonth(), 1).toISOString(),
     finance_app_storico_patrimonio: JSON.stringify(fotografie),
+    finance_app_obiettivi_date: JSON.stringify({ [dati.obiettivi[0].id]: `${oggi.getFullYear() + 1}-09-15` }),
     finance_app_interessi: JSON.stringify({
       [dati.conti[1].id]: { attivo: true, tipo: 'fisso', tasso: 2.5, ritenuta: true, categoria_id: C.Rimborsi, dalMese: `${oggi.getFullYear()}-${pad(oggi.getMonth() + 1)}` }
     })

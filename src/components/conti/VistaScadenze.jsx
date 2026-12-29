@@ -73,7 +73,7 @@ export function VistaScadenze({
                     <Check className="w-3.5 h-3.5 mx-auto text-emerald-400" aria-label="Già eseguito" />
                   ) : (
                     <span className="block text-[11px] font-extrabold text-amber-400 truncate">
-                      -{Math.round(totaleGiorno)}€
+                      {totaleGiorno > 0 ? `-${Math.round(totaleGiorno)}€` : 'da def.'}
                     </span>
                   )}
                   <div className="flex justify-center gap-0.5 mt-0.5">

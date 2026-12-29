@@ -282,7 +282,7 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModif
             className={`text-sm font-bold flex items-center gap-1 rounded-lg px-1.5 py-2 -my-1 ${rata.importo ? 'text-white' : 'text-zinc-500 text-xs'} ${inModifica ? 'bg-zinc-800' : ''}`}
             title="Modifica importo e data"
           >
-            {rata.importo ? formatCurrency(rata.importo, nascondiDati) : 'importo da inserire'}
+            {rata.importo ? formatCurrency(rata.importo, nascondiDati) : 'da definire'}
             <Pencil className="w-3 h-3 text-zinc-500" />
           </button>
           <button

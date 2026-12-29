@@ -2,21 +2,45 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
-import { assertOk, parseDecimal } from '../../utils/db';
+import { assertOk } from '../../utils/db';
+import { leggiEuro } from '../../utils/acquisto';
+import { salvaImpostazione } from '../../utils/impostazioni';
+import { CHIAVE_DATE_OBIETTIVI, conData, leggiDateObiettivi } from '../../utils/obiettivi';
 import ManigliaFoglio from '../ManigliaFoglio';
+
+function salvaData(id, data) {
+  salvaImpostazione(CHIAVE_DATE_OBIETTIVI, JSON.stringify(conData(leggiDateObiettivi(), id, data)));
+}
+
+function CampoData({ data, setData }) {
+  return (
+    <div>
+      <label className="text-xs text-zinc-400 block mb-1" htmlFor="data-obiettivo">Entro quando (facoltativo)</label>
+      <input
+        id="data-obiettivo" type="date" value={data} min="2020-01-01" max="2099-12-31" onChange={e => setData(e.target.value)}
+        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+      />
+      <p className="text-[11px] text-zinc-500 mt-1">Con una data vedi quanto mettere da parte ogni mese.</p>
+    </div>
+  );
+}
+
+const numero = v => Number(v || 0).toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 2 });
 
 export function AddObiettivoModal({ onClose, onSaved, notify }) {
   const [nome, setNome] = useState('');
   const [target, setTarget] = useState('');
+  const [data, setData] = useState('');
   const [saving, setSaving] = useState(false);
 
   async function salva(e) {
     e.preventDefault();
-    const t = parseDecimal(target, 0);
-    if (!nome.trim() || t <= 0) return notify('Inserisci nome e target validi', 'error');
+    const t = leggiEuro(target);
+    if (!nome.trim() || !(t > 0)) return notify('Inserisci nome e target validi', 'error');
     setSaving(true);
     try {
-      assertOk(await supabase.from('obiettivi').insert({ nome: nome.trim(), importo_target: t, importo_attuale: 0 }));
+      const nuovo = assertOk(await supabase.from('obiettivi').insert({ nome: nome.trim(), importo_target: t, importo_attuale: 0 }).select('id').single());
+      if (data && nuovo?.id) salvaData(nuovo.id, data);
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -35,6 +59,7 @@ export function AddObiettivoModal({ onClose, onSaved, notify }) {
         </div>
         <input required placeholder="Nome (es. Fondo emergenza, viaggio)" value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         <input required inputMode="decimal" placeholder="Importo target (€)" value={target} onChange={e => setTarget(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
+        <CampoData data={data} setData={setData} />
         <button type="submit" disabled={saving} className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl">
           {saving ? 'Creazione...' : 'Crea obiettivo'}
         </button>
@@ -45,22 +70,26 @@ export function AddObiettivoModal({ onClose, onSaved, notify }) {
 
 export function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
   const [nome, setNome] = useState(ob.nome);
-  const [target, setTarget] = useState(String(ob.importo_target));
-  const [attuale, setAttuale] = useState(String(ob.importo_attuale ?? 0));
+  const [target, setTarget] = useState(numero(ob.importo_target));
+  const [attuale, setAttuale] = useState(numero(ob.importo_attuale));
+  const [data, setData] = useState(() => leggiDateObiettivi()[ob.id] || '');
   const [saving, setSaving] = useState(false);
 
   async function salva(e) {
     e.preventDefault();
-    const t = parseDecimal(target, 0);
-    if (!nome.trim() || t <= 0) return notify('Inserisci nome e target validi', 'error');
+    const t = leggiEuro(target);
+    if (!nome.trim() || !(t > 0)) return notify('Inserisci nome e target validi', 'error');
+    const giaMessi = leggiEuro(attuale || '0');
+    if (!Number.isFinite(giaMessi)) return notify('Controlla l\'importo già accantonato', 'error');
     setSaving(true);
     try {
-      // (la tabella obiettivi non ha una colonna data_scadenza: inviarla faceva fallire l'update)
+      // La data sta nelle preferenze sincronizzate: la tabella obiettivi non ha una colonna per la scadenza
       assertOk(await supabase.from('obiettivi').update({
         nome: nome.trim(),
         importo_target: t,
-        importo_attuale: Math.max(0, parseDecimal(attuale, Number(ob.importo_attuale) || 0))
+        importo_attuale: giaMessi
       }).eq('id', ob.id));
+      salvaData(ob.id, data);
       onSaved();
     } catch (err) {
       notify(err.message, 'error');
@@ -93,12 +122,14 @@ export function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
           <input inputMode="decimal" value={attuale} onChange={e => setAttuale(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm" />
         </div>
 
+        <CampoData data={data} setData={setData} />
+
         <div className="flex gap-2 pt-2">
           <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-zinc-300 font-semibold text-xs">
             Annulla
           </button>
           <button type="submit" disabled={saving} className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold rounded-xl text-xs">
-            {saving ? 'Salvataggio...' : 'Salva Modifiche'}
+            {saving ? 'Salvataggio...' : 'Salva modifiche'}
           </button>
         </div>
       </form>

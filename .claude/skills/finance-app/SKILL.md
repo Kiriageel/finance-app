@@ -143,6 +143,9 @@ Fondo pensione (`20261220_fondo_pensione.sql`), stessa cartella con `test-sql-fo
 `node test-sql-fondo-pensione.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261220_fondo_pensione.sql`
 (server idempotente senza UPDATE, valori controllati, isolamento utenti, il client legge e cancella solo i suoi).
 
+Notifica delle scadenze a 7 giorni (`20261230_notifiche_scadenze.sql`), stessa cartella con `test-sql-notifiche-scadenze.mjs` copiato:
+`node test-sql-notifiche-scadenze.mjs <repo>/supabase_schema.sql <repo>/supabase/migrations/20261205_operazioni_atomiche.sql <repo>/supabase/migrations/20261230_notifiche_scadenze.sql`
+
 ## 7. Icona dell'app
 Sorgente: `public/icon.svg` (512×512, sfondo pieno, simbolo dentro l'80% centrale per le icone "maskable").
 ```bash

@@ -27,13 +27,26 @@ function nomeMese(ym) {
   return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
 }
 
+/** Rate non pagate di un giorno. I dati arrivano dal dispositivo: se sono rovinati si ignorano. */
+function rateDel(valore, ymd) {
+  let piani = valore;
+  if (typeof valore === 'string') {
+    try { piani = JSON.parse(valore); } catch { return []; }
+  }
+  if (!Array.isArray(piani)) return [];
+  return piani.flatMap(p => (Array.isArray(p?.rate) ? p.rate : [])
+    .filter(r => r && !r.pagata && r.data === ymd)
+    .map(r => ({ nome: String(p.nome || 'Scadenza').slice(0, 60), importo: Number(r.importo) > 0 ? Number(r.importo) : null })));
+}
+
 /**
  * @param spese       righe di spese_ricorrenti { user_id, nome, importo, data_prossima_scadenza }
  * @param iscrizioni  righe di push_iscrizioni { endpoint, user_id, scadenze, report_mensile, ... }
+ * @param piani       [{ user_id, piani }] scadenze irregolari di ogni utente (JSON della preferenza, o già lette)
  * @param adesso      istante dell'esecuzione
  * @returns [{ iscrizione, messaggio: { titolo, corpo, url, tag } }]
  */
-export function pianificaNotifiche({ spese = [], iscrizioni = [], adesso = new Date() }) {
+export function pianificaNotifiche({ spese = [], iscrizioni = [], piani = [], adesso = new Date() }) {
   const oggi = dataRoma(adesso);
   const domani = aggiungiGiorni(oggi, 1);
   const invii = [];
@@ -59,6 +72,26 @@ export function pianificaNotifiche({ spese = [], iscrizioni = [], adesso = new D
       if (isc.user_id === userId && isc.scadenze) {
         invii.push({ iscrizione: isc, messaggio: { ...messaggio, url: '/?tab=conti', tag: `scadenze-${domani}` } });
       }
+    }
+  }
+
+  // Scadenze da pagare a mano (auto, condominio…): avviso sette giorni prima, il tempo di organizzarsi
+  const traSette = aggiungiGiorni(oggi, 7);
+  for (const { user_id: userId, piani: valore } of piani) {
+    const lista = rateDel(valore, traSette);
+    if (!lista.length) continue;
+    const giorno = new Date(`${traSette}T12:00:00Z`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const testo = r => `${r.nome}${r.importo ? ` ${eur(r.importo)}` : ''}`;
+    const messaggio = {
+      titolo: lista.length === 1 ? `Tra 7 giorni: ${lista[0].nome}` : `Tra 7 giorni ${lista.length} scadenze`,
+      corpo: lista.length === 1
+        ? `Scade il ${giorno}${lista[0].importo ? `, circa ${eur(lista[0].importo)}` : ''}.`
+        : `Il ${giorno}: ${lista.slice(0, 4).map(testo).join(' · ')}${lista.length > 4 ? ` e altre ${lista.length - 4}` : ''}`,
+      url: '/?tab=conti',
+      tag: `irregolari-${traSette}`
+    };
+    for (const isc of iscrizioni) {
+      if (isc.user_id === userId && isc.scadenze) invii.push({ iscrizione: isc, messaggio });
     }
   }
 
