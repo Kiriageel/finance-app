@@ -5,6 +5,7 @@ import { formatCurrency } from '../utils/format';
 import { iconaCategoria, coloreCategoria } from '../utils/aspetto';
 import { storicoCategorie, propostaDaStorico, costruisciPromptBudget, validaPropostaAI, tettoSpesa } from '../utils/propostaBudget';
 import { chiamaGeminiJSON } from '../utils/aiAdvisor';
+import Pannello from './Pannello';
 
 const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const RISPARMIO_PERC = 20; // coerente con la regola 50/30/20 della vista dedicata
@@ -71,9 +72,9 @@ export default function PropostaBudgetModal({ transazioni, categorie, speseRicor
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <div
-        className="bg-zinc-900 border border-white/[0.08] w-full max-w-lg rounded-t-3xl md:rounded-3xl p-5 md:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] md:pb-6 animate-in slide-in-from-bottom md:zoom-in-95"
+        className="bg-zinc-900 border border-white/[0.08] w-full max-w-lg rounded-t-3xl md:rounded-3xl p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] md:pb-6 animate-in slide-in-from-bottom md:zoom-in-95"
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -189,6 +190,6 @@ export default function PropostaBudgetModal({ transazioni, categorie, speseRicor
           </>
         )}
       </div>
-    </div>
+    </Pannello>
   );
 }

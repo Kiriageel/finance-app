@@ -57,6 +57,7 @@ Testi UI, commenti e messaggi di commit **in italiano**.
 | `src/utils/backup.js` | Backup JSON completo (versione 2: con id), `salvaBackup` (condivisione → Drive/File), promemoria mensile (`finance_app_ultimo_backup`, sincronizzata). Ripristino: `preparaRipristino` (pura, id/nomi → righe) + `ripristinaBackup` (RPC `ripristina_backup`, tutto o niente; ripiego dal client). Contiene anche le preferenze sincronizzate (`impostazioni`, MAI la chiave Gemini: `PREFERENZE_ESCLUSE`), ripristinate dopo i dati. Prima del ripristino copia dei dati in IndexedDB (`salvaCopiaRipristino`) per tornare indietro. Ogni campo nuovo di una tabella va aggiunto a backup, `preparaRipristino` e alla funzione SQL: lo verifica `test-ripristino.mjs` |
 | `src/utils/categorizer.js` | `creaSuggeritore(transazioni, categorie)`: categoria suggerita dalla nota imparando dallo storico (poi regole fisse). Usato dal pannello "+" e dall'import CSV |
 | `src/utils/registroErrori.js` + `DiagnosticaCard.jsx` | Errori imprevisti (ErrorBoundary, eccezioni, `console.error`) → tabella `errori_app`, coda locale se offline; letti in Impostazioni → Diagnostica |
+| `src/components/Pannello.jsx` | Contenitore unico dei modali: velo, posizione, blocco dello scorrimento della pagina |
 | `src/components/ManigliaFoglio.jsx` | Primo figlio di ogni pannello modale: su mobile trascinandola verso il basso il pannello si chiude |
 | `src/utils/cointestato.js` + `ContoCointestatoSezione.jsx` + `DivisioneMutuoCard.jsx` + `VersamentoCapitaleDivisione.jsx` | Conti cointestati (quota %, partner), divisione del mutuo con quote diverse e simulazione di un versamento di capitale di uno dei due (`simulaVersamentoCapitale`: riduce la quota di chi versa di capitale + interessi risparmiati). App passa a Statistiche/Report/budget `transazioniAnalisi`/`ricorrentiAnalisi`/`contiAnalisi` (importi alla tua quota); lista movimenti e saldi restano reali |
 | `src/utils/mutuo.js` + `Detrazione730Banner.jsx` + `MutuoVsPacCard.jsx` | Interessi per anno solare e rimborso 730 stimato (19%, tetto 4.000 € diviso per quota di intestazione `mutuo_config.quotaDetrazione`); confronto "continuo il PAC" vs "PAC sul mutuo" a pari esborso fino all'ultima rata, con rendimento di pareggio |
@@ -102,10 +103,12 @@ Le schede restano "guscio": stato (che sopravvive al cambio di vista) e azioni; 
 4. Nuove funzioni SQL: in un **nuovo** file `supabase/migrations/AAAAMMGG_descrizione.sql`, idempotente
    (`create or replace`, `if not exists`), `security invoker`, `grant … to authenticated`. Il client deve
    continuare a funzionare se la migrazione non è ancora stata eseguita (fallback come in `operazioni.js`).
-5. Modali: `fixed inset-0 z-50`; su mobile pannello dal basso (`items-end md:items-center`, `rounded-t-3xl md:rounded-3xl`)
-   con `<ManigliaFoglio onClose={…} />` come primo figlio; chiusura con Esc, `animate-in fade-in` / `zoom-in-95` / `slide-in-from-bottom`
-   (definite in `src/index.css`, il plugin tailwindcss-animate NON è installato). Toast `z-[70]`, PIN `z-[100]`.
-   Mai `transform` sul wrapper dei tab (romperebbe i `position: fixed`).
+5. Modali: sempre dentro `<Pannello onSfondo={onClose}>` (`components/Pannello.jsx`: velo `bg-black/75`, portale in `document.body`,
+   pagina sotto bloccata), con il pannello come unico figlio (`rounded-t-3xl md:rounded-3xl p-6 max-h-[92vh] overflow-y-auto overscroll-contain
+   animate-in slide-in-from-bottom`) e `<ManigliaFoglio onClose={…} />` come primo figlio del pannello; chiusura con Esc. Mai un `fixed inset-0`
+   scritto a mano, mai `backdrop-blur` sul velo, mai pannelli che entrano in trasparenza. Animazioni in `src/index.css` (il plugin
+   tailwindcss-animate NON è installato). Selettori sopra a un modale: `sopra` (`z-[60]`). Toast `z-[70]`, app in secondo piano `z-[90]`, PIN `z-[100]`.
+   Mai `transform` né `filter` sul wrapper dei tab o dell'app (romperebbero i `position: fixed`).
 6. Ogni `useMemo`/`useCallback` deve avere dipendenze complete: un bug storico era un filtro non reattivo.
 7. **Fine riga**: il repository usa CRLF nei file sorgente (`git ls-files --eol`). Dopo modifiche con
    `sed`/script controlla che il diff non mostri file interi cambiati.

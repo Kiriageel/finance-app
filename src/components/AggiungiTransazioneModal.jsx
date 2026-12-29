@@ -13,6 +13,7 @@ import { getTasso, isTassoLive } from '../utils/valute';
 import { iconaCategoria, coloreCategoria, sfondoTenue } from '../utils/aspetto';
 import { creaSuggeritore } from '../utils/categorizer';
 import SelettoreCategoria from './SelettoreCategoria';
+import Pannello from './Pannello';
 
 export default function AggiungiTransazioneModal({ conti = [], categorie = [], obiettivi = [], transazioni = [], tipoIniziale = 0, onClose, onSaved, notify }) {
   const { foglioRef, maniglia } = useTrascinaPerChiudere(onClose);
@@ -290,7 +291,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in">
+    <Pannello>
       <div ref={foglioRef} className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 max-h-[92vh] overflow-y-auto overscroll-contain shadow-2xl shadow-black/90 space-y-5 animate-in slide-in-from-bottom">
         
         {/* iOS GRABBER BAR & HEADER: trascinando verso il basso si chiude */}
@@ -451,13 +452,13 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
               </div>
 
               {/* CHIP RAPIDI (+5€, +10€, +20€, +50€, Arrotonda) */}
-              <div className="flex items-center justify-center gap-1.5 overflow-x-auto scrollbar-none">
+              <div className="flex items-center justify-center gap-1.5 flex-wrap">
                 {[5, 10, 20, 50].map(val => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => aggiungiChip(val)}
-                    className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 active:scale-95 transition"
+                    className="px-2 h-8 whitespace-nowrap rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 active:scale-95 transition"
                   >
                     +{val} {TASSI_VALUTE[valuta].simbolo}
                   </button>
@@ -465,7 +466,7 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
                 <button
                   type="button"
                   onClick={arrotondaImporto}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 active:scale-95 transition"
+                  className="px-2 h-8 whitespace-nowrap rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 active:scale-95 transition"
                 >
                   Arrotonda
                 </button>
@@ -758,6 +759,6 @@ export default function AggiungiTransazioneModal({ conti = [], categorie = [], o
           </button>
         </form>
       </div>
-    </div>
+    </Pannello>
   );
 }

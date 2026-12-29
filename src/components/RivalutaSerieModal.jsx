@@ -5,6 +5,7 @@ import { formatCurrency, formatDateIT } from '../utils/format';
 import { assertOk, parseDecimal } from '../utils/db';
 import { linkPrezzo, ultimaValutazione } from '../utils/collezione';
 import ManigliaFoglio from './ManigliaFoglio';
+import Pannello from './Pannello';
 
 /**
  * Rivalutazione in serie: un oggetto alla volta, con i link di ricerca del prezzo già compilati.
@@ -65,7 +66,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
   const apri = url => window.open(url, '_blank', 'noopener');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={chiudi} />
         <div className="flex justify-between items-center">
@@ -128,7 +129,7 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
           <button type="button" disabled={saving} onClick={() => registra(attuale)} className="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white disabled:opacity-50">
             Invariato
           </button>
-          <button type="button" disabled={saving || !valido} onClick={() => registra(nuovo)} className="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-50">
+          <button type="button" disabled={saving || !valido} onClick={() => registra(nuovo)} className="py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-50">
             <Check className="w-3.5 h-3.5" /> Salva
           </button>
         </div>
@@ -136,6 +137,6 @@ export default function RivalutaSerieModal({ items, nascondiDati, onClose, notif
           "Invariato" conferma il valore attuale come nuova valutazione. Su Cardmarket guarda il prezzo di tendenza nella lingua giusta; su eBay solo le vendite concluse.
         </p>
       </div>
-    </div>
+    </Pannello>
   );
 }

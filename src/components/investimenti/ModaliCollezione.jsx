@@ -7,6 +7,7 @@ import { assertOk, parseDecimal } from '../../utils/db';
 import { registraMovimenti } from '../../utils/operazioni';
 import ManigliaFoglio from '../ManigliaFoglio';
 import { linkPrezzo } from '../../utils/collezione';
+import Pannello from '../Pannello';
 
 export function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
   const [nome, setNome] = useState('');
@@ -45,7 +46,7 @@ export function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -69,7 +70,7 @@ export function AddFisicoModal({ categorieInv, onClose, onSaved, notify }) {
           {saving ? 'Salvataggio...' : 'Salva in collezione'}
         </button>
       </form>
-    </div>
+    </Pannello>
   );
 }
 
@@ -166,7 +167,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
   const storico = (asset.storico_valori_fisici || []).slice().sort((a, b) => new Date(b.data) - new Date(a.data));
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -211,7 +212,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
               <input type="date" value={dataVendita} onChange={e => setDataVendita(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs" />
             </div>
 
-            <button type="submit" disabled={saving} className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition">
+            <button type="submit" disabled={saving} className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs transition">
               {saving ? 'Registrazione...' : 'Conferma vendita'}
             </button>
           </form>
@@ -291,7 +292,7 @@ export function EditFisicoModal({ asset, conti = [], categorieInv, nascondiDati,
           </div>
         )}
       </div>
-    </div>
+    </Pannello>
   );
 }
 
@@ -303,7 +304,7 @@ export function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -325,7 +326,7 @@ export function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, 
             const d = calcola(anni);
             return (
               <div key={anni} className="p-4 space-y-1">
-                <p className={`font-bold text-sm ${color}`}>Tra {anni} Anni</p>
+                <p className={`font-bold text-sm ${color}`}>Tra {anni} anni</p>
                 <div className="flex justify-between text-xs text-zinc-400">
                   <span>Guadagno stimato (esentasse)</span>
                   <span className="font-bold text-emerald-400">{nascondiDati ? '' : '+'}{formatCurrency(d.guadagno, nascondiDati)}</span>
@@ -339,6 +340,6 @@ export function ProiezioneFisiciModal({ valoreAttuale, spesoAttuale, cagrReale, 
           })}
         </div>
       </div>
-    </div>
+    </Pannello>
   );
 }

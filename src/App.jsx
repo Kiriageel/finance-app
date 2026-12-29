@@ -838,7 +838,7 @@ export default function App() {
     <>
       <div
         aria-hidden={isLocked}
-        className={`min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row transition-[filter,opacity] duration-150 ${isAppHidden ? 'blur-xl opacity-20' : ''}`}
+        className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row"
       >
 
         {/* BANNER OFFLINE NON INVASIVO */}
@@ -849,6 +849,9 @@ export default function App() {
             {operazioniInCoda > 0 && <span className="text-amber-200/80">· {operazioniInCoda} in attesa</span>}
           </div>
         )}
+
+        {/* Scorrendo, i contenuti non finiscono sotto l'ora e la batteria dell'iPhone */}
+        <div className="md:hidden fixed top-0 inset-x-0 z-30 h-[env(safe-area-inset-top,0px)] bg-zinc-950" aria-hidden="true" />
 
         {/* PULL TO REFRESH MOBILE */}
         <PullToRefreshIndicator onRefresh={pullRefresh} isRefreshing={loadingData} />
@@ -1095,6 +1098,10 @@ export default function App() {
           <span className="min-w-0">{toast.msg}</span>
         </div>
       )}
+
+      {/* App in secondo piano: importi coperti nel selettore delle app. Una copertura e non un filtro sulla pagina,
+          che al rientro spostava per un attimo barra, "+" e pannelli aperti */}
+      {isAppHidden && <div className="fixed inset-0 z-[90] bg-zinc-950" aria-hidden="true" />}
 
       {/* Il blocco PIN è un overlay: l'app resta montata sotto, così un'operazione
           in corso di inserimento non va persa quando si cambia app e si torna. */}

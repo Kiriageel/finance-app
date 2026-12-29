@@ -26,6 +26,7 @@ import { SezioneNotifiche } from './impostazioni/SezioneNotifiche';
 import { SezioneGemini } from './impostazioni/SezioneGemini';
 import { SezioneValoreTempo } from './impostazioni/SezioneValoreTempo';
 import { SezioneInteressi } from './impostazioni/SezioneInteressi';
+import Pannello from './Pannello';
 
 export default function ImpostazioniTab({
   conti = [], categorie = [], categorieInv = [], transazioni = [], invFisici = [], invFinanziari = [], obiettivi = [], speseRicorrenti = [],
@@ -392,7 +393,7 @@ export default function ImpostazioniTab({
 
       {/* MODALE IMPOSTAZIONE PIN */}
       {showPinModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+        <Pannello>
           <div className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
             <ManigliaFoglio onClose={() => setShowPinModal(false)} />
             <div className="flex justify-between items-center">
@@ -434,7 +435,7 @@ export default function ImpostazioniTab({
               </button>
             </form>
           </div>
-        </div>
+        </Pannello>
       )}
     </div>
   );

@@ -10,6 +10,7 @@ import { leggiCointestati } from '../../utils/cointestato';
 import { CHIAVE_SCADENZE_IRREGOLARI, leggiPiani } from '../../utils/scadenzeIrregolari';
 import { annoRevisione, dataScadenzaAuto, impostaScadenzaAuto, propostaScadenza, SCADENZE_AUTO } from '../../utils/scadenzeAuto';
 import { datiMancanti, linkAnnunci, stimaDaAggiornare, stimaValoreAuto } from '../../utils/valoreAuto';
+import Pannello from '../Pannello';
 
 const COLORI = { svalutazione: '#ABA9FF', carburante: '#FFB06B', annuali: '#6AA2FF', manutenzione: '#4FC7AC', altro: '#8A91A5' };
 
@@ -125,7 +126,7 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, n
   const uscite = categorie.filter(c => !c.is_entrata);
 
   return (
-    <div className="!mt-0 fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 animate-in fade-in" onClick={onClose}>
+    <Pannello onSfondo={onClose}>
       <div
         className="bg-zinc-900 border border-zinc-800 w-full md:max-w-md max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl md:rounded-3xl p-6 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 space-y-5 animate-in slide-in-from-bottom"
         onClick={e => e.stopPropagation()}
@@ -258,6 +259,6 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, n
           <p className="text-[11px] text-zinc-500 mt-4">Benzina, tagliandi e assicurazione auto si riconoscono dalla nota anche nelle altre categorie.</p>
         </details>
       </div>
-    </div>
+    </Pannello>
   );
 }

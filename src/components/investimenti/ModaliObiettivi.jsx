@@ -7,6 +7,7 @@ import { leggiEuro } from '../../utils/acquisto';
 import { salvaImpostazione } from '../../utils/impostazioni';
 import { CHIAVE_DATE_OBIETTIVI, conData, leggiDateObiettivi } from '../../utils/obiettivi';
 import ManigliaFoglio from '../ManigliaFoglio';
+import Pannello from '../Pannello';
 
 function salvaData(id, data) {
   salvaImpostazione(CHIAVE_DATE_OBIETTIVI, JSON.stringify(conData(leggiDateObiettivi(), id, data)));
@@ -50,7 +51,7 @@ export function AddObiettivoModal({ onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -64,7 +65,7 @@ export function AddObiettivoModal({ onClose, onSaved, notify }) {
           {saving ? 'Creazione...' : 'Crea obiettivo'}
         </button>
       </form>
-    </div>
+    </Pannello>
   );
 }
 
@@ -99,7 +100,7 @@ export function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+    <Pannello>
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
@@ -133,6 +134,6 @@ export function EditObiettivoModal({ ob, onClose, onSaved, notify }) {
           </button>
         </div>
       </form>
-    </div>
+    </Pannello>
   );
 }

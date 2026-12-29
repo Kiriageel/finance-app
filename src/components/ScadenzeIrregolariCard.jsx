@@ -11,6 +11,7 @@ import {
 } from '../utils/scadenzeIrregolari';
 import ManigliaFoglio from './ManigliaFoglio';
 import SelettoreCategoria from './SelettoreCategoria';
+import Pannello from './Pannello';
 
 const dataBreve = (iso) => {
   const [a, m, g] = iso.split('-').map(Number);
@@ -42,7 +43,7 @@ function ModificaRata({ rata, onSalva, onAnnulla }) {
         <input type="date" value={data} onChange={e => setData(e.target.value || data)} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm" />
       </div>
       <button type="button" onClick={onAnnulla} className="py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold">Annulla</button>
-      <button type="submit" className="py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Salva rata</button>
+      <button type="submit" className="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Salva rata</button>
     </form>
   );
 }
@@ -318,7 +319,7 @@ function RigaDaPagare({ piano, rata, giorni, aperta, onApri, inModifica, onModif
               {conti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </div>
-          <button type="submit" disabled={salvo} className="col-span-2 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-1.5">
+          <button type="submit" disabled={salvo} className="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-1.5">
             <Check className="w-4 h-4" /> {salvo ? 'Registrazione…' : 'Registra pagamento'}
           </button>
         </form>
@@ -377,7 +378,7 @@ function EditorPiano({ piano, conti, categorie, onClose, onSalva }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4 animate-in fade-in">
+    <Pannello>
       <form onSubmit={salva} className="bg-zinc-900 border border-zinc-800 rounded-t-3xl md:rounded-3xl p-6 w-full max-w-lg space-y-4 max-h-[92vh] overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] md:pb-6 animate-in slide-in-from-bottom">
         <ManigliaFoglio onClose={onClose} />
         <div className="flex justify-between items-center">
@@ -454,8 +455,8 @@ function EditorPiano({ piano, conti, categorie, onClose, onSalva }) {
           </div>
         </div>
 
-        <button type="submit" className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white font-semibold rounded-xl">Salva piano</button>
+        <button type="submit" className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl">Salva piano</button>
       </form>
-    </div>
+    </Pannello>
   );
 }
