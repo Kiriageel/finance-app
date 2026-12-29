@@ -976,6 +976,7 @@ export default function App() {
                       obiettivi={obiettivi}
                       categorieInv={categorieInv}
                       speseRicorrenti={speseRicorrenti}
+                      transazioni={transazioni}
                       prezziLive={prezziLive}
                       valuteLive={valuteLive}
                       nascondiDati={nascondiDati}

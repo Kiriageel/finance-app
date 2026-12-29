@@ -4,7 +4,7 @@ import {
   AlertCircle, Scale, Percent
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-import { formatCurrency, getCollectibleIcon } from '../utils/format';
+import { formatCurrency, formatEuroIntero, getCollectibleIcon } from '../utils/format';
 import { assertOk } from '../utils/db';
 import { registraMovimenti } from '../utils/operazioni';
 import { importoMensile } from '../utils/date';
@@ -15,6 +15,7 @@ import RivalutaSerieModal from './RivalutaSerieModal';
 import { ordinePerRivalutazione, ultimaValutazione } from '../utils/collezione';
 import Importo from './Importo';
 import { COLORI_OBIETTIVI } from '../utils/aspetto';
+import { leggiDateObiettivi, pianoObiettivo, testiObiettivo } from '../utils/obiettivi';
 import FondoPensioneSezione from './FondoPensioneSezione';
 import { AddFisicoModal, EditFisicoModal, ProiezioneFisiciModal } from './investimenti/ModaliCollezione';
 import { AddETFModal, DettaglioETFModal, ProiezioneETFModal, SimulatoreFIREModal } from './investimenti/ModaliETF';
@@ -27,7 +28,7 @@ const GIORNI_PROMEMORIA_VALUTAZIONE = 180;
 const COLORI_TICKER = ['#4FC7AC', '#6AA2FF', '#F5D565', '#F59BB1', '#ABA9FF', '#FFB06B'];
 
 export default function InvestimentiTab({
-  conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [],
+  conti = [], invFisici = [], invFinanziari = [], obiettivi = [], categorieInv = [], speseRicorrenti = [], transazioni = [],
   prezziLive = {}, valuteLive = {}, nascondiDati, onRefresh, onPatch, onRefreshPrices, notify, vistaIniziale = 0
 }) {
   const [subTab, setSubTab] = useState(vistaIniziale); // 0 = Collezionismo, 1 = ETF, 2 = Obiettivi, 3 = Pensione
@@ -47,6 +48,11 @@ export default function InvestimentiTab({
 
   const [showAddObiettivo, setShowAddObiettivo] = useState(false);
   const [editObiettivo, setEditObiettivo] = useState(null);
+  const [dateObiettivi, setDateObiettivi] = useState(() => leggiDateObiettivi());
+  const testiObiettivi = useMemo(() => Object.fromEntries((subTab === 2 ? obiettivi : []).map(o => [o.id, testiObiettivo(
+    pianoObiettivo({ obiettivo: o, data: dateObiettivi[o.id], transazioni, ricorrenti: speseRicorrenti }),
+    dateObiettivi[o.id], v => formatEuroIntero(v, nascondiDati)
+  )])), [subTab, obiettivi, dateObiettivi, transazioni, speseRicorrenti, nascondiDati]);
   const [vistaFisiciVenduti, setVistaFisiciVenduti] = useState(false);
 
   const fisiciAttivi = useMemo(() => invFisici.filter(i => !i.is_venduto), [invFisici]);
@@ -790,6 +796,11 @@ export default function InvestimentiTab({
                     <span>{formatCurrency(ob.importo_attuale, nascondiDati)} messi da parte</span>
                     <span className="font-extrabold">Su {formatCurrency(ob.importo_target, nascondiDati)} ({perc.toFixed(0)}%)</span>
                   </div>
+                  {testiObiettivi[ob.id]?.length > 0 && (
+                    <div className="relative border-t border-inchiostro/15 pt-2.5 text-xs">
+                      {testiObiettivi[ob.id].map((t, k) => <p key={t} className={k === 0 ? 'font-extrabold' : 'mt-0.5 font-medium'}>{t}</p>)}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -881,7 +892,7 @@ export default function InvestimentiTab({
       {showAddObiettivo && (
         <AddObiettivoModal
           onClose={() => setShowAddObiettivo(false)}
-          onSaved={() => { setShowAddObiettivo(false); onRefresh(); notify('Obiettivo creato'); }}
+          onSaved={() => { setShowAddObiettivo(false); setDateObiettivi(leggiDateObiettivi()); onRefresh(); notify('Obiettivo creato'); }}
           notify={notify}
         />
       )}
@@ -889,7 +900,7 @@ export default function InvestimentiTab({
         <EditObiettivoModal
           ob={editObiettivo}
           onClose={() => setEditObiettivo(null)}
-          onSaved={() => { setEditObiettivo(null); onRefresh(); notify('Obiettivo modificato'); }}
+          onSaved={() => { setEditObiettivo(null); setDateObiettivi(leggiDateObiettivi()); onRefresh(); notify('Obiettivo modificato'); }}
           notify={notify}
         />
       )}

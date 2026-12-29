@@ -69,7 +69,7 @@ export function SezioneNotifiche({
         {notifiche.stato === 'attive' && (
           <div className="space-y-2">
             {[
-              ['scadenze', 'Addebiti di domani', 'Abbonamenti, PAC, rate e bollette automatiche'],
+              ['scadenze', 'Scadenze', 'Addebiti automatici il giorno prima, auto e condominio 7 giorni prima'],
               ['reportMensile', 'Report mensile', 'Il primo di ogni mese']
             ].map(([campo, titolo, descrizione]) => (
               <label key={campo} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">

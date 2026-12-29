@@ -3,7 +3,7 @@
 // pagamento con l'importo vero. I piani sono una preferenza sincronizzata tra dispositivi
 // (chiave CHIAVE_SCADENZE_IRREGOLARI), quindi non serve nessuna migrazione SQL.
 //
-// Piano: { id, nome, conto_id, categoria_id, rate: [Rata] }
+// Piano: { id, nome, conto_id, categoria_id, rate: [Rata], ogniMesi? } (ogniMesi: pagata l'ultima rata nasce la successiva)
 // Rata:  { id, data: 'YYYY-MM-DD', importo: number | null (da definire), pagata: null | { data, importo } }
 
 export const CHIAVE_SCADENZE_IRREGOLARI = 'finance_app_scadenze_irregolari';
@@ -33,6 +33,7 @@ export function normalizzaPiani(valore) {
       nome: p.nome.trim(),
       conto_id: p.conto_id || '',
       categoria_id: p.categoria_id || '',
+      ...(Number.isInteger(p.ogniMesi) && p.ogniMesi > 0 && p.ogniMesi <= 60 ? { ogniMesi: p.ogniMesi } : {}),
       rate: (Array.isArray(p.rate) ? p.rate : [])
         .filter(r => r && dataValida(r.data))
         .map(r => ({
@@ -60,6 +61,8 @@ export function salvaPianoIn(piani, piano) {
   const [pulito] = normalizzaPiani([piano]);
   if (!pulito) return piani;
   const i = piani.findIndex(p => p.id === pulito.id);
+  // L'editor non conosce la ripetizione: modificando il piano non va persa
+  if (i >= 0 && piani[i].ogniMesi && !pulito.ogniMesi) pulito.ogniMesi = piani[i].ogniMesi;
   return i < 0 ? [...piani, pulito] : piani.map((p, k) => (k === i ? pulito : p));
 }
 
@@ -68,16 +71,30 @@ export function eliminaPianoDa(piani, pianoId) {
 }
 
 export function segnaPagata(piani, pianoId, rataId, { data, importo }) {
-  return piani.map(p => (p.id !== pianoId ? p : {
-    ...p,
-    rate: p.rate.map(r => (r.id !== rataId ? r : { ...r, pagata: { data, importo: Math.round(Number(importo) * 100) / 100 } }))
-  }));
+  return piani.map(p => {
+    if (p.id !== pianoId) return p;
+    const pagata = { data, importo: Math.round(Number(importo) * 100) / 100 };
+    const rate = p.rate.map(r => (r.id !== rataId ? r : { ...r, pagata }));
+    const rata = p.rate.find(r => r.id === rataId);
+    // Id ricavato dalla rata pagata: due dispositivi creano la stessa successiva, non due
+    if (p.ogniMesi && rata && !rate.some(r => !r.pagata)) {
+      rate.push({ id: `${rataId}+`, data: aggiungiMesi(rata.data, p.ogniMesi), importo: rata.importo ? pagata.importo : null, pagata: null });
+    }
+    return { ...p, rate };
+  });
+}
+
+/** Data 'YYYY-MM-DD' spostata di n mesi; il 31 diventa l'ultimo giorno dei mesi più corti. */
+export function aggiungiMesi(iso, n) {
+  const [a, m, g] = iso.split('-').map(Number);
+  const ultimo = new Date(a, m + n, 0).getDate();
+  return dataLocaleISO(new Date(a, m - 1 + n, Math.min(g, ultimo)));
 }
 
 export function annullaPagamento(piani, pianoId, rataId) {
   return piani.map(p => (p.id !== pianoId ? p : {
     ...p,
-    rate: p.rate.map(r => (r.id !== rataId ? r : { ...r, pagata: null }))
+    rate: p.rate.filter(r => r.pagata || r.id !== `${rataId}+`).map(r => (r.id !== rataId ? r : { ...r, pagata: null }))
   }));
 }
 

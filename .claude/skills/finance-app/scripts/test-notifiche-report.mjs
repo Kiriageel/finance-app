@@ -24,6 +24,15 @@ assert.equal(invii[0].iscrizione.endpoint, 'tel');
 assert.match(invii[0].messaggio.titolo, /2 addebiti/);
 assert.match(invii[0].messaggio.corpo, /^PAC VWCE 300,00\s€ · Netflix 12,99\s€$/);
 assert.equal(dataRoma('2026-12-05T23:30:00Z'), '2026-12-06');
+// Scadenze da pagare a mano: 7 giorni prima (12 dicembre), solo quelle non pagate, solo a chi ha le scadenze attive
+const rata = (data, importo, pagata = null) => ({ id: data, data, importo, pagata });
+const pianiU1 = JSON.stringify([{ nome: 'Bollo auto', rate: [rata('2026-12-12', 180)] }, { nome: 'Condominio', rate: [rata('2026-12-12', 90, { data: '2026-12-01', importo: 90 }), rata('2026-12-13', 90)] }]);
+let sette = pianificaNotifiche({ iscrizioni: iscr, adesso, piani: [{ user_id: 'u1', piani: pianiU1 }, { user_id: 'u2', piani: '{rotto' }, { user_id: 'u2', piani: null }] });
+assert.equal(sette.length, 1);
+assert.equal(sette[0].messaggio.titolo, 'Tra 7 giorni: Bollo auto');
+assert.match(sette[0].messaggio.corpo, /^Scade il 12 dicembre, circa 180,00\s€\.$/);
+sette = pianificaNotifiche({ iscrizioni: iscr, adesso, piani: [{ user_id: 'u1', piani: [{ nome: 'A', rate: [rata('2026-12-12', null)] }, { nome: 'B', rate: [rata('2026-12-12', 50)] }] }] });
+assert.match(sette[0].messaggio.corpo, /^Il 12 dicembre: A · B 50,00\s€$/);
 console.log('✓ notifiche scadenze: giorno di Roma, raggruppate per utente, preferenze rispettate');
 
 invii = pianificaNotifiche({ spese: [], iscrizioni: iscr, adesso: new Date('2026-12-01T17:00:00Z') });

@@ -6,6 +6,9 @@ import { formatCurrency, formatEuroIntero } from '../../utils/format';
 import { leggiEuro } from '../../utils/acquisto';
 import { salvaImpostazione } from '../../utils/impostazioni';
 import { calcolaCostoAuto, CHIAVE_AUTO, kmAuto, leggiConfigAuto } from '../../utils/costoAuto';
+import { leggiCointestati } from '../../utils/cointestato';
+import { CHIAVE_SCADENZE_IRREGOLARI, leggiPiani } from '../../utils/scadenzeIrregolari';
+import { annoRevisione, dataScadenzaAuto, impostaScadenzaAuto, propostaScadenza, SCADENZE_AUTO } from '../../utils/scadenzeAuto';
 import { datiMancanti, linkAnnunci, stimaDaAggiornare, stimaValoreAuto } from '../../utils/valoreAuto';
 
 const COLORI = { svalutazione: '#ABA9FF', carburante: '#FFB06B', annuali: '#6AA2FF', manutenzione: '#4FC7AC', altro: '#8A91A5' };
@@ -20,6 +23,48 @@ function Campo({ nome, valore, segnaposto, nascosto = false, testuale = false, o
         className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
       />
     </label>
+  );
+}
+
+// Le quattro scadenze sono piani dello scadenzario: qui si imposta solo la data, il resto lo fa Conti → Scadenze
+function ScadenzeAuto({ transazioni, categorie, anno }) {
+  const [piani, setPiani] = useState(leggiPiani);
+  const proposte = useMemo(
+    () => Object.fromEntries(SCADENZE_AUTO.map(t => [t.id, propostaScadenza({ tipo: t, transazioni, categorie })])),
+    [transazioni, categorie]
+  );
+  function imposta(tipo, data) {
+    if (data && !/^20[2-9]\d-/.test(data)) return; // anno ancora a metà mentre si scrive da tastiera
+    const nuovi = impostaScadenzaAuto(leggiPiani(), tipo, data, { transazioni, categorie, cointestati: leggiCointestati() });
+    setPiani(nuovi);
+    salvaImpostazione(CHIAVE_SCADENZE_IRREGOLARI, JSON.stringify(nuovi));
+  }
+  return (
+    <div className="grid grid-cols-2 gap-3 mt-3">
+      {SCADENZE_AUTO.map(t => {
+        const data = dataScadenzaAuto(piani, t);
+        const proposta = proposte[t.id];
+        return (
+          <div key={t.id} className="min-w-0">
+            <label className="text-xs text-zinc-400 space-y-1.5 block">
+              <span className="block">{t.etichetta}</span>
+              <input
+                type="date" value={data} onChange={e => imposta(t, e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-[9px] text-base text-white"
+              />
+            </label>
+            {!data && proposta && (
+              <button type="button" onClick={() => imposta(t, proposta)} className="text-xs font-semibold text-blue-400 min-h-[36px] text-left">
+                Usa {new Date(`${proposta}T12:00:00`).toLocaleDateString('it-IT')}
+              </button>
+            )}
+            {!data && !proposta && t.id === 'revisione' && annoRevisione(anno) && (
+              <p className="text-[11px] text-zinc-500 mt-1.5">Di solito nel {annoRevisione(anno)}, nel mese di immatricolazione</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -187,6 +232,12 @@ export default function CostoAutoModal({ transazioni, categorie, nascondiDati, n
           </div>
           {km.acquisto !== null && km.attuali > 0 && km.attuali < km.acquisto && <p className="text-xs text-amber-300 mt-3">I km di oggi sono meno di quelli all'acquisto.</p>}
           <p className="text-[11px] text-zinc-500 mt-3">Se scrivi tu il valore di oggi, vale al posto della stima.</p>
+        </details>
+
+        <details className="border-t border-zinc-800 pt-4">
+          <summary className="text-sm font-semibold text-blue-400 cursor-pointer min-h-[32px]">Scadenze</summary>
+          <ScadenzeAuto transazioni={transazioni} categorie={categorie} anno={Number(config.anno)} />
+          <p className="text-[11px] text-zinc-500 mt-3">Compaiono in Conti, Scadenze, con un avviso sette giorni prima. Quando registri il pagamento, la data successiva si imposta da sola.</p>
         </details>
 
         <details className="border-t border-zinc-800 pt-4">
