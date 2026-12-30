@@ -6,6 +6,7 @@
 
 import { chiamaGeminiJSON } from './aiAdvisor';
 import { normalizzaCommento } from './commentoReport';
+import { limitiMese } from './budget';
 import { analisiBollette, testoBollette } from './bollette';
 
 const CHIAVE_REPORT = 'finance_app_report_mensili'; // { 'YYYY-MM': { data, impronta, commento } }
@@ -51,7 +52,7 @@ const arrotonda = v => Math.round(v * 100) / 100;
  * Numeri del mese `ym`: entrate, uscite, risparmio, confronto con il mese prima e con la media dei
  * 3 mesi precedenti, categorie principali, spese più alte e budget superati.
  */
-export function calcolaReportMensile({ transazioni = [], categorie = [], budget = {}, mese, bollette = [] }) {
+export function calcolaReportMensile({ transazioni = [], categorie = [], budget = {}, riporto = {}, mese, bollette = [] }) {
   const nomiCat = new Map(categorie.map(c => [c.id, c.nome]));
   const corrente = totaliMese(transazioni, mese);
   const precedente = totaliMese(transazioni, spostaMese(mese, -1));
@@ -85,11 +86,11 @@ export function calcolaReportMensile({ transazioni = [], categorie = [], budget 
       nota: t.nota || ''
     }));
 
-  const budgetSuperati = Object.entries(budget || {})
-    .filter(([id, limite]) => Number(limite) > 0 && (corrente.perCategoria[id] || 0) > Number(limite))
-    .map(([id, limite]) => ({
+  const budgetSuperati = Object.entries(limitiMese({ budget: budget || {}, riporto, transazioni, mese }))
+    .filter(([id, { limite }]) => (corrente.perCategoria[id] || 0) > limite)
+    .map(([id, { limite }]) => ({
       nome: nomiCat.get(id) || 'Categoria',
-      limite: Number(limite),
+      limite,
       speso: arrotonda(corrente.perCategoria[id])
     }));
 

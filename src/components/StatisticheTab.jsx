@@ -11,6 +11,7 @@ import ManigliaFoglio from './ManigliaFoglio';
 import PropostaBudgetModal from './PropostaBudgetModal';
 import BadgeCategoria from './BadgeCategoria';
 import { coloreCategoria } from '../utils/aspetto';
+import { allineaRiporto, CHIAVE_RIPORTO, conRiporto, leggiRiporto } from '../utils/budget';
 import { rataMutuoPersonale } from '../utils/cointestato';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { ModalImpostaBudget } from './statistiche/ModalImpostaBudget';
@@ -93,6 +94,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       return {};
     }
   });
+  const [riporto, setRiporto] = useState(() => leggiRiporto());
   const [modalBudgetCat, setModalBudgetCat] = useState(null); // { id, nome, budgetAttuale }
   const [showProposta, setShowProposta] = useState(false); // pannello "Proponi budget"
 
@@ -100,7 +102,14 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
     // Un budget vuoto mai salvato non va scritto: sovrascriverebbe quello sincronizzato da un altro dispositivo
     if (Object.keys(budgetMap).length === 0 && localStorage.getItem('finance_app_budget_categorie') === null) return;
     salvaImpostazione('finance_app_budget_categorie', JSON.stringify(budgetMap));
+    // Il limite può cambiare anche da "Proponi budget": il riporto ne tiene conto da questo mese
+    setRiporto(prev => allineaRiporto(prev, budgetMap, meseCorrenteYM()));
   }, [budgetMap]);
+
+  useEffect(() => {
+    if (Object.keys(riporto).length === 0 && localStorage.getItem(CHIAVE_RIPORTO) === null) return;
+    salvaImpostazione(CHIAVE_RIPORTO, JSON.stringify(riporto));
+  }, [riporto]);
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
@@ -229,7 +238,8 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
   }, [conti, transazioni, speseRicorrenti, patrimonioNetto, valoreFisici, valoreETF]);
   const punteggio = aiCheckup ? aiCheckup.score : healthScore.score;
 
-  function salvaBudget(catId, nuovoBudget) {
+  function salvaBudget(catId, nuovoBudget, riporta) {
+    setRiporto(prev => conRiporto(prev, catId, riporta, nuovoBudget, meseCorrenteYM()));
     setBudgetMap(prev => {
       const next = { ...prev };
       if (nuovoBudget > 0) {
@@ -381,6 +391,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
       {sezioneAttiva === 'budget' && (
         <VistaBudget
           budgetMap={budgetMap}
+          riporto={riporto}
           categorie={categorie}
           mappaCat={mappaCat}
           nascondiDati={nascondiDati}
@@ -547,7 +558,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
         <ModalImpostaBudget
           categoria={modalBudgetCat}
           onClose={() => setModalBudgetCat(null)}
-          onSave={(val) => salvaBudget(modalBudgetCat.id, val)}
+          onSave={(val, riporta) => salvaBudget(modalBudgetCat.id, val, riporta)}
           nascondiDati={nascondiDati}
         />
       )}

@@ -1,11 +1,12 @@
 // Analisi → Budget: budget mensili per categoria e proposta dallo storico
 import { useMemo } from 'react';
 import { Target, AlertTriangle, Pencil, Sparkles, ChevronRight } from 'lucide-react';
+import { limitiMese } from '../../utils/budget';
 import { formatCurrency } from '../../utils/format';
 import BadgeCategoria from '../BadgeCategoria';
 
 export function VistaBudget({
-  budgetMap, categorie, mappaCat, nascondiDati, setModalBudgetCat, setShowProposta, transazioni
+  budgetMap, riporto, categorie, mappaCat, nascondiDati, setModalBudgetCat, setShowProposta, transazioni
 }) {
   // Dati per Budget Mensili
   const datiBudget = useMemo(() => {
@@ -23,10 +24,11 @@ export function VistaBudget({
       }
     });
 
+    const limiti = limitiMese({ budget: budgetMap, riporto, transazioni, mese: ymCorrente });
     const categorieUscita = categorie.filter(c => !c.is_entrata);
 
     return categorieUscita.map(cat => {
-      const budget = Number(budgetMap[cat.id]) || 0;
+      const budget = limiti[cat.id]?.limite || 0;
       const spesa = spesaPerCat[cat.id] || 0;
       const perc = budget > 0 ? (spesa / budget) * 100 : 0;
       const residuo = budget > 0 ? budget - spesa : 0;
@@ -34,6 +36,8 @@ export function VistaBudget({
       return {
         id: cat.id,
         nome: cat.nome,
+        base: limiti[cat.id]?.base || 0,
+        riportato: limiti[cat.id]?.riporto || 0,
         budget,
         spesa,
         perc,
@@ -49,7 +53,7 @@ export function VistaBudget({
       if (a.hasBudget && b.hasBudget) return b.perc - a.perc;
       return b.spesa - a.spesa;
     });
-  }, [categorie, transazioni, budgetMap]);
+  }, [categorie, transazioni, budgetMap, riporto]);
 
   const budgetTotali = useMemo(() => {
     let budgetTot = 0;
@@ -167,7 +171,7 @@ export function VistaBudget({
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setModalBudgetCat({ id: cat.id, nome: cat.nome, budgetAttuale: cat.budget })}
+                    onClick={() => setModalBudgetCat({ id: cat.id, nome: cat.nome, budgetAttuale: cat.base, riportoAttivo: Boolean(riporto[cat.id]) })}
                     className="p-1.5 text-zinc-400 hover:text-blue-400 rounded-lg hover:bg-zinc-800 transition text-xs flex items-center gap-1"
                     title="Imposta budget"
                   >
@@ -197,6 +201,9 @@ export function VistaBudget({
                   </div>
                   <div className="flex justify-between text-[11px] text-zinc-500">
                     <span>Residuo: {formatCurrency(cat.residuo, nascondiDati)}</span>
+                    {cat.riportato !== 0 && (
+                      <span>{formatCurrency(Math.abs(cat.riportato), nascondiDati)} {cat.riportato > 0 ? 'in più' : 'in meno'} dai mesi scorsi</span>
+                    )}
                   </div>
                 </>
               ) : (

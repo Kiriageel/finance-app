@@ -7,7 +7,7 @@ import {
   rimappaBudget, preferenzeDaRipristinare, riepilogoRighe, riepilogoBackup, testoRiepilogo, idNuovi,
   scaricaFileJSON
 } from '../../utils/backup';
-import { leggiBudget } from '../../utils/budget';
+import { CHIAVE_RIPORTO, leggiBudget, leggiRiporto } from '../../utils/budget';
 import { salvaCopiaRipristino, leggiCopiaRipristino, cancellaCopiaRipristino } from '../../utils/cacheLocale';
 
 export function SezioneBackup({
@@ -67,6 +67,10 @@ export function SezioneBackup({
       if (JSON.stringify(budgetDopo) !== JSON.stringify(budgetPrima)) {
         salvaImpostazione(CHIAVE_BUDGET, JSON.stringify(budgetDopo));
       }
+      // Stesso ricollegamento per il riporto (dopo le preferenze: è già quello del backup, se c'era)
+      const riporto = leggiRiporto();
+      const riportoDopo = rimappaBudget(riporto, categorieBase, esito.categorie);
+      if (JSON.stringify(riportoDopo) !== JSON.stringify(riporto)) salvaImpostazione(CHIAVE_RIPORTO, JSON.stringify(riportoDopo));
       // Le schede che leggono le preferenze al montaggio si riallineano
       window.dispatchEvent(new CustomEvent('finance-impostazioni-aggiornate'));
       return esito;

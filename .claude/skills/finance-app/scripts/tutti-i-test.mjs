@@ -12,6 +12,7 @@ const TEST = [
   ['test-ai.mjs', url('src/utils/aiAdvisor.js')],
   ['test-notifiche-report.mjs', url('.')],
   ['test-budget-backup.mjs', url('src/utils')],
+  ['test-budget-riporto.mjs', url('src/utils')],
   ['test-categorie.mjs', url('src/utils')],
   ['test-registro-errori.mjs', url('src/utils')],
   ['test-ripristino.mjs', url('src/utils')],

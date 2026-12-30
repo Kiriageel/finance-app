@@ -12,6 +12,7 @@ import GraficoRisparmio from './GraficoRisparmio';
 import BadgeCategoria from './BadgeCategoria';
 import NotaQuotaCointestato from './NotaQuotaCointestato';
 import { NOMI_FORNITURA } from '../utils/bollette';
+import { leggiRiporto } from '../utils/budget';
 import CommentoGemini from './CommentoGemini';
 import TendenzaBolletta from './TendenzaBolletta';
 import Pannello from './Pannello';
@@ -79,7 +80,7 @@ export default function ReportMensileModal({ meseIniziale, transazioni, categori
   const report = useMemo(() => {
     let budget = {};
     try { budget = JSON.parse(localStorage.getItem('finance_app_budget_categorie') || '{}') || {}; } catch { budget = {}; }
-    return calcolaReportMensile({ transazioni, categorie, budget, mese, bollette });
+    return calcolaReportMensile({ transazioni, categorie, budget, riporto: leggiRiporto(), mese, bollette });
   }, [transazioni, categorie, mese, bollette]);
 
   // Andamento: ultimi 12 mesi conclusi (fisso, così toccando una barra il grafico non "scorre")
