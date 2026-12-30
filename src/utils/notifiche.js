@@ -53,10 +53,10 @@ export async function leggiStatoNotifiche() {
   if (Notification.permission === 'denied') return { stato: 'negate' };
   const sub = await iscrizioneAttuale().catch(() => null);
   if (!sub) return { stato: 'disattive' };
-  const { data, error } = await supabase.from(TABELLA).select('scadenze, report_mensile').eq('endpoint', sub.endpoint).maybeSingle();
+  const { data, error } = await supabase.from(TABELLA).select('*').eq('endpoint', sub.endpoint).maybeSingle();
   if (isTabellaMancante(error)) return { stato: 'tabella-mancante' };
   if (error || !data) return { stato: 'disattive' };
-  return { stato: 'attive', scadenze: data.scadenze, reportMensile: data.report_mensile };
+  return { stato: 'attive', scadenze: data.scadenze, reportMensile: data.report_mensile, riepilogo: data.riepilogo_settimanale };
 }
 
 /** Chiede il permesso, iscrive il dispositivo e salva l'iscrizione su Supabase. */
@@ -97,11 +97,15 @@ export async function attivaNotifiche({ scadenze = true, reportMensile = true } 
   if (error) throw error;
 }
 
-export async function aggiornaPreferenzeNotifiche({ scadenze, reportMensile }) {
+export async function aggiornaPreferenzeNotifiche({ scadenze, reportMensile, riepilogo }) {
   const sub = await iscrizioneAttuale();
   if (!sub) return;
   const { error } = await supabase.from(TABELLA)
-    .update({ scadenze, report_mensile: reportMensile, aggiornato_il: new Date().toISOString() })
+    .update({
+      scadenze, report_mensile: reportMensile, aggiornato_il: new Date().toISOString(),
+      // La colonna c'è solo dopo la migrazione 20261231
+      ...(riepilogo === undefined ? {} : { riepilogo_settimanale: riepilogo })
+    })
     .eq('endpoint', sub.endpoint);
   if (error) throw error;
 }
