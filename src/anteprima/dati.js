@@ -141,7 +141,10 @@ export function preferenzeAnteprima(dati, patrimonio, oggi = new Date()) {
     const d = new Date(oggi.getFullYear(), oggi.getMonth() - i + 1, 0);
     fotografie[`${d.getFullYear()}-${pad(d.getMonth() + 1)}`] = Math.round((patrimonio - i * 410 + Math.sin(i) * 300) * 100) / 100;
   }
+  const treMesiFa = new Date(oggi.getFullYear(), oggi.getMonth() - 3, 1);
+  const dal = `${treMesiFa.getFullYear()}-${pad(treMesiFa.getMonth() + 1)}`;
   return {
+    finance_app_budget_riporto: JSON.stringify({ [C.Ristoranti]: { dal, limiti: { [dal]: 150 } }, [C.Svago]: { dal, limiti: { [dal]: 60 } } }),
     finance_app_monthly_salary: '2180',
     finance_app_budget_categorie: JSON.stringify({ [C.Spesa]: 450, [C.Ristoranti]: 150, [C.Trasporti]: 120, [C.Svago]: 100 }),
     finance_app_ultimo_backup: new Date(oggi.getFullYear(), oggi.getMonth(), 1).toISOString(),

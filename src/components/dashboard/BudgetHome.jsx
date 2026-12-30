@@ -1,6 +1,7 @@
 // Home → budget del mese: totale e categorie più vicine al limite
 import { useMemo } from 'react';
 import { ChevronRight, Target } from 'lucide-react';
+import { leggiBudget, leggiRiporto, limitiMese } from '../../utils/budget';
 import { formatCurrency } from '../../utils/format';
 import { iconaCategoria, coloreCategoria } from '../../utils/aspetto';
 
@@ -9,12 +10,12 @@ export function BudgetHome({
 }) {
   // Budget del mese (impostati in Statistiche): totale, proiezione a fine mese e categorie a rischio
   const budgetMese = useMemo(() => {
-    let budgetMap = {};
-    try { budgetMap = JSON.parse(localStorage.getItem('finance_app_budget_categorie') || '{}') || {}; } catch { budgetMap = {}; }
+    const budgetMap = leggiBudget();
     const ids = Object.keys(budgetMap).filter(id => Number(budgetMap[id]) > 0);
     if (ids.length === 0) return null;
     const oggi = new Date();
     const ym = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}`;
+    const limiti = limitiMese({ budget: budgetMap, riporto: leggiRiporto(), transazioni: txAnalisi, mese: ym });
     const spesaPerCat = {};
     for (const t of txAnalisi) {
       if (!t.categoria_id || !t.data?.startsWith(ym)) continue;
@@ -28,7 +29,7 @@ export function BudgetHome({
     for (const id of ids) {
       const cat = categorie.find(c => c.id === id);
       if (!cat) continue;
-      const b = Number(budgetMap[id]);
+      const b = limiti[id].limite;
       const sp = spesaPerCat[id] || 0;
       budget += b;
       spesa += sp;
@@ -56,7 +57,7 @@ export function BudgetHome({
           <div className="flex items-center justify-between mb-1">
             <span className="text-[17px] font-medium">Budget del mese</span>
             <span className="text-[13px] text-blue-400 flex items-center gap-0.5">
-              {budgetMese.giorniRimasti} giorni rimasti <ChevronRight className="w-3.5 h-3.5" />
+              {budgetMese.giorniRimasti === 0 ? 'Ultimo giorno' : budgetMese.giorniRimasti === 1 ? '1 giorno rimasto' : `${budgetMese.giorniRimasti} giorni rimasti`} <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
           <p className="text-sm mt-2">

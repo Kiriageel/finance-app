@@ -32,7 +32,8 @@ export const CHIAVI_SINCRONIZZATE = [
   'finance_app_cuscinetto',
   'finance_app_auto',
   'finance_app_obiettivi_date',
-  'finance_app_insolite_viste'
+  'finance_app_insolite_viste',
+  'finance_app_budget_riporto'
 ];
 
 const CHIAVE_META = 'finance_app_impostazioni_meta'; // { chiave: timestampModificaLocale }

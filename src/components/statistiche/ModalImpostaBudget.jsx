@@ -8,14 +8,18 @@ import Pannello from '../Pannello';
 export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati }) {
   const [valore, setValore] = useState(categoria.budgetAttuale > 0 ? String(categoria.budgetAttuale) : '');
 
+  const [riporta, setRiporta] = useState(Boolean(categoria.riportoAttivo));
+  const oggi = new Date();
+  const meseProssimo = new Date(oggi.getFullYear(), oggi.getMonth() + 1, 1).toLocaleDateString('it-IT', { month: 'long' });
+
   function handleSubmit(e) {
     e.preventDefault();
     const num = Math.abs(parseDecimal(valore, 0));
-    onSave(num);
+    onSave(num, riporta);
   }
 
   function handleRimuovi() {
-    onSave(0);
+    onSave(0, false);
   }
 
   return (
@@ -48,6 +52,24 @@ export function ModalImpostaBudget({ categoria, onClose, onSave, nascondiDati })
               Inserisci 0 o lascia vuoto per rimuovere il budget su questa categoria.
             </p>
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={riporta}
+            onClick={() => setRiporta(v => !v)}
+            className="w-full flex items-center justify-between gap-4 text-left"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">Riporta al mese dopo</span>
+              <span className="block text-[11px] text-zinc-500 mt-0.5">
+                {categoria.riportoAttivo ? 'Quello che avanza si aggiunge, quello che sfori si toglie.' : `Da ${meseProssimo} quello che avanza si aggiunge, quello che sfori si toglie.`}
+              </span>
+            </span>
+            <span className={`w-11 h-6 rounded-full p-0.5 shrink-0 transition-colors ${riporta ? 'bg-blue-600' : 'bg-zinc-800'}`}>
+              <span className={`block w-5 h-5 rounded-full bg-white transition-transform ${riporta ? 'translate-x-5' : ''}`} />
+            </span>
+          </button>
 
           <div className="flex gap-2 pt-2">
             {categoria.budgetAttuale > 0 && (
