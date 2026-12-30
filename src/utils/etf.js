@@ -34,6 +34,56 @@ export function riepilogoETF(etf, prezziLive = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Resa annua ponderata per i versamenti (XIRR): il tasso che, applicato a ogni versamento dal giorno in cui
+// è stato fatto, porta al valore di oggi. Confrontabile con il tasso di un conto o del mutuo, al lordo delle tasse.
+// Vendite al ricavo effettivo (quote × prezzo: `importo_investito` negativo è il costo, non l'incasso).
+// Eventuali dividendi incassati sul conto non sono compresi.
+// ---------------------------------------------------------------------------
+const GIORNO_MS = 86400000;
+const GIORNI_MINIMI = 365; // annualizzare pochi mesi darebbe numeri gonfiati
+
+function xirr(flussi) {
+  const totale = r => flussi.reduce((s, f) => s + f.importo * Math.pow(1 + r, f.anni), 0);
+  let basso = -0.99, alto = 10;
+  if (!(totale(basso) * totale(alto) < 0)) return null;
+  const segnoBasso = Math.sign(totale(basso));
+  for (let i = 0; i < 100; i++) {
+    const medio = (basso + alto) / 2;
+    if (Math.sign(totale(medio)) === segnoBasso) basso = medio; else alto = medio;
+  }
+  return (basso + alto) / 2;
+}
+
+/**
+ * Resa annua in percentuale di uno o più ETF insieme.
+ * @returns { perc, motivo }: perc null se manca un prezzo ('prezzo'), la storia è troppo corta ('storia') o non ci sono dati.
+ */
+export function resaAnnua(listaEtf = [], prezziLive = {}, oggi = new Date()) {
+  const flussi = [];
+  let valore = 0;
+  let primo = Infinity;
+  for (const etf of listaEtf) {
+    const { quote } = riepilogoETF(etf, prezziLive);
+    if (quote > 1e-6) {
+      if (!(prezziLive[etf.simbolo] > 0)) return { perc: null, motivo: 'prezzo' };
+      valore += quote * prezziLive[etf.simbolo];
+    }
+    for (const m of etf.movimenti_etf || []) {
+      const t = new Date(m.data).getTime();
+      const q = Number(m.quantita_comprata || 0);
+      const importo = q < 0 ? -q * Number(m.prezzo_eseguito || 0) : -Number(m.importo_investito || 0);
+      if (!Number.isFinite(t) || t > oggi.getTime() || !importo) continue;
+      primo = Math.min(primo, t);
+      flussi.push({ importo, anni: (oggi.getTime() - t) / GIORNO_MS / 365 });
+    }
+  }
+  if (!flussi.length) return { perc: null, motivo: 'vuoto' };
+  if ((oggi.getTime() - primo) / GIORNO_MS < GIORNI_MINIMI) return { perc: null, motivo: 'storia' };
+  const r = xirr([...flussi, { importo: valore, anni: 0 }]);
+  return r === null ? { perc: null, motivo: 'vuoto' } : { perc: Math.round(r * 1000) / 10, motivo: null };
+}
+
+// ---------------------------------------------------------------------------
 // Simulazione di vendita con tassazione italiana (regime amministrato).
 // Il costo fiscale è il costo medio ponderato (PMC), come lo calcola il broker.
 // Le plusvalenze degli ETF sono redditi di capitale: tassate al 26% (meno se il fondo

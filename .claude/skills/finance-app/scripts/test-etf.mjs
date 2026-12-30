@@ -1,7 +1,7 @@
 // ETF: riepilogo e simulazione di vendita con tasse (src/utils/etf.js).
 // Uso: node --import ./register.mjs test-etf.mjs file:///C:/Progetti/finance-app/src/utils
 const base = process.argv[2];
-const { riepilogoETF, simulaVendita, quotePerNetto, confrontaVenditaPerNetto } = await import(`${base}/etf.js`);
+const { resaAnnua, riepilogoETF, simulaVendita, quotePerNetto, confrontaVenditaPerNetto } = await import(`${base}/etf.js`);
 
 let ok = 0;
 let ko = 0;
@@ -48,6 +48,20 @@ const lista = confrontaVenditaPerNetto([
 verifica('prima l\'ETF in perdita (zero tasse)', lista[0].simbolo === 'PERDITA' && lista[0].tasse === 0, JSON.stringify(lista[0]));
 verifica('poi quello in guadagno, con tasse', lista[1].simbolo === 'GUADAGNO' && lista[1].tasse > 0 && lista[1].netto >= 1000, JSON.stringify(lista[1]));
 verifica('insufficiente in fondo, ETF vuoti esclusi', lista.length === 3 && lista[2].simbolo === 'PICCOLO' && !lista[2].sufficiente);
+
+console.log('Resa annua');
+const oggi = new Date('2027-01-01T00:00:00Z');
+const lotto = (data, importo, prezzo) => ({ data, importo_investito: importo, prezzo_eseguito: prezzo, quantita_comprata: importo / prezzo });
+const uno = { simbolo: 'X', movimenti_etf: [lotto('2026-01-01', 1000, 100)] };
+verifica('un versamento, un anno, +10%', resaAnnua([uno], { X: 110 }, oggi).perc === 10, JSON.stringify(resaAnnua([uno], { X: 110 }, oggi)));
+const due = { simbolo: 'X', movimenti_etf: [lotto('2025-01-01', 1000, 100), lotto('2026-01-01', 1100, 110)] };
+verifica('due versamenti, stesso 10% l\'anno (il guadagno semplice direbbe 15%)', resaAnnua([due], { X: 121 }, oggi).perc === 10, JSON.stringify(resaAnnua([due], { X: 121 }, oggi)));
+const venduto = { simbolo: 'X', movimenti_etf: [lotto('2025-01-01', 1000, 100), { data: '2026-01-01', quantita_comprata: -5, importo_investito: -500, prezzo_eseguito: 110 }] };
+verifica('vendita contata al ricavo, non al costo', resaAnnua([venduto], { X: 121 }, oggi).perc === 10);
+const chiuso = { simbolo: 'Z', movimenti_etf: [lotto('2025-01-01', 1000, 100), { data: '2026-01-01', quantita_comprata: -10, importo_investito: -1000, prezzo_eseguito: 110 }] };
+verifica('ETF venduto del tutto: non serve il prezzo', resaAnnua([chiuso], {}, oggi).perc === 10);
+verifica('in perdita', resaAnnua([uno], { X: 80 }, oggi).perc === -20);
+verifica('meno di un anno, senza prezzo, vuoto', resaAnnua([{ simbolo: 'X', movimenti_etf: [lotto('2026-06-01', 1000, 100)] }], { X: 110 }, oggi).motivo === 'storia' && resaAnnua([uno], {}, oggi).motivo === 'prezzo' && resaAnnua([], {}, oggi).perc === null);
 
 console.log(`${ok} superati, ${ko} falliti`);
 if (ko) process.exit(1);

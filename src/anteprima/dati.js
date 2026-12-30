@@ -67,6 +67,11 @@ export function creaDatiAnteprima(oggi = new Date()) {
   // Auto comprata cinque mesi fa: serve al costo dell'auto (Analisi → Riepilogo)
   aggiungi(new Date(oggi.getFullYear(), oggi.getMonth() - 5, 8), -4800, C.Trasporti, 'Acquisto auto');
   aggiungi(new Date(oggi.getFullYear(), oggi.getMonth() - 5, 8), -420, C.Trasporti, 'Assicurazione auto');
+  // Spese insolite: un doppio addebito e un importo fuori dal solito
+  const fa = g => new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - g);
+  aggiungi(fa(1), -64.3, C.Ristoranti, 'Osteria');
+  aggiungi(fa(1), -64.3, C.Ristoranti, 'Osteria');
+  aggiungi(fa(4), -138, C.Trasporti, 'Benzina', carta.id);
   // Giroconto del mese: due righe senza categoria
   const g1 = new Date(oggi.getFullYear(), oggi.getMonth(), Math.max(1, oggi.getDate() - 2));
   transazioni.push({ id: id('t000', ++n), data: `${iso(g1)}T09:00:00.000Z`, importo: -200, nota: 'Giroconto', tags: [], conto_id: personale.id, categoria_id: null });

@@ -8,7 +8,7 @@ import { formatCurrency, formatEuroIntero, getCollectibleIcon } from '../utils/f
 import { assertOk } from '../utils/db';
 import { registraMovimenti } from '../utils/operazioni';
 import { importoMensile } from '../utils/date';
-import { riepilogoETF } from '../utils/etf';
+import { resaAnnua, riepilogoETF } from '../utils/etf';
 import { salvaImpostazione } from '../utils/impostazioni';
 import { valutaRebalancingAI, getUltimaValutazioneRebalancing, improntaRebalancing } from '../utils/aiAdvisor';
 import RivalutaSerieModal from './RivalutaSerieModal';
@@ -90,6 +90,8 @@ export default function InvestimentiTab({
     () => new Map(invFinanziari.map(etf => [etf.id, riepilogoETF(etf, prezziLive)])),
     [invFinanziari, prezziLive]
   );
+
+  const resaPortafoglio = useMemo(() => resaAnnua(invFinanziari, prezziLive).perc, [invFinanziari, prezziLive]);
 
   let totaleInvestitoETF = 0;
   let valoreAttualeETF = 0;
@@ -238,7 +240,10 @@ export default function InvestimentiTab({
       }, 0);
   }, [speseRicorrenti]);
 
+  // Resa usata da Proiezioni e simulatore: quella vera, ma mai oltre il 7% (circa la media di lungo periodo dei
+  // mercati azionari mondiali): proiettare per 30 anni un anno fortunato darebbe cifre irreali
   const cagrETF = useMemo(() => {
+    if (resaPortafoglio !== null) return Math.min(Math.max(resaPortafoglio, 1.0), 7.0);
     const tuttiMov = invFinanziari.flatMap(e => e.movimenti_etf || []);
     if (tuttiMov.length === 0 || totaleInvestitoETF <= 0) return 6.0;
     const minTs = Math.min(...tuttiMov.map(m => new Date(m.data).getTime()));
@@ -247,8 +252,8 @@ export default function InvestimentiTab({
     const rapporto = valoreAttualeETF / totaleInvestitoETF;
     if (rapporto <= 0) return 1.0;
     const cagr = (Math.pow(rapporto, 1.0 / anni) - 1) * 100;
-    return Math.min(Math.max(cagr, 1.0), 12.0);
-  }, [invFinanziari, totaleInvestitoETF, valoreAttualeETF]);
+    return Math.min(Math.max(cagr, 1.0), 7.0);
+  }, [invFinanziari, totaleInvestitoETF, valoreAttualeETF, resaPortafoglio]);
 
   return (
     <div className="space-y-6">
@@ -483,6 +488,16 @@ export default function InvestimentiTab({
               </span>
               <span className="text-zinc-400">su {formatCurrency(totaleInvestitoETF, nascondiDati)} investiti</span>
             </div>
+
+            {/* RESA ANNUA: tiene conto di quando è stato fatto ogni versamento */}
+            {resaPortafoglio !== null && (
+              <div className="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs">
+                <span className="text-zinc-400">Resa annua sui tuoi versamenti</span>
+                <span className={`font-bold whitespace-nowrap ${resaPortafoglio >= 0 ? 'text-emerald-300' : 'text-red-400'}`}>
+                  {resaPortafoglio >= 0 ? '+' : ''}{resaPortafoglio.toFixed(1).replace('.', ',')}%
+                </span>
+              </div>
+            )}
 
             {/* SIMULATORE FISCALE POST-CAPITAL GAIN (26%) */}
             {stimaFiscaleETF.hasProfitto && (
@@ -860,6 +875,7 @@ export default function InvestimentiTab({
           conti={conti}
           valutaLive={valuteLive[selectedETF.simbolo] || 'EUR'}
           prezzoLive={riepiloghiETF.get(selectedETF.id)?.prezzo || 0}
+          resa={resaAnnua(invFinanziari.filter(e => e.id === selectedETF.id), prezziLive)}
           altriETF={invFinanziari
             .filter(e => e.id !== selectedETF.id)
             .map(e => ({ id: e.id, simbolo: e.simbolo, ...riepiloghiETF.get(e.id) }))}
