@@ -77,7 +77,7 @@ export function AddETFModal({ onClose, onSaved, notify }) {
   );
 }
 
-export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0, altriETF = [], nascondiDati, onClose, onRefresh, notify }) {
+export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoLive = 0, resa = null, altriETF = [], nascondiDati, onClose, onRefresh, notify }) {
   const [modalita, setModalita] = useState('acquisto'); // 'acquisto' | 'vendita'
 
   // Input Acquisto
@@ -230,6 +230,18 @@ export function DettaglioETFModal({ etf, conti = [], valutaLive = 'EUR', prezzoL
             <p className="text-zinc-400 text-xs">Capitale versato netto</p>
             <p className="font-bold text-lg">{formatCurrency(spesoTotale, nascondiDati)}</p>
           </div>
+          {resa && (resa.perc !== null || resa.motivo === 'storia') && (
+            <div className="col-span-2 flex items-center justify-between gap-3 border-t border-zinc-800 pt-3">
+              <p className="text-zinc-400 text-xs">
+                {resa.perc !== null ? 'Resa annua, prima delle tasse' : 'La resa annua compare dopo un anno dal primo acquisto'}
+              </p>
+              {resa.perc !== null && (
+                <p className={`font-bold whitespace-nowrap ${resa.perc >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  {resa.perc >= 0 ? '+' : ''}{resa.perc.toFixed(1).replace('.', ',')}%
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <Suspense fallback={<div className="h-64 rounded-2xl bg-zinc-950/60 border border-zinc-800 animate-pulse" />}>
@@ -453,7 +465,7 @@ export function ProiezioneETFModal({ capitaleAttuale, pacAttuale, cagrReale, nas
           <button onClick={onClose} className="p-2.5 -m-2 rounded-xl hover:bg-zinc-800 text-zinc-400" aria-label="Chiudi"><X className="w-5 h-5" /></button>
         </div>
         <p className="text-xs text-zinc-400">
-          Versando <strong className="text-white">{nascondiDati ? '****' : pacAttuale.toFixed(0)} € / mese</strong> con il tuo storico del <strong className="text-white">{cagrReale.toFixed(1).replace('.', ',')}%</strong> annuo (al netto del 26% di tasse):
+          Versando <strong className="text-white">{nascondiDati ? '****' : pacAttuale.toFixed(0)} € / mese</strong> con una resa prudente del <strong className="text-white">{cagrReale.toFixed(1).replace('.', ',')}%</strong> annuo (al netto del 26% di tasse):
         </p>
         <div className="bg-zinc-950 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
           {[

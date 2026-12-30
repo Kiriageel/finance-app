@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useDeferredValue, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useDeferredValue, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   RefreshCw, Settings, Plus, ArrowLeftRight, ArrowUpRight, ArrowDownRight, Clock, ChevronRight, Target,
-  FileText, Cloud
+  FileText, Cloud, TriangleAlert
 } from 'lucide-react';
 import { meseCorrenteYM } from '../utils/date';
 import {
@@ -27,6 +27,10 @@ import { CreditiHome } from './dashboard/CreditiHome';
 import { ScadenzeHome } from './dashboard/ScadenzeHome';
 import { RicercaFiltri } from './dashboard/RicercaFiltri';
 import { ListaMovimenti } from './dashboard/ListaMovimenti';
+import { CHIAVE_INSOLITE_VISTE, conVista, leggiViste, speseInsolite } from '../utils/speseInsolite';
+import { salvaImpostazione } from '../utils/impostazioni';
+
+const SpeseInsoliteModal = lazy(() => import('./dashboard/SpeseInsoliteModal'));
 
 // Mese precedente "AAAA-MM" (report aperto dalle azioni rapide quando non ce n'è uno nuovo da vedere)
 function meseScorsoYM() {
@@ -46,8 +50,12 @@ export default function DashboardTab({
   const [backupInCorso, setBackupInCorso] = useState(false);
   // Fotografie del patrimonio a fine mese (scattate da App, sincronizzate tra dispositivi)
   const [fotografie, setFotografie] = useState(() => leggiFotografie(localStorage.getItem(CHIAVE_FOTOGRAFIE)));
+  // Spese insolite già confermate dall'utente
+  const [insoliteViste, setInsoliteViste] = useState(() => leggiViste());
+  const [mostraInsolite, setMostraInsolite] = useState(false);
   useEffect(() => {
     const aggiorna = () => {
+      setInsoliteViste(leggiViste());
       setBackupDaFare(backupDelMeseDaFare());
       setFotografie(leggiFotografie(localStorage.getItem(CHIAVE_FOTOGRAFIE)));
     };
@@ -163,6 +171,14 @@ export default function DashboardTab({
       })))
       .sort((a, b) => a.diffDays - b.diffDays);
   }, [speseRicorrenti, pianiIrregolari, bollette]);
+
+  const insolite = useMemo(() => speseInsolite({ transazioni, viste: insoliteViste, oggi: new Date() }), [transazioni, insoliteViste]);
+  function segnaGiusta(tx) {
+    const nuove = conVista(leggiViste(), tx.id);
+    setInsoliteViste(nuove);
+    salvaImpostazione(CHIAVE_INSOLITE_VISTE, JSON.stringify(nuove));
+    if (insolite.length <= 1) setMostraInsolite(false);
+  }
 
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
 
@@ -426,6 +442,21 @@ export default function DashboardTab({
         ))}
       </div>
 
+      {/* SPESE INSOLITE: compare solo se c'è qualcosa da controllare */}
+      {insolite.length > 0 && !primoCaricamento && (
+        <button
+          type="button"
+          onClick={() => setMostraInsolite(true)}
+          className="w-full px-4 py-3 rounded-2xl border border-white/[0.08] bg-zinc-900 hover:bg-zinc-800 transition-colors flex items-center gap-3 text-left"
+        >
+          <span className="w-8 h-8 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center shrink-0"><TriangleAlert className="w-4 h-4" /></span>
+          <span className="flex-1 min-w-0 text-[15px] font-medium truncate">
+            {insolite.length > 1 ? `${insolite.length} spese da controllare` : insolite[0].tipo === 'doppio' ? 'Possibile doppio addebito' : 'Spesa più alta del solito'}
+          </span>
+          <ChevronRight className="w-5 h-5 text-zinc-500 shrink-0" />
+        </button>
+      )}
+
       {/* ANCORA SPENDIBILE: disponibilità del mese, righello dei giorni, ritmo, cuscinetto, risparmio, ultimi 7 giorni */}
       <AncoraSpendibile
         liquiditaLibera={liquiditaLibera}
@@ -569,6 +600,20 @@ export default function DashboardTab({
         setMostraSuggerimentoSwipe={setMostraSuggerimentoSwipe}
         transazioni={transazioni}
       />
+
+      {mostraInsolite && insolite.length > 0 && (
+        <Suspense fallback={null}>
+          <SpeseInsoliteModal
+            insolite={insolite}
+            mappaCat={mappaCat}
+            nascondiDati={nascondiDati}
+            onGiusta={segnaGiusta}
+            onModifica={tx => { setMostraInsolite(false); azioniRef.current.modifica(tx); }}
+            onElimina={tx => azioniRef.current.elimina(tx)}
+            onClose={() => setMostraInsolite(false)}
+          />
+        </Suspense>
+      )}
 
       {editTx && (
         <EditTransazioneModal
