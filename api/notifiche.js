@@ -1,6 +1,6 @@
 // Notifiche push di FinanceApp.
 //   GET  /api/notifiche?azione=chiave  → { publicKey }  (chiave VAPID pubblica per iscrivere il dispositivo)
-//   POST /api/notifiche?azione=prova   → notifica di prova ai dispositivi dell'utente (Authorization: Bearer <token Supabase>)
+//   POST /api/notifiche?azione=prova   → notifica di prova ai dispositivi dell'utente, con il riepilogo della settimana se attivo (Authorization: Bearer <token Supabase>)
 //   GET  /api/notifiche                → controllo giornaliero (cron Vercel, Authorization: Bearer <CRON_SECRET>)
 //
 // Variabili d'ambiente su Vercel: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET
@@ -8,7 +8,7 @@
 
 import webpush from 'web-push';
 import { clientAdmin } from './_admin.js';
-import { pianificaNotifiche } from './_pianifica.js';
+import { eDomenica, pianificaNotifiche, riepilogoSettimana } from './_pianifica.js';
 
 function configuraVapid(req) {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY } = process.env;
@@ -43,6 +43,37 @@ async function invia(db, invii) {
   return { inviate, rimosse: scadute.size, errori };
 }
 
+const GIORNO = 24 * 3600e3;
+
+/** Addebiti automatici da ieri ai prossimi 8 giorni. */
+function leggiSpese(db, adesso) {
+  return db.from('spese_ricorrenti').select('user_id, nome, importo, data_prossima_scadenza')
+    .gte('data_prossima_scadenza', new Date(adesso.getTime() - GIORNO).toISOString())
+    .lte('data_prossima_scadenza', new Date(adesso.getTime() + 8 * GIORNO).toISOString());
+}
+
+/** Dati del riepilogo settimanale di un utente. Dei movimenti si leggono solo le colonne dei totali, mai le note. */
+async function leggiSettimana(db, userId, adesso) {
+  const [mov, cat, pref, bol] = await Promise.all([
+    db.from('transazioni').select('data, importo, categoria_id, conto_id').eq('user_id', userId)
+      .lt('importo', 0).gte('data', new Date(adesso.getTime() - 15 * GIORNO).toISOString()),
+    db.from('categorie').select('id, nome').eq('user_id', userId),
+    db.from('impostazioni_utente')
+      .select('piani:dati->finance_app_scadenze_irregolari->>v, cointestati:dati->finance_app_conti_cointestati->>v')
+      .eq('user_id', userId).maybeSingle(),
+    db.from('bollette').select('fornitore, importo, scadenza, pagata_il, storica').eq('user_id', userId)
+      .is('pagata_il', null).gte('scadenza', new Date(adesso.getTime() - GIORNO).toISOString().slice(0, 10))
+  ]);
+  // Senza movimenti, categorie o quote dei conti cointestati i numeri sarebbero sbagliati: meglio nessun riepilogo
+  const errore = mov.error || cat.error || pref.error;
+  if (errore) throw new Error(`Riepilogo settimanale: ${errore.message}`);
+  if (bol.error) console.warn('[notifiche] bollette non lette:', bol.error.message);
+  return {
+    user_id: userId, movimenti: mov.data || [], categorie: cat.data || [],
+    cointestati: pref.data?.cointestati || null, piani: pref.data?.piani || null, bollette: bol.data || []
+  };
+}
+
 export default async function handler(req, res) {
   const azione = req.query.azione;
 
@@ -64,9 +95,24 @@ export default async function handler(req, res) {
       if (!iscrizioni?.length) {
         return res.status(200).json({ inviate: 0, trovate: 0, errori: [], motivo: 'Nessun dispositivo iscritto trovato sul server (controlla che SUPABASE_SERVICE_ROLE_KEY sia la chiave segreta dello stesso progetto Supabase)' });
       }
+      // Dove il riepilogo è attivo la prova è il riepilogo vero di oggi: si vede subito che i dati si leggono
+      let riepilogo = null;
+      if (iscrizioni.some(i => i.riepilogo_settimanale)) {
+        const adesso = new Date();
+        try {
+          const [settimana, spese] = await Promise.all([
+            leggiSettimana(db, utente.user.id, adesso),
+            leggiSpese(db, adesso).eq('user_id', utente.user.id)
+          ]);
+          if (spese.error) throw spese.error;
+          riepilogo = riepilogoSettimana({ ...settimana, spese: spese.data || [], adesso });
+        } catch (err) {
+          console.warn('[notifiche] prova del riepilogo:', err.message);
+        }
+      }
       const esito = await invia(db, iscrizioni.map(iscrizione => ({
         iscrizione,
-        messaggio: { titolo: 'Notifiche attive ✓', corpo: `Riceverai qui i promemoria di FinanceApp (${iscrizione.dispositivo || 'questo dispositivo'}).`, url: '/', tag: 'prova' }
+        messaggio: iscrizione.riepilogo_settimanale && riepilogo ? { ...riepilogo, tag: 'prova' } : { titolo: 'Notifiche attive ✓', corpo: `Riceverai qui i promemoria di FinanceApp (${iscrizione.dispositivo || 'questo dispositivo'}).`, url: '/', tag: 'prova' }
       })));
       return res.status(200).json({ ...esito, trovate: iscrizioni.length });
     }
@@ -79,10 +125,8 @@ export default async function handler(req, res) {
     configuraVapid(req);
     const db = clientAdmin();
     const adesso = new Date();
-    const da = new Date(adesso.getTime() - 24 * 3600e3).toISOString();
-    const a = new Date(adesso.getTime() + 3 * 24 * 3600e3).toISOString();
     const [{ data: spese, error: e1 }, { data: iscrizioni, error: e2 }, { data: piani, error: e3 }] = await Promise.all([
-      db.from('spese_ricorrenti').select('user_id, nome, importo, data_prossima_scadenza').gte('data_prossima_scadenza', da).lte('data_prossima_scadenza', a),
+      leggiSpese(db, adesso),
       db.from('push_iscrizioni').select('*'),
       // Solo la voce dei piani: le altre preferenze (chiave Gemini compresa) non escono dal database
       db.from('impostazioni_utente').select('user_id, piani:dati->finance_app_scadenze_irregolari->>v')
@@ -90,7 +134,13 @@ export default async function handler(req, res) {
     if (e1 || e2) throw e1 || e2;
     // Migrazione 20261230 non ancora eseguita: le altre notifiche partono lo stesso
     if (e3) console.warn('[notifiche] scadenze irregolari non lette:', e3.message);
-    const invii = pianificaNotifiche({ spese: spese || [], iscrizioni: iscrizioni || [], piani: piani || [], adesso });
+    // La domenica, solo per chi ha il riepilogo attivo; se un utente non si legge le altre notifiche partono lo stesso
+    const utenti = eDomenica(adesso) ? [...new Set((iscrizioni || []).filter(i => i.riepilogo_settimanale).map(i => i.user_id))] : [];
+    const settimane = (await Promise.all(utenti.map(u => leggiSettimana(db, u, adesso).catch(err => {
+      console.warn('[notifiche]', err.message);
+      return null;
+    })))).filter(Boolean);
+    const invii = pianificaNotifiche({ spese: spese || [], iscrizioni: iscrizioni || [], piani: piani || [], settimane, adesso });
     const esito = await invia(db, invii);
     return res.status(200).json({ pianificate: invii.length, ...esito });
   } catch (err) {

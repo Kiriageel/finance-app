@@ -19,7 +19,7 @@ export function SezioneNotifiche({
   }
 
   function cambiaPreferenza(campo, valore) {
-    const prossime = { scadenze: notifiche.scadenze, reportMensile: notifiche.reportMensile, [campo]: valore };
+    const prossime = { scadenze: notifiche.scadenze, reportMensile: notifiche.reportMensile, riepilogo: notifiche.riepilogo, [campo]: valore };
     setNotifiche(n => ({ ...n, [campo]: valore }));
     aggiornaPreferenzeNotifiche(prossime).catch(err => {
       notify(err.message || 'Preferenza non salvata', 'error');
@@ -37,8 +37,7 @@ export function SezioneNotifiche({
               Notifiche
             </h3>
             <p className="text-xs text-zinc-400 mt-1">
-              Promemoria il giorno prima di ogni addebito automatico e, il primo del mese, l'avviso che il report è pronto.
-              Si attivano per ogni dispositivo.
+              Scegli cosa ricevere. Si attivano per ogni dispositivo.
             </p>
           </div>
           {notifiche.stato === 'attive' && (
@@ -70,6 +69,9 @@ export function SezioneNotifiche({
           <div className="space-y-2">
             {[
               ['scadenze', 'Scadenze', 'Addebiti automatici il giorno prima, auto e condominio 7 giorni prima'],
+              ['riepilogo', 'Riepilogo della settimana', notifiche.riepilogo === undefined
+                ? 'Prima esegui su Supabase lo script del riepilogo'
+                : 'La domenica sera: quanto hai speso e cosa scade'],
               ['reportMensile', 'Report mensile', 'Il primo di ogni mese']
             ].map(([campo, titolo, descrizione]) => (
               <label key={campo} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
@@ -80,6 +82,7 @@ export function SezioneNotifiche({
                 <input
                   type="checkbox"
                   checked={Boolean(notifiche[campo])}
+                  disabled={notifiche[campo] === undefined}
                   onChange={e => cambiaPreferenza(campo, e.target.checked)}
                   className="w-5 h-5 accent-blue-600 shrink-0"
                 />
