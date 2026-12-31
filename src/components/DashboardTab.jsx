@@ -14,8 +14,8 @@ import Importo from './Importo';
 import BustePagaCard from './BustePagaCard';
 import { reportDaVedere, nomeMese } from '../utils/reportMensile';
 import { backupDelMeseDaFare } from '../utils/backup';
-import { leggiPiani, rateDaPagare, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
-import { bolletteProssime, totaleBolletteNelMese, NOMI_FORNITURA } from '../utils/bollette';
+import { leggiPiani, totaleDaPagareNelMese } from '../utils/scadenzeIrregolari';
+import { totaleBolletteNelMese } from '../utils/bollette';
 import { formatEuroIntero } from './dashboard/GraficiHome';
 import { EditTransazioneModal } from './dashboard/EditTransazioneModal';
 import { COLORI_COMPOSIZIONE } from './dashboard/comune';
@@ -29,6 +29,7 @@ import { RicercaFiltri } from './dashboard/RicercaFiltri';
 import { ListaMovimenti } from './dashboard/ListaMovimenti';
 import { CHIAVE_INSOLITE_VISTE, conVista, leggiViste, speseInsolite } from '../utils/speseInsolite';
 import { salvaImpostazione } from '../utils/impostazioni';
+import { scadenzeVicine } from '../utils/settimana';
 
 const SpeseInsoliteModal = lazy(() => import('./dashboard/SpeseInsoliteModal'));
 
@@ -133,44 +134,10 @@ export default function DashboardTab({
   }, [creditiDaRiscuotere]);
 
   // Alert scadenze spese ricorrenti nei prossimi 7 giorni
-  const speseInScadenza = useMemo(() => {
-    const oggi = new Date();
-    const limite7gg = new Date(oggi);
-    limite7gg.setDate(oggi.getDate() + 7);
-
-    return (speseRicorrenti || [])
-      .filter(s => {
-        const imp = Number(s.importo || 0);
-        if (imp <= 0 || !s.data_prossima_scadenza) return false;
-        const dt = new Date(s.data_prossima_scadenza);
-        return dt >= oggi && dt <= limite7gg;
-      })
-      .map(s => {
-        const dt = new Date(s.data_prossima_scadenza);
-        const diffDays = Math.ceil((dt - oggi) / (1000 * 60 * 60 * 24));
-        return {
-          ...s,
-          diffDays,
-          labelDiff: diffDays === 0 ? 'Oggi' : diffDays === 1 ? 'Domani' : `Tra ${diffDays} giorni`
-        };
-      })
-      .concat(rateDaPagare(pianiIrregolari, oggi, 7).map(({ piano, rata, giorni }) => ({
-        id: rata.id,
-        nome: piano.nome,
-        importo: rata.importo,
-        irregolare: true,
-        diffDays: giorni,
-        labelDiff: giorni < 0 ? 'In ritardo' : giorni === 0 ? 'Oggi' : giorni === 1 ? 'Domani' : `Tra ${giorni} giorni`
-      })))
-      .concat(bolletteProssime(bollette, oggi, 7).map(b => ({
-        id: `bolletta-${b.id}`,
-        nome: `Bolletta ${b.fornitore} ${NOMI_FORNITURA[b.fornitura] || ''}${b.domiciliata ? ' (addebito automatico)' : ''}`,
-        importo: Number(b.importo),
-        diffDays: b.giorni,
-        labelDiff: b.giorni < 0 ? (b.domiciliata ? 'Da registrare' : 'In ritardo') : b.giorni === 0 ? 'Oggi' : b.giorni === 1 ? 'Domani' : `Tra ${b.giorni} giorni`
-      })))
-      .sort((a, b) => a.diffDays - b.diffDays);
-  }, [speseRicorrenti, pianiIrregolari, bollette]);
+  const speseInScadenza = useMemo(
+    () => scadenzeVicine({ speseRicorrenti, piani: pianiIrregolari, bollette, oggi: new Date() }),
+    [speseRicorrenti, pianiIrregolari, bollette]
+  );
 
   const insolite = useMemo(() => speseInsolite({ transazioni, viste: insoliteViste, oggi: new Date() }), [transazioni, insoliteViste]);
   function segnaGiusta(tx) {

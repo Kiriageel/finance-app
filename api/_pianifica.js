@@ -102,7 +102,7 @@ export function riepilogoSettimana({ movimenti = [], categorie = [], cointestati
   return {
     titolo: speso > 0 ? `Questa settimana hai speso ${eur(speso)}` : 'Nessuna spesa questa settimana',
     corpo: righe.join('\n'),
-    url: '/?tab=dashboard',
+    url: '/?settimana=1',
     tag: `settimana-${oggi}`
   };
 }

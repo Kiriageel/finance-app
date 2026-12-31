@@ -26,7 +26,7 @@ import Pannello from './Pannello';
 
 // Costanti fuori dal componente: stabili tra i render (dipendenze dei useMemo complete)
 
-export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], obiettivi = [], nascondiDati, notify, onApriReport, vistaIniziale = 'categorie' }) {
+export default function StatisticheTab({ transazioni, conti, categorie, speseRicorrenti = [], patrimonioNetto = 0, valoreFisici = 0, valoreETF = 0, bollette = [], obiettivi = [], nascondiDati, notify, onApriReport, onApriSettimana, vistaIniziale = 'categorie' }) {
   // Vista principale: 'categorie' | 'cashflow' | 'patrimonio' | 'budget' | '503020' | 'abbonamenti' | 'riepilogo'
   // (vistaIniziale serve all'anteprima per fotografare ogni vista; App non la passa)
   const [sezioneAttiva, setSezioneAttiva] = useState(vistaIniziale);
@@ -438,6 +438,7 @@ export default function StatisticheTab({ transazioni, conti, categorie, speseRic
           nascondiDati={nascondiDati}
           notify={notify}
           onApriReport={onApriReport}
+          onApriSettimana={onApriSettimana}
           patrimonioNetto={patrimonioNetto}
           punteggio={punteggio}
           setPilastroDettaglio={setPilastroDettaglio}

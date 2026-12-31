@@ -15,6 +15,7 @@ import DashboardTab from '../components/DashboardTab';
 const ContiTab = lazy(() => import('../components/ContiTab'));
 const StatisticheTab = lazy(() => import('../components/StatisticheTab'));
 const ReportMensileModal = lazy(() => import('../components/ReportMensileModal'));
+const SettimanaModal = lazy(() => import('../components/SettimanaModal'));
 const InvestimentiTab = lazy(() => import('../components/InvestimentiTab'));
 const ImpostazioniTab = lazy(() => import('../components/ImpostazioniTab'));
 
@@ -36,6 +37,7 @@ function Anteprima() {
   const [tab, setTab] = useState(SCHEDE.some(([k]) => k === parametri.get('tab')) ? parametri.get('tab') : 'home');
   const [nascondiDati, setNascondiDati] = useState(parametri.get('nascosto') === '1');
   const [meseReport, setMeseReport] = useState(null);
+  const [settimana, setSettimana] = useState(false);
   const foto = parametri.get('foto') === '1';
   const larghezza = Number(parametri.get('w')) || null;
   const vista = parametri.get('vista') || undefined; // sotto-vista: analisi → budget, conti → mutuo, portafoglio → 1 (ETF)…
@@ -70,7 +72,7 @@ function Anteprima() {
             {tab === 'analisi' && (
               <StatisticheTab vistaIniziale={vista} transazioni={dati.transazioni} conti={dati.conti} categorie={dati.categorie} speseRicorrenti={dati.speseRicorrenti}
                 obiettivi={dati.obiettivi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF}
-                bollette={dati.bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setMeseReport} />
+                bollette={dati.bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setMeseReport} onApriSettimana={() => setSettimana(true)} />
             )}
             {tab === 'portafoglio' && (
               <InvestimentiTab {...comuni} vistaIniziale={vista === undefined ? undefined : Number(vista)} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari} categorieInv={dati.categorieInv}
@@ -79,6 +81,10 @@ function Anteprima() {
             {tab === 'altro' && (
               <ImpostazioniTab {...comuni} vistaIniziale={vista} categorieInv={dati.categorieInv} invFisici={dati.invFisici} invFinanziari={dati.invFinanziari}
                 userEmail="anteprima@esempio.it" onLockNow={nessuna} />
+            )}
+            {settimana && (
+              <SettimanaModal transazioni={dati.transazioni} categorie={dati.categorie} speseRicorrenti={dati.speseRicorrenti}
+                bollette={dati.bollette} nascondiDati={nascondiDati} notify={notify} onClose={() => setSettimana(false)} />
             )}
             {meseReport && (
               <ReportMensileModal meseIniziale={meseReport} transazioni={dati.transazioni} categorie={dati.categorie}

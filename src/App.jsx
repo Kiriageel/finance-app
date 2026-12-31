@@ -46,6 +46,7 @@ const importStatistiche = conRicaricaSeObsoleto(() => import('./components/Stati
 const importImpostazioni = conRicaricaSeObsoleto(() => import('./components/ImpostazioniTab'));
 const StatisticheTab = lazy(importStatistiche);
 const ReportMensileModal = lazy(conRicaricaSeObsoleto(() => import('./components/ReportMensileModal')));
+const SettimanaModal = lazy(conRicaricaSeObsoleto(() => import('./components/SettimanaModal')));
 const ImpostazioniTab = lazy(importImpostazioni);
 const ContiTab = lazy(conRicaricaSeObsoleto(() => import('./components/ContiTab')));
 const InvestimentiTab = lazy(conRicaricaSeObsoleto(() => import('./components/InvestimentiTab')));
@@ -134,6 +135,9 @@ export default function App() {
     const r = new URLSearchParams(window.location.search).get('report');
     return /^\d{4}-\d{2}$/.test(r || '') ? r : null;
   });
+  // "La tua settimana": da Analisi → Riepilogo o dalla notifica della domenica (/?settimana=1)
+  const [settimanaAperta, setSettimanaAperta] = useState(() => new URLSearchParams(window.location.search).get('settimana') === '1');
+  const chiudiSettimana = useCallback(() => setSettimanaAperta(false), []);
 
   const [conti, setConti] = useState([]);
   const [categorie, setCategorie] = useState([]);
@@ -684,6 +688,7 @@ export default function App() {
       const report = p.get('report');
       const tab = p.get('tab');
       if (report && /^\d{4}-\d{2}$/.test(report)) setReportAperto(report);
+      else if (p.get('settimana') === '1') setSettimanaAperta(true);
       else if (tab && TABS.some(t => t.id === tab)) setActiveTab(tab);
     };
     navigator.serviceWorker.addEventListener('message', onMessaggio);
@@ -968,7 +973,7 @@ export default function App() {
                   )}
 
                   {activeTab === 'statistiche' && (
-                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} obiettivi={obiettivi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} />
+                    <StatisticheTab transazioni={transazioniAnalisi} conti={contiAnalisi} categorie={categorie} speseRicorrenti={ricorrentiAnalisi} obiettivi={obiettivi} patrimonioNetto={patrimonioNetto} valoreFisici={valoreFisici} valoreETF={valoreETF} bollette={bollette} nascondiDati={nascondiDati} notify={notify} onApriReport={setReportAperto} onApriSettimana={() => setSettimanaAperta(true)} />
                   )}
 
                   {activeTab === 'investimenti' && (
@@ -1042,6 +1047,20 @@ export default function App() {
             );
           })}
         </nav>
+
+        {settimanaAperta && (
+          <Suspense fallback={null}>
+            <SettimanaModal
+              transazioni={transazioniAnalisi}
+              categorie={categorie}
+              speseRicorrenti={speseRicorrenti}
+              bollette={bollette}
+              nascondiDati={nascondiDati}
+              notify={notify}
+              onClose={chiudiSettimana}
+            />
+          </Suspense>
+        )}
 
         {reportAperto && (
           <Suspense fallback={null}>
