@@ -1,6 +1,6 @@
-// Analisi → Riepilogo: report mensile, riepilogo dell'anno, indice di salute con checkup Gemini, bollette
+// Analisi → Riepilogo: la settimana, report mensile, riepilogo dell'anno, indice di salute con checkup Gemini, bollette
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { Sparkles, FileText, ChevronRight, CalendarRange, Car } from 'lucide-react';
+import { Sparkles, FileText, ChevronRight, CalendarDays, CalendarRange, Car } from 'lucide-react';
 import { meseDaRiportare, nomeMese } from '../../utils/reportMensile';
 import { acquistoAuto, CHIAVE_AUTO, leggiConfigAuto } from '../../utils/costoAuto';
 import { annoDaMostrare } from '../../utils/reportAnnuale';
@@ -31,7 +31,7 @@ function toniPunteggio(score) {
 }
 
 export function VistaRiepilogo({
-  aiCheckup, bollette, categorie, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, notify, onApriReport,
+  aiCheckup, bollette, categorie, eseguiCheckupAI, healthScore, loadingAI, nascondiDati, notify, onApriReport, onApriSettimana,
   patrimonioNetto, punteggio, setPilastroDettaglio, transazioni
 }) {
   const [annoAperto, setAnnoAperto] = useState(false);
@@ -46,6 +46,10 @@ export function VistaRiepilogo({
     <div className="space-y-6">
     {/* Resoconti: un solo elenco, ognuno si apre nel suo pannello */}
     <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-lg divide-y divide-zinc-800/70 overflow-hidden">
+      {onApriSettimana && (
+        <RigaResoconto Icona={CalendarDays} tono="bg-orange-400/15 text-orange-400" titolo="La tua settimana"
+          testo="Quanto hai speso e cosa scade" onClick={onApriSettimana} />
+      )}
       {onApriReport && (
         <RigaResoconto Icona={FileText} tono="bg-violet-500/15 text-violet-300" titolo="Report mensile"
           testo={`${nomeMese(meseDaRiportare())} e mesi precedenti`} onClick={() => onApriReport(meseDaRiportare())} />
