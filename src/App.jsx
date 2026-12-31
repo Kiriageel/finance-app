@@ -1056,6 +1056,7 @@ export default function App() {
               speseRicorrenti={speseRicorrenti}
               bollette={bollette}
               nascondiDati={nascondiDati}
+              notify={notify}
               onClose={chiudiSettimana}
             />
           </Suspense>

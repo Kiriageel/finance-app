@@ -84,7 +84,7 @@ function Anteprima() {
             )}
             {settimana && (
               <SettimanaModal transazioni={dati.transazioni} categorie={dati.categorie} speseRicorrenti={dati.speseRicorrenti}
-                bollette={dati.bollette} nascondiDati={nascondiDati} onClose={() => setSettimana(false)} />
+                bollette={dati.bollette} nascondiDati={nascondiDati} notify={notify} onClose={() => setSettimana(false)} />
             )}
             {meseReport && (
               <ReportMensileModal meseIniziale={meseReport} transazioni={dati.transazioni} categorie={dati.categorie}

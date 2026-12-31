@@ -1,17 +1,20 @@
 // Analisi → Riepilogo → La tua settimana (si apre anche toccando la notifica della domenica: /?settimana=1)
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import Pannello from './Pannello';
 import ManigliaFoglio from './ManigliaFoglio';
 import BadgeCategoria from './BadgeCategoria';
+import CommentoGemini from './CommentoGemini';
 import { RigheScadenze } from './dashboard/ScadenzeHome';
 import { formatCurrency } from '../utils/format';
 import { leggiPiani } from '../utils/scadenzeIrregolari';
+import { leggiBudget, leggiRiporto } from '../utils/budget';
+import { contestoSettimana, generaCommentoSettimana, improntaSettimana, leggiCommentoSettimana } from '../utils/commentoSettimana';
 import { calcolaSettimana, scadenzeVicine } from '../utils/settimana';
 
 const giornoMese = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
 
-export default function SettimanaModal({ transazioni, categorie, speseRicorrenti, bollette, nascondiDati, onClose }) {
+export default function SettimanaModal({ transazioni, categorie, speseRicorrenti, bollette, nascondiDati, notify, onClose }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -25,6 +28,13 @@ export default function SettimanaModal({ transazioni, categorie, speseRicorrenti
   );
   const mappaCat = useMemo(() => Object.fromEntries(categorie.map(c => [c.id, c])), [categorie]);
   const { differenza } = settimana;
+  const [salvato, setSalvato] = useState(() => leggiCommentoSettimana(settimana));
+
+  function chiediCommento() {
+    const contesto = contestoSettimana({ settimana, transazioni, budget: leggiBudget(), riporto: leggiRiporto() });
+    const nomi = Object.fromEntries(categorie.map(c => [c.id, c.nome]));
+    return generaCommentoSettimana({ settimana, contesto, inArrivo, nomi });
+  }
 
   return (
     <Pannello onSfondo={onClose}>
@@ -70,6 +80,20 @@ export default function SettimanaModal({ transazioni, categorie, speseRicorrenti
             ? <RigheScadenze scadenze={inArrivo} mappaCat={mappaCat} nascondiDati={nascondiDati} />
             : <p className="text-sm text-zinc-400 mt-1">Nessuna scadenza.</p>}
         </div>
+
+        {(settimana.speso > 0 || salvato) && (
+          <CommentoGemini
+            salvato={salvato}
+            superato={Boolean(salvato) && salvato.impronta !== improntaSettimana(settimana)}
+            avvisoSuperato={salvato && salvato.al !== settimana.al
+              ? `Riguarda i 7 giorni fino al ${giornoMese(salvato.al)}: aggiornalo.`
+              : 'Dopo questo commento le spese sono cambiate: aggiornalo.'}
+            invito="Gemini confronta la settimana con le tue abitudini e i budget, e ti dice cosa tenere d'occhio."
+            genera={chiediCommento}
+            onGenerato={setSalvato}
+            notify={notify}
+          />
+        )}
       </div>
     </Pannello>
   );

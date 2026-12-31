@@ -28,3 +28,33 @@ const v = scadenzeVicine({
 assert.deepEqual(v.map(x => [x.id, x.labelDiff]), [['r2', 'In ritardo'], ['r1', 'Domani'], ['n', 'Tra 3 giorni'], ['bolletta-b', 'Tra 5 giorni']]);
 assert.deepEqual(scadenzeVicine({ speseRicorrenti: null, oggi }), []);
 console.log('✓ la tua settimana: stessi numeri della notifica, scadenze dalla più vicina');
+
+// --- commento di Gemini: contesto, prompt e salvataggio
+const { contestoSettimana, costruisciPromptSettimana, generaCommentoSettimana, improntaSettimana, leggiCommentoSettimana } = await import(`${base}/src/utils/commentoSettimana.js`);
+const storia = [
+  { ...mv('2027-01-02', -60), nota: 'Supermercato' }, { ...mv('2026-12-29', -300, 'casa'), nota: 'Addebito automatico: rata' },
+  mv('2026-12-20', -80), mv('2026-12-05', -40), mv('2026-11-20', -999), mv('2027-01-02', -500, null)
+];
+const sett = calcolaSettimana(storia, oggi);
+const con = contestoSettimana({ settimana: sett, transazioni: storia, budget: { spesa: 200 }, oggi });
+assert.equal(con.media, 30, 'media di 120 su 4 settimane');
+assert.deepEqual(con.categorie, [{ id: 'casa', totale: 300, media: 0, budget: null }, { id: 'spesa', totale: 60, media: 30, budget: { speso: 60, limite: 200 } }]);
+assert.deepEqual(con.maggiori.map(m => [m.importo, m.automatico]), [[300, true], [60, false]]);
+assert.equal(contestoSettimana({ settimana: sett, transazioni: storia.slice(0, 3), oggi }).media, null, 'storico corto: nessuna media');
+const dati = { settimana: sett, contesto: con, inArrivo: v, nomi: { spesa: 'Spesa', casa: 'Casa' } };
+const prompt = costruisciPromptSettimana(dati);
+for (const pezzo of ['Spesa: 60,00 € (media 30,00 €); budget del mese: speso 60,00 € su 200,00 €', '300,00 € Casa (addebito automatico', '(Supermercato)', 'Bollo: importo da definire, domani', 'giorno 3 di un mese di 31']) assert.ok(prompt.includes(pezzo), pezzo);
+assert.ok(!/undefined|NaN|null/.test(prompt));
+localStorage.setItem('finance_app_gemini_api_key', 'finta');
+const rispondi = testo => { globalThis.fetch = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: testo }] } }] }), { status: 200 }); };
+rispondi(JSON.stringify({ titolo: 'Settimana regolare', sintesi: 'Tutto nella norma.', consigli: ['Uno'] }));
+await generaCommentoSettimana(dati);
+assert.equal(leggiCommentoSettimana(sett).commento.titolo, 'Settimana regolare');
+assert.equal(leggiCommentoSettimana(sett).impronta, improntaSettimana(sett));
+const dopo = calcolaSettimana(storia, new Date(2027, 0, 5, 12));
+assert.notEqual(leggiCommentoSettimana(dopo).impronta, improntaSettimana(dopo), 'due giorni dopo: visibile ma da aggiornare');
+assert.equal(leggiCommentoSettimana(calcolaSettimana(storia, new Date(2027, 0, 12, 12))), null, 'settimana del tutto diversa: non si mostra');
+rispondi('{}');
+await assert.rejects(generaCommentoSettimana(dati));
+assert.equal(leggiCommentoSettimana(sett).commento.titolo, 'Settimana regolare', 'risposta vuota: resta il commento di prima');
+console.log('✓ commento della settimana: media, budget, prompt completo, salvataggio');
